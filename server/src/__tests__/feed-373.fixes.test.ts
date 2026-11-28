@@ -137,19 +137,18 @@ describe('D1 피드 가드 = 정규화된 정적 경로 기준', () => {
     }
   });
 
-  it('변형 HTML 직접 요청(full 단계): 우회 표기 전부 200 아님', async () => {
+  // 파일마다 시험 하나(우회 25요청) — 한 시험에 100요청을 몰면 전체 병렬 실행의 부하에서 기본 5s 를 넘긴다.
+  it.each([
+    [T, 'index.feed.html'],
+    [T, 'index.feed-noprice.html'],
+    [W, 'index.feed.html'],
+    [W, 'index.feed-noprice.html'],
+  ] as const)('변형 HTML 직접 요청(full 단계): 우회 표기 전부 200 아님 — %s/%s', async (dir, f) => {
     const app = appFor(dist(), GEN_MS + H);
-    for (const [dir, f] of [
-      [T, 'index.feed.html'],
-      [T, 'index.feed-noprice.html'],
-      [W, 'index.feed.html'],
-      [W, 'index.feed-noprice.html'],
-    ] as const) {
-      for (const p of bypasses(dir, f)) {
-        const r = await get(app, p);
-        expect(r.status, p).not.toBe(200);
-        expect(r.text, p).not.toMatch(/FULL|NOPRICE/);
-      }
+    for (const p of bypasses(dir, f)) {
+      const r = await get(app, p);
+      expect(r.status, p).not.toBe(200);
+      expect(r.text, p).not.toMatch(/FULL|NOPRICE/);
     }
   });
 
