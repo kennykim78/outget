@@ -2061,17 +2061,41 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
   const feedInlineByElement = new Map();
   if (sink) {
     sink.feedTitles ??= new Map();
+    sink.feedLegacyTitles ??= new Map();
     // C11 전용 문맥: 부모/직전 요소 형제를 공유한다. 텍스트·주석은 형제가 아니다.
     // C10의 기존 chain과 매처는 그대로 유지한다.
     const nodes = [];
     const lastChild = new Map();
+    const legacyNodes = [];
+    const legacyLastChild = new Map();
+    const foreignTree = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const e = els[i];
+      // SVG/MathML 하위는 HTML 통합 지점도 기존 판정을 유지한다.
+      // 정형 마크업 색인만으로 namespace 전환을 추측하지 않는다.
+      foreignTree[i] = e.name === 'svg' || e.name === 'math' || (e.parent >= 0 && foreignTree[e.parent]) ? 1 : 0;
+      // 다른 의사 클래스/불확실한 문법은 선두 개행·template 보정 전 트리를 쓴다.
+      const rawBody = html.slice(e.openEnd, e.end);
+      legacyNodes.push({ ...descOf(e), parent: legacyNodes[e.parent] ?? null,
+        previous: legacyLastChild.get(e.parent) ?? null,
+        empty: !children.has(i) && (TEXT_BODY.has(e.name)
+          ? rawBody : rawBody.replace(/<!--[\s\S]*?-->/g, '')) === '',
+      });
+      legacyLastChild.set(e.parent, legacyNodes[i]);
+      // template.content는 문서 선택자 트리 밖이다. 원본 els/children은 보존해
+      // 고지·제목·허용 구조 검사가 template 안의 마크업도 계속 거부하게 한다.
+      if (e.parent >= 0 && ((els[e.parent].name === 'template' && !foreignTree[e.parent]) || nodes[e.parent] === null)) {
+        nodes.push(null);
+        continue;
+      }
+      let body = rawBody;
+      // HTML 파서가 버리는 첫 LF 한 개(CRLF/CR 정규화 포함)만 제거한다.
+      // 주석 제거보다 먼저 적용해야 <!-- ... --> 뒤의 LF를 잘못 버리지 않는다.
+      if (!foreignTree[i] && ['textarea', 'pre', 'listing'].includes(e.name)) body = body.replace(/^(?:\r\n|\r|\n)/, '');
       nodes.push({ ...descOf(e), parent: nodes[e.parent] ?? null,
         previous: lastChild.get(e.parent) ?? null,
-        empty: !children.has(i) && (TEXT_BODY.has(e.name)
-          ? html.slice(e.openEnd, e.end)
-          : html.slice(e.openEnd, e.end).replace(/<!--[\s\S]*?-->/g, '')) === '',
+        empty: (!foreignTree[i] && e.name === 'template') || (!children.has(i) && (TEXT_BODY.has(e.name)
+          ? body : body.replace(/<!--[\s\S]*?-->/g, '')) === ''),
       });
       lastChild.set(e.parent, nodes[i]);
     }
@@ -2087,7 +2111,10 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
       if (feedUp[i] < 0 || els[i].name !== 'p' || !classesOf(els[i]).includes('ws-feed-title')) continue;
       const chain = chainOf(i);
       // 같은 조상 사슬이어도 형제 문맥은 다를 수 있어 제목별로 보관한다.
-      sink.feedTitles.set(JSON.stringify([rel, i]), { chain, element: nodes[i], rel, line: lineOf(els[i].start) });
+      const key = JSON.stringify([rel, i]);
+      const title = { chain, element: legacyNodes[i], rel, line: lineOf(els[i].start) };
+      sink.feedLegacyTitles.set(key, title);
+      if (nodes[i]) sink.feedTitles.set(key, { ...title, element: nodes[i] });
     }
   }
   // 블록별 상인 a(일반 http·쿠팡 제외)·쿠팡 계열 포함 첫 시작 — a 마다 .ws-search 조상 사슬을 따라 등록(중첩 깊이만큼).
@@ -2613,6 +2640,8 @@ export function parseSelector(sel, exact = false) {
   // 토큰화 전에 거른다. hex escape 끝의 공백을 결합자로 오해하지 않으며,
   // :not() 안에서도 null → 1(미확인)을 유지한다.
   if (exact && /[^\x09\x0a\x0c\x0d\x20-\x7e]|\\/.test(s)) return null;
+  // C11에서만 보관한다. 대소문자 판단이 갈릴 여지도 기존 empty 판정으로 남긴다.
+  if (exact) out.parserEmpty = !/[A-Z]/.test(s);
   for (let i = 0; i < s.length; ) {
     const c = s[i];
     if (/\s/.test(c)) {
@@ -2674,6 +2703,7 @@ export function parseSelector(sel, exact = false) {
         i++;
       }
       if (exact && arg !== null && (dbl || LEGACY_PSEUDO_EL.has(name) || name === 'empty')) {
+        out.parserEmpty = false;
         cur.unknown = true;
         continue;
       }
@@ -2689,9 +2719,14 @@ export function parseSelector(sel, exact = false) {
         //   실제 요소 관계에서 3값으로 부정한다(미확인을 일치로 뒤집어 숨김을 놓치지 않음).
         const parts = splitSelectorList(arg).map((part) => parseSelector(part, exact));
         if (exact) {
+          // 허용하는 부정은 :not(:empty)뿐이다. 중첩/다른 인수는 기존 판정.
+          if (arg.trim() !== ':empty') out.parserEmpty = false;
           (cur.notSelectors ??= []).push(...(parts.length ? parts : [null]));
         } else if (parts.length > 0 && parts.every((p) => p !== null && p.compounds.length === 1)) cur.nots.push(...parts.map((p) => p.compounds[0]));
-      } else if (exact) cur.unknown = true;
+      } else if (exact) {
+        out.parserEmpty = false;
+        cur.unknown = true;
+      }
     } else {
       const v = ident(i);
       if (!v) return null;
@@ -2870,7 +2905,9 @@ export function checkCssAff(css, rel, baseLine, sink, add, feedResolve = null) {
   const notes = sink ? [...sink.notes.values()] : [];
   const pairs = sink ? [...sink.pairs.values()] : [];
   const feedTitles = [...(sink?.feedTitles?.values() ?? [])];
-  const resolveFeedValue = feedTitles.length > 0
+  const legacyFeedTitles = [...((sink?.feedLegacyTitles ?? sink?.feedTitles)?.values() ?? [])];
+  const hasFeedTitles = feedTitles.length > 0 || legacyFeedTitles.length > 0;
+  const resolveFeedValue = hasFeedTitles
     ? feedResolve ?? feedVarResolver([css, ...(sink?.styles ?? []).map((s) => s.css)], sink) : null;
   const fail = (off, msg) => add('C10-AFF-OUT', 'FAIL', rel, baseLine + lineOfCss(off) - 1, msg);
   const feedFail = (off, msg) => add('C11-FEED-OUT', 'FAIL', rel, baseLine + lineOfCss(off) - 1, msg);
@@ -2884,14 +2921,17 @@ export function checkCssAff(css, rel, baseLine, sink, add, feedResolve = null) {
       const at = off + ob;
       if (sel !== '' && !sel.startsWith('@')) {
         // 고지/버튼 분기와 독립적으로 검사: 제목에만 허용한 말줄임이 기존 규칙을 완화하지 않는다.
-        if (feedTitles.length > 0 && hidesFeedTitle(body, resolveFeedValue)) {
+        if (hasFeedTitles && hidesFeedTitle(body, resolveFeedValue)) {
           for (const one of splitSelectorList(sel)) {
             const p = parseSelector(one, true);
+            // 전체 선택자에서 한 번 선택한다. :not() 재귀도 같은 트리/empty를 받는다.
+            const titles = p?.parserEmpty ? feedTitles : legacyFeedTitles;
+            if (!titles.length) continue;
             if (p === null) {
               feedFail(at, `해석할 수 없는 선택자(${L(one.slice(0, 40))})에 숨김·축소 선언 — 피드 상품 제목 적용 여부 판정 불가(fail-closed)`);
               break;
             }
-            const hit = feedTitles.find((title) => feedTitleMatches(p, title));
+            const hit = titles.find((title) => feedTitleMatches(p, title));
             if (hit) {
               feedFail(at, `선택자 ${L(one.slice(0, 40))} 의 숨김·축소 선언이 피드 상품 제목(또는 조상)에 적용된다(${L(hit.rel)}:${hit.line})`);
               break;
