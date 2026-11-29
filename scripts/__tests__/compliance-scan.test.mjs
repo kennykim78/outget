@@ -3960,7 +3960,8 @@ test('C10-AFF 단위: dupAttrNames·styleShrink transform — 판정 동일, 닫
       fn();
       r.push(Number(process.hrtime.bigint() - t) / 1e6);
     }
-    return r.sort((a, b) => a - b)[3];
+    // 부하·GC 잡음은 시간을 늘리기만 한다 → 7회 중 최솟값(중앙값은 3.04배로 흔들린 적 있음). 제곱 증가는 최솟값에도 남는다.
+    return Math.min(...r);
   };
   const shapes = [
     ['닫히지 않은 scale( 반복', (n) => `transform:${'scale('.repeat(n)}`],
@@ -3973,7 +3974,7 @@ test('C10-AFF 단위: dupAttrNames·styleShrink transform — 판정 동일, 닫
     styleShrink(make(500), 16); // 워밍업
     const ms = [4000, 8000, 16000].map((n) => time(() => styleShrink(make(n), 16)));
     rows.push(`${name}: ${ms.map((x) => x.toFixed(2)).join(' / ')} ms`);
-    // 2배 입력마다 3배 이하(7회 중앙값, 고정비·GC 잡음 바닥 2ms). 제곱이면 4배씩.
+    // 2배 입력마다 3배 이하(7회 최솟값, 고정비·GC 잡음 바닥 2ms). 제곱이면 4배씩.
     for (let k = 1; k < ms.length; k++) assert.ok(ms[k] <= Math.max(ms[k - 1], 2) * 3, rows.join('\n'));
   }
   process.stdout.write(`# qa MED transform 시간(4천/8천/1만6천)\n${rows.map((r) => `#   ${r}`).join('\n')}\n`);
