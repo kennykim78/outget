@@ -116,15 +116,12 @@ const bypasses = (dir: string, file: string): string[] => {
 };
 
 describe('D1 피드 가드 = 정규화된 정적 경로 기준', () => {
-  it('만료 full JSON(80h·169h): 우회 표기 전부 200 아님·본문 노출 0', async () => {
-    const d = dist();
-    for (const h of [80, 169]) {
-      const app = appFor(d, GEN_MS + h * H);
-      for (const p of bypasses(`${T}/feed`, 'wheel.json')) {
-        const r = await get(app, p);
-        expect(r.status, `${h}h ${p}`).not.toBe(200);
-        expect(r.text, `${h}h ${p}`).not.toMatch(/stage|12900/);
-      }
+  it.each([80, 169])('만료 full JSON(%ih): 우회 표기 전부 200 아님·본문 노출 0', async (h) => {
+    const app = appFor(dist(), GEN_MS + h * H);
+    for (const p of bypasses(`${T}/feed`, 'wheel.json')) {
+      const r = await get(app, p);
+      expect(r.status, `${h}h ${p}`).not.toBe(200);
+      expect(r.text, `${h}h ${p}`).not.toMatch(/stage|12900/);
     }
   });
 
@@ -137,19 +134,18 @@ describe('D1 피드 가드 = 정규화된 정적 경로 기준', () => {
     }
   });
 
-  it('변형 HTML 직접 요청(full 단계): 우회 표기 전부 200 아님', async () => {
+  // 파일마다 시험 하나(우회 25요청) — 한 시험에 100요청을 몰았을 때 전체 병렬 실행에서 기본 5s 초과가 관측됐다.
+  it.each([
+    [T, 'index.feed.html'],
+    [T, 'index.feed-noprice.html'],
+    [W, 'index.feed.html'],
+    [W, 'index.feed-noprice.html'],
+  ] as const)('변형 HTML 직접 요청(full 단계): 우회 표기 전부 200 아님 — %s/%s', async (dir, f) => {
     const app = appFor(dist(), GEN_MS + H);
-    for (const [dir, f] of [
-      [T, 'index.feed.html'],
-      [T, 'index.feed-noprice.html'],
-      [W, 'index.feed.html'],
-      [W, 'index.feed-noprice.html'],
-    ] as const) {
-      for (const p of bypasses(dir, f)) {
-        const r = await get(app, p);
-        expect(r.status, p).not.toBe(200);
-        expect(r.text, p).not.toMatch(/FULL|NOPRICE/);
-      }
+    for (const p of bypasses(dir, f)) {
+      const r = await get(app, p);
+      expect(r.status, p).not.toBe(200);
+      expect(r.text, p).not.toMatch(/FULL|NOPRICE/);
     }
   });
 
