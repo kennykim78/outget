@@ -5575,6 +5575,179 @@ for (const surface of ['L4', '몰 레일']) for (const stage of ['full', 'nopric
   }
 }
 
+// LOW1 PM: choose parser empty semantics once for the entire complex selector.
+for (const surface of ['L4', '몰 레일']) for (const stage of ['full', 'noprice']) {
+  const target = surface === 'L4' ? 'aside' : '.ws-mall-sec';
+  for (const [tag, body] of [['template', '<b>x</b>'], ['textarea', '\n'], ['pre', '\r\n'], ['listing', '\r']]) {
+    const run = async (selector) => {
+      const { sink, findings, add, checkCssAff } = await r400Context(surface, stage,
+        (html) => html.replace(surface === 'L4' ? '<aside ' : '<section ', `<${tag}>${body}</${tag}>$&`));
+      checkCssAff(`${selector}{display:none}`, 'feed.css', 7, sink, add);
+      return findings.filter((f) => f.severity === 'FAIL');
+    };
+    for (const pseudo of [':last-child', ':first-child', ':nth-child(999)', ':has(*)']) {
+      test(`LOW1 legacy total FAIL ${surface} ${stage} ${tag}${pseudo}`, async () => {
+        // origin/main: these bodies are nonempty, so the positive form has total FAIL 0.
+        assert.equal((await run(`${tag}:empty${pseudo} + ${target} .ws-feed-title`)).length, 0);
+        assert.equal((await run(`${tag}:not(:empty)${pseudo} + ${target} .ws-feed-title`)).length, 1);
+      });
+    }
+    test(`LOW1 whole selector and uncertain syntax ${surface} ${stage} ${tag}`, async () => {
+      for (const selector of [
+        `${tag}:empty + ${target}:last-child .ws-feed-title`,
+        `div:first-child ${tag}:empty + ${target} .ws-feed-title`,
+        `${tag}:empty + ${target} .ws-feed-title:not(:has(*))`,
+        `${tag}:empty + ${target} .ws-feed-title:not(:not(:first-child))`,
+        `${tag}:EMPTY + ${target} .ws-feed-title`,
+        `${tag}:empty + ${target} .ws-feed-title:LAST-CHILD`,
+        `${tag}:empty:not(.absent) + ${target} .ws-feed-title`,
+        `${tag}:not(:not(:empty)) + ${target} .ws-feed-title`,
+        `${tag}:empty + ${target} .ws-feed-title:not(.absent)`,
+      ]) assert.equal((await run(selector)).length, 0, selector);
+      for (const selector of [
+        `${tag}:not(:empty) + ${target}:first-child .ws-feed-title`,
+        `${tag}:NOT(:empty) + ${target} .ws-feed-title`,
+        `${tag}:empty + ${target} .ws-feed-title:l\\61 st-child`,
+        `${tag}:\\65 mpty + ${target} .ws-feed-title`,
+      ]) assert.equal((await run(selector)).length, 1, selector);
+      // The outer selector's legacy decision must also reach :not() arguments.
+      assert.equal((await run(`${tag}:not(:not(:empty)) + ${target}:first-child .ws-feed-title`)).length, 0);
+    });
+    test(`LOW1 simple total FAIL retains parser empty ${surface} ${stage} ${tag}`, async () => {
+      assert.equal((await run(`${tag}:empty + ${target} .ws-feed-title`)).length, 1);
+      assert.equal((await run(`${tag}:not(:empty) + ${target} .ws-feed-title`)).length, 0);
+    });
+  }
+  test(`LOW1 template descendants legacy total FAIL ${surface} ${stage}`, async () => {
+    const { checkHtmlAff, checkCssAff } = await import('../lib/rules-affiliate.mjs');
+    const title = `<p class="ws-t-cta ws-feed-title">${R2C_TITLE}</p>`;
+    for (const onlyTemplate of [false, true]) {
+      const html = r400Html(surface, stage).replace(title,
+        `${onlyTemplate ? '' : title}<template><section data-ws-part="feed"><template><p class="ws-feed-title template-only">hidden</p></template></section></template>`);
+      const sink = { notes: new Map(), pairs: new Map(), styles: [] };
+      const findings = [];
+      const add = (rule, severity, file, line, message) => findings.push({ rule, severity, file, line, message });
+      checkHtmlAff(html, 'index.html', false, add, sink);
+      const htmlFails = findings.filter((f) => f.severity === 'FAIL').length;
+      assert.ok(htmlFails > 0, 'structural validation still rejects template titles');
+      for (const [selector, extra] of [
+        ['.template-only', 0], ['.template-only:not(:empty)', 0],
+        ['.template-only:first-child', 1], ['template:last-child .template-only', 1],
+        ['.template-only:not(:has(*))', 1], ['.template-only:NOT(:empty)', 1],
+        ['.template-only:f\\69 rst-child', 1],
+        ['.template-only, .template-only:first-child', 1],
+      ]) {
+        findings.length = 0;
+        checkHtmlAff(html, 'index.html', false, add, { notes: new Map(), pairs: new Map(), styles: [] });
+        checkCssAff(`${selector}{display:none}`, 'feed.css', 7, sink, add);
+        assert.equal(findings.filter((f) => f.severity === 'FAIL').length, htmlFails + extra, selector);
+      }
+    }
+  });
+}
+
+// LOW1: foreign subtrees (including uncertain HTML integration points) keep legacy semantics.
+for (const [open, close] of [
+  ['<svg>', '</svg>'], ['<math>', '</math>'],
+  ['<svg><foreignObject>', '</foreignObject></svg>'],
+  ['<svg><desc>', '</desc></svg>'], ['<svg><title>', '</title></svg>'],
+  ...['mi', 'mo', 'mn', 'ms', 'mtext'].map((tag) => [`<math><${tag}>`, `</${tag}></math>`]),
+  ...['text/html', 'application/xhtml+xml', 'text/plain'].map((encoding) =>
+    [`<math><annotation-xml encoding="${encoding}">`, '</annotation-xml></math>']),
+  ['<SVG><foreignObject><math><mtext>', '</mtext></math></foreignObject></SVG>'],
+]) {
+  for (const [tag, body] of [['textarea', '\n'], ['pre', '\r\n'], ['listing', '\r'], ['template', 'x'], ['template', '<g/>']]) {
+    test(`LOW1 foreign empty preserves legacy ${open} ${tag} ${JSON.stringify(body)}`, async () => {
+      const { sink } = await r400Context('L4', 'full', (html) => html.replace('<aside ',
+        `${open}<${tag} style="">${body}</${tag}>${close}<aside `));
+      const node = sink.feedInlineStyles.find((entry) => entry.element?.name === tag)?.element;
+      assert.ok(node, 'foreign element stays in the selector tree');
+      assert.equal(node.empty, false, 'foreign content must not receive HTML empty special cases');
+    });
+  }
+  test(`LOW1 foreign template descendants remain selectable ${open}`, async () => {
+    const { sink } = await r400Context('L4', 'full', (html) => html.replace('<aside ',
+      `${open}<template style=""><g style=""/><template><g style=""/></template></template>${close}<aside `));
+    const nodes = sink.feedInlineStyles.map((entry) => entry.element);
+    assert.equal(nodes.length, 3);
+    assert.ok(nodes.every(Boolean), 'foreign template descendants stay in the selector tree');
+    assert.equal(nodes[1].parent, nodes[0]);
+    assert.equal(nodes[2].parent.parent, nodes[0]);
+  });
+}
+test('LOW1 HTML special cases resume after foreign subtree and exclude outer template content', async () => {
+  const { sink } = await r400Context('L4', 'full', (html) => html.replace('<aside ',
+    '<svg><template><g/></template></svg><textarea style="">\n</textarea><template style=""><svg><g style=""/></svg></template><aside '));
+  assert.deepEqual(sink.feedInlineStyles.map((entry) => entry.element?.empty ?? null), [true, true, null]);
+});
+
+// LOW 1: HTML parser special elements must only affect the C11 selector context.
+for (const surface of ['L4', '몰 레일']) for (const stage of ['full', 'noprice']) {
+  const target = surface === 'L4' ? 'aside' : '.ws-mall-sec';
+  const insert = (html, sibling) => html.replace(surface === 'L4' ? '<aside ' : '<section ', `${sibling}$&`);
+  const cssFails = (checkCssAff, sink, selector) => {
+    const findings = [];
+    checkCssAff(`${selector}{display:none}`, 'feed.css', 7, sink, (...f) => findings.push(f));
+    return findings.filter((f) => f[0] === 'C11-FEED-OUT' && f[1] === 'FAIL');
+  };
+  for (const tag of ['textarea', 'pre', 'listing']) {
+    test(`LOW1 empty leading newline ${surface} ${stage}: ${tag}`, async () => {
+      for (const newline of ['\n', '\r\n', '\r']) {
+        const cases = [
+          [newline, true], ['', true], [newline + newline, false],
+          [newline + ' ', false], [newline + 'text', false], [' ' + newline, false],
+          [newline + '<!-- comment -->', tag !== 'textarea'],
+          ['<!-- comment -->' + newline, false],
+          [newline + '<span></span>', false],
+        ];
+        for (const [body, empty] of cases) {
+          const { sink, checkCssAff } = await r400Context(surface, stage, (html) => insert(html, `<${tag}>${body}</${tag}>`));
+          const legacyEmpty = (tag === 'textarea' ? body : body.replace(/<!--[\s\S]*?-->/g, '')) === '';
+          for (const [pseudo, expected] of [[':empty', Number(empty)], [':not(:empty)', Number(!empty)], [':not(:not(:empty))', Number(legacyEmpty)]]) {
+            assert.equal(cssFails(checkCssAff, sink, `${tag}${pseudo} + ${target} .ws-feed-title`).length,
+              expected, `${tag}${pseudo}: ${JSON.stringify(body)}`);
+          }
+        }
+      }
+    });
+  }
+  test(`LOW1 empty template content ${surface} ${stage}`, async () => {
+    for (const body of ['<p>content</p>', '', ' ', '\n', '\r\n', '<!-- comment -->', '<template><b>nested</b></template>']) {
+      const { sink, checkCssAff } = await r400Context(surface, stage, (html) => insert(html, `<template>${body}</template>`));
+      const legacyEmpty = body.replace(/<!--[\s\S]*?-->/g, '') === '';
+      for (const [pseudo, expected] of [[':empty', 1], [':not(:empty)', 0], [':not(:not(:empty))', Number(legacyEmpty)]]) {
+        assert.equal(cssFails(checkCssAff, sink, `template${pseudo} + ${target} .ws-feed-title`).length, expected, `${pseudo}: ${body}`);
+      }
+      assert.equal(cssFails(checkCssAff, sink, `template > p + ${target} .ws-feed-title`).length, 0);
+    }
+  });
+  test(`LOW1 template contents excluded from document selectors ${surface} ${stage}`, async () => {
+    const { checkHtmlAff, checkCssAff } = await import('../lib/rules-affiliate.mjs');
+    const sink = { notes: new Map(), pairs: new Map(), styles: [] };
+    const findings = [];
+    const title = `<p class="ws-t-cta ws-feed-title">${R2C_TITLE}</p>`;
+    const html = r400Html(surface, stage).replace(title,
+      `${title}<template><section data-ws-part="feed"><p class="ws-feed-title template-only">hidden</p><template><p class="ws-feed-title template-only">nested</p></template></section></template>`);
+    checkHtmlAff(html, 'index.html', false, (...f) => findings.push(f), sink);
+    assert.ok(findings.some((f) => f[1] === 'FAIL'), 'template markup remains an HTML failure');
+    assert.equal(cssFails(checkCssAff, sink, '.template-only').length, 0, 'content is not a document CSS target');
+    assert.equal(sink.feedTitles.size, 1, 'only the visible title is a CSS target');
+    assert.equal(cssFails(checkCssAff, sink, '.ws-feed-title').length, 1);
+  });
+  test(`LOW1 template retains title and disclosure failures ${surface} ${stage}`, async () => {
+    const title = `<p class="ws-t-cta ws-feed-title">${R2C_TITLE}</p>`;
+    for (const mutatePage of [
+      (html) => html.replace(title, `<template>${title}</template>`),
+      (html) => html.replace(/<p\b[^>]*data-ws-aff="note-feed"[^>]*>[\s\S]*?<\/p>/, '<template>$&</template>'),
+      (html) => html.replace(/<p\b[^>]*data-ws-aff="note-f"[^>]*>[\s\S]*?<\/p>/, '<template>$&</template>'),
+      (html) => `<template>${html}</template>`,
+    ]) {
+      const findings = await r2cScan({ surface, stage, mutatePage });
+      assert.ok(findings.some((f) => /렌더러 허용 구조|숨김|고지/.test(f.message)), JSON.stringify(findings));
+    }
+  });
+}
+
 test('400 C10 exact=false parser and findings fingerprint', async () => {
   const { parseSelector } = await import('../lib/rules-affiliate.mjs');
   const { createHash } = await import('node:crypto');
