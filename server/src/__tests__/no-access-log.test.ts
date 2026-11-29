@@ -81,12 +81,13 @@ describe('런타임: 요청 처리 중 콘솔 출력 0', () => {
       .set(xff)
       .set('Origin', 'https://evil.example.com');
     expect(corsRejected.status).toBe(403);
-    let limited = false;
-    for (let i = 0; i < 12; i++) {
-      const r = await request(app).post('/auth/login').set(xff).send({ email: 'a@b.c', password: 'x' });
-      if (r.status === 429) limited = true;
-    }
-    expect(limited).toBe(true);
+    // 자격증명 경로(401, bcrypt 비교)는 1건만 — 순수 JS bcrypt 를 반복하면 부하 때 5s 제한을 넘는다.
+    const creds = { email: 'a@b.c', password: 'x' };
+    const login = async (body: object) => (await request(app).post('/auth/login').set(xff).send(body)).status;
+    expect(await login(creds)).toBe(401);
+    // 리미터(1분 10회)는 핸들러 앞이라 빈 본문(400)도 같은 횟수로 센다. 차단된 요청은 bcrypt 에 닿지 않는다.
+    for (let i = 0; i < 9; i++) expect(await login({})).toBe(400);
+    for (let i = 0; i < 2; i++) expect(await login(creds)).toBe(429);
 
     const written = spies.flatMap((s) => s.mock.calls.map((c) => c.map(String).join(' ')));
     expect(written).toEqual([]);
