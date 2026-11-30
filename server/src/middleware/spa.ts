@@ -348,7 +348,7 @@ export interface MountSpaOptions {
   clientDist?: string;
   /** 테스트용 시계(ms). 기본 Date.now — 피드 단계 판정에만 쓴다. */
   nowMs?: () => number;
-  /** 테스트용 env. 기본 process.env — WS_FEED_IMG_HOSTS 만 읽는다. */
+  /** 테스트용 env. 기본 process.env — WS_PRODUCT_FEED(trim 후 public 만 켜짐)·WS_FEED_IMG_HOSTS 를 읽는다. */
   env?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -357,11 +357,14 @@ export function mountSpa(app: Express, opts: MountSpaOptions = {}): void {
   const indexHtml = path.join(clientDist, 'index.html');
   const manifest = loadManifest(clientDist);
   const variants = new Map<string, VariantCheck>();
-  const feedImgHosts = parseFeedImgHosts((opts.env ?? process.env)[FEED_IMG_HOSTS_ENV]); // 밖 값 → throw(기동 거부)
+  const env = opts.env ?? process.env;
+  const configuredFeedImgHosts = parseFeedImgHosts(env[FEED_IMG_HOSTS_ENV]); // 꺼짐이어도 밖 값 → throw(기동 거부)
+  // 408-A: 런타임도 명시적으로 켜야 한다. 꺼짐은 manifest 없음과 같게 처리한다.
+  const feedMan = (env.WS_PRODUCT_FEED ?? '').trim() === 'public' ? loadFeedManifest(clientDist) : null;
+  const feedImgHosts = feedMan !== null && feedMan !== 'bad' ? configuredFeedImgHosts : [];
   const SPA_CSP_HERE = spaCsp(feedImgHosts);
   const cspFor = (p: string): string => cspForPath(p, feedImgHosts);
   const nowMs = opts.nowMs ?? Date.now;
-  const feedMan = loadFeedManifest(clientDist);
   const stageNow = (): FeedStage => (feedMan === null || feedMan === 'bad' ? 'nofeed' : feedStage(nowMs(), feedMan.generatedAt));
 
   let realRoot: string;

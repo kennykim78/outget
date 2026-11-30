@@ -1,15 +1,17 @@
 // 362 N11 — spa.ts 피드 변형 선택(353 §6-3)·직접 요청 차단·피드 JSON 만료 404·WS_FEED_IMG_HOSTS CSP(353 §7).
 //   dist 는 손으로 만든 최소 산출물(prerender-manifest·feed-manifest·변형 파일) — 서버는 파일 선택만 한다(외부 호출 0).
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import express, { type Express } from 'express';
 import request from 'supertest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { securityHeaders } from '../middleware/security-headers.js';
 import { cspForPath, mountSpa, parseFeedImgHosts, SPA_CSP, spaCsp, VET_CSP } from '../middleware/spa.js';
 
 const temps: string[] = [];
+afterEach(() => vi.unstubAllEnvs());
 afterAll(() => {
   for (const d of temps) rmSync(d, { recursive: true, force: true });
 });
@@ -68,7 +70,7 @@ function dist(o: DistOpts = {}): string {
   return d;
 }
 
-function appFor(d: string, now: number, env: Record<string, string> = {}): Express {
+function appFor(d: string, now: number, env: Record<string, string | undefined> = { WS_PRODUCT_FEED: 'public' }): Express {
   const app = express();
   app.use(securityHeaders);
   mountSpa(app, { clientDist: d, nowMs: () => now, env });
@@ -170,7 +172,7 @@ describe('N11 WS_FEED_IMG_HOSTS', () => {
   });
 
   it('FEED_IMAGE_HOSTS 안 값 → SPA img-src 에만 https://호스트 추가, VET 불변', async () => {
-    const app = appFor(dist(), GEN_MS + H, { WS_FEED_IMG_HOSTS: 'ae01.alicdn.com' });
+    const app = appFor(dist(), GEN_MS + H, { WS_PRODUCT_FEED: 'public', WS_FEED_IMG_HOSTS: 'ae01.alicdn.com' });
     const csp = (await get(app, '/hamster/golden')).csp ?? '';
     expect(csp).toContain("img-src 'self' data: blob: https://ae01.alicdn.com;");
     expect(csp.replace(' https://ae01.alicdn.com', '')).toBe(SPA_CSP);
@@ -182,6 +184,98 @@ describe('N11 WS_FEED_IMG_HOSTS', () => {
     for (const v of ['*', 'https:', 'evil.example', 'https://ae01.alicdn.com', 'ae01.alicdn.com:443', '*.alicdn.com', 'ae01.alicdn.com,evil.example']) {
       expect(() => parseFeedImgHosts(v), v).toThrow(/기동 거부/);
       expect(() => appFor(dist(), GEN_MS + H, { WS_FEED_IMG_HOSTS: v }), v).toThrow(/기동 거부/);
+    }
+  });
+});
+
+describe('408-A 런타임 피드 스위치', () => {
+  const hosts = { WS_FEED_IMG_HOSTS: 'ae01.alicdn.com' };
+  const offValues = [undefined, '', ' \t\n ', 'private', 'PUBLIC', 'Public', ' public x ', '1', 'pub lic', 'public\u200b'];
+
+  it.each(offValues)('꺼짐(%j): 유효 manifest 가 있어도 기본 페이지·기본 CSP', async (value) => {
+    const app = appFor(dist(), GEN_MS + H, { ...hosts, WS_PRODUCT_FEED: value });
+    for (const [p, body] of [[`/${T}`, 'TYPE-DEFAULT'], [`/${W}`, 'WHEEL-DEFAULT'], ['/', 'HOME-DEFAULT']]) {
+      const r = await get(app, p);
+      expect(r.status).toBe(200);
+      expect(r.text).toBe(body);
+      expect(r.csp).toBe(SPA_CSP);
+      expect((await request(app).head(p)).headers['content-security-policy']).toBe(SPA_CSP);
+      expect((await request(app).get(p)).headers['cache-control']).not.toContain('no-store');
+    }
+    expect((await get(app, '/nope')).csp).toBe(SPA_CSP);
+    expect((await get(app, '/vet')).csp).toBe(VET_CSP);
+  });
+
+  // 한 시험에 21경로×GET/HEAD 를 몰면 부하 때 5s 를 넘겨 경로 묶음별로 나눈다(경로·단정 동일).
+  const offCases = offValues.flatMap((value) => ['원본', 'br', 'gz', '우회 표기'].map((group) => [value, group] as const));
+
+  it.each(offCases)('꺼짐(%j) %s: GET/HEAD 404', async (value, group) => {
+    const d = dist();
+    const files = [`${T}/feed/wheel.json`, `${T}/feed/wheel.noprice.json`, `${T}/index.feed.html`, `${T}/index.feed-noprice.html`];
+    for (const file of files) {
+      writeFileSync(join(d, file + '.br'), brotliCompressSync(Buffer.from('FEED-COMPRESSED')));
+      writeFileSync(join(d, file + '.gz'), gzipSync(Buffer.from('FEED-COMPRESSED')));
+    }
+    const app = appFor(d, GEN_MS + H, { ...hosts, WS_PRODUCT_FEED: value });
+    const bypass = [`/${T}/feed//wheel.json`, `/${T}/FEED/wheel.json`, `/${T}/feed%5Cwheel.json`,
+      `/${T}/feed/wheel.json%20`, `/${T}/feed/wheel.json.`, `/${T}/feed/wheel.json::$DATA`,
+      `/${T}/%66eed/wheel%2Ejson`, `/${T}/INDEX.FEED.HTML`, `/${T}/index%2Efeed.html`];
+    const suffix: Record<string, string> = { 원본: '', br: '.br', gz: '.gz' };
+    const paths = group === '우회 표기' ? bypass : files.map((f) => `/${f}${suffix[group]}`);
+    for (const p of paths) {
+      const r = await request(app).get(p).set('Accept-Encoding', 'br, gzip');
+      expect(r.status, p).toBe(404);
+      expect(r.text, p).toBe('NOT-FOUND-PAGE');
+      expect(r.headers['content-security-policy'], p).toBe(SPA_CSP);
+      expect((await request(app).head(p)).status, p).toBe(404);
+    }
+  });
+
+  it.each(['public', ' \tpublic\r\n '])('켜짐(%j): trim 후 정확한 public 만 허용', async (value) => {
+    const app = appFor(dist(), GEN_MS + H, { ...hosts, WS_PRODUCT_FEED: value });
+    expect((await get(app, `/${T}`)).text).toBe('TYPE-FULL');
+    expect((await get(app, `/${T}/feed/wheel.json`)).status).toBe(200);
+    expect((await get(app, `/${T}`)).csp).toBe(spaCsp(['ae01.alicdn.com']));
+    expect((await get(app, '/vet')).csp).toBe(VET_CSP);
+  });
+
+  it.each([null, '{ bad', '"bad"', '{"v":2}'])('켜짐이어도 manifest 없음·bad(%j): 기본 CSP·JSON 404', async (feedManifest) => {
+    const app = appFor(dist({ feedManifest }), GEN_MS + H, { ...hosts, WS_PRODUCT_FEED: 'public' });
+    expect((await get(app, `/${T}`)).text).toBe('TYPE-DEFAULT');
+    for (const p of [`/${T}`, '/nope', `/${T}/feed/wheel.json`]) expect((await get(app, p)).csp).toBe(SPA_CSP);
+    expect((await get(app, `/${T}/feed/wheel.json`)).status).toBe(404);
+    expect((await get(app, '/vet')).csp).toBe(VET_CSP);
+  });
+
+  it('prerender manifest 없는 fallback 도 꺼짐이면 기본 CSP·피드 404', async () => {
+    const d = dist();
+    rmSync(join(d, 'prerender-manifest.json'));
+    const app = appFor(d, GEN_MS + H, hosts);
+    expect((await get(app, `/${T}`)).text).toBe('HOME-DEFAULT');
+    expect((await get(app, `/${T}`)).csp).toBe(SPA_CSP);
+    expect((await get(app, `/${T}/feed/wheel.json`)).status).toBe(404);
+    expect((await get(app, '/vet')).csp).toBe(VET_CSP);
+  });
+
+  it('허용 밖 호스트는 스위치·manifest 상태와 무관하게 기동 거부', () => {
+    for (const value of [undefined, '', 'public']) {
+      for (const feedManifest of [undefined, null, '{ bad']) {
+        expect(() => appFor(dist({ feedManifest }), GEN_MS + H, {
+          WS_PRODUCT_FEED: value, WS_FEED_IMG_HOSTS: 'evil.example',
+        })).toThrow(/기동 거부/);
+      }
+    }
+  });
+
+  it('env 옵션 생략 시 process.env 스위치를 사용', async () => {
+    const d = dist();
+    vi.stubEnv('WS_FEED_IMG_HOSTS', hosts.WS_FEED_IMG_HOSTS);
+    for (const [value, body, csp] of [['', 'TYPE-DEFAULT', SPA_CSP], ['public', 'TYPE-FULL', spaCsp(['ae01.alicdn.com'])]]) {
+      vi.stubEnv('WS_PRODUCT_FEED', value);
+      const app = express();
+      mountSpa(app, { clientDist: d, nowMs: () => GEN_MS + H });
+      expect((await get(app, `/${T}`)).text).toBe(body);
+      expect((await get(app, `/${T}`)).csp).toBe(csp);
     }
   });
 });

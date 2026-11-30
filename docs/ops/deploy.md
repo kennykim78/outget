@@ -26,6 +26,8 @@
 | `WS_BACKUP_KEEP` | 보관 개수(기본 5, 1 이상 정수. 0·음수·비숫자면 기동 중단) |
 | `WS_BACKUP_MAX_AGE_DAYS` | 보관 일수(기본 7, 1~7 정수 — 처리방침 백업 보관 7일, 8 이상이면 기동 거부). 개수와 나이 둘 다 적용 |
 | `WS_CLIENT_DIST` | 클라이언트 dist 경로. 개발·테스트 전용, 운영(`NODE_ENV=production`)에서는 무시 |
+| `WS_PRODUCT_FEED` | 상품 피드는 기존 빌드 조건 충족과 별도로 서버 런타임에도 `public`(trim 후 정확히 일치)이 필요. 그 외에는 기본 페이지·피드 JSON/변형 직접 요청 404 |
+| `WS_FEED_IMG_HOSTS` | 런타임 피드 켜짐 ∧ 유효한 feed manifest 일 때만 SPA CSP에 추가(`/vet` 불변). 허용 밖 호스트 값은 피드 꺼짐에도 기동 거부 |
 | `SQLITE_TMPDIR` | SQLite 임시 파일 폴더. 이미지 기본 `/data/.sqlite-tmp`(compose·CI 스모크도 같은 값, 엔트리포인트가 0700 으로 만든다). read_only 루트에서 비우면 tmpfs `/tmp`(64m)로 떨어져 DB 가 약 64MB 를 넘으면 VACUUM(삭제 뒤 파기)이 실패한다(QA148 MED-1). `/data/backup` 밖이라 백업 정리와 무관 |
 | `WS_ERASURE_FILE` | 삭제 기록 파일. 기본 `/data/erasures.jsonl` — **백업 폴더 밖**에 둔다 |
 | `WS_EVENT_DAILY_CAP` | 익명 이벤트(`/api/events`) 하루 저장 행 상한(서울 날짜 기준, 기본 10000, 0 이상 정수 — 0이면 저장 안 함, 비숫자·음수면 기동 중단). 넘친 이벤트는 저장하지 않고 응답은 그대로 204. 근거: 행 약 250B(최대 1.4KB) × 90일 보존 → 평균 약 225MB, 최악 약 1.3GB(+VACUUM 사본·백업 5개) |
