@@ -166,6 +166,8 @@ if [ ! -f /etc/docker/daemon.json ]; then
 fi
 systemctl enable docker >/dev/null 2>&1 || true
 systemctl restart docker
+# mediEat 공존: caddy 가 붙는 외부 네트워크(compose.yaml medieat-edge). 없으면 up 이 실패한다. 멱등.
+docker network inspect medieat-edge >/dev/null 2>&1 || docker network create medieat-edge >/dev/null
 
 # ── 3) journald 7일·500M · syslog 사본 0 ─────────────────────────────
 # 드롭인 이름 zz-* — /usr/lib/systemd/journald.conf.d/syslog.conf(rsyslog 패키지, ForwardToSyslog=yes)보다 뒤에 정렬돼 이긴다.

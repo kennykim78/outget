@@ -46,7 +46,7 @@ test('Caddyfile: 사이트 블록에 log 지시어 0(접속 기록 없음), 전�
   const global = blocks.filter((b) => b.head === '' || b.head === '{');
   const sites = blocks.filter((b) => !(b.head === '' || b.head === '{'));
   assert.equal(global.length, 1, '전역 옵션 블록 1개');
-  assert.deepEqual(sites.map((b) => b.head).sort(), ['withsmall.kr', 'www.withsmall.kr']);
+  assert.deepEqual(sites.map((b) => b.head).sort(), ['medieat.wemeet.co.kr', 'withsmall.kr', 'www.withsmall.kr']);
   for (const s of sites) {
     for (const l of s.lines) {
       assert.notEqual(l.words[0], 'log', `${s.head}: log 지시어(접속 기록)`);

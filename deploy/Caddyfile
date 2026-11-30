@@ -44,3 +44,12 @@ www.withsmall.kr {
 	header -Server
 	redir https://withsmall.kr{uri} 302
 }
+
+# mediEat 백엔드(별도 compose /opt/medieat, 공유 네트워크 medieat-edge). 접속 기록 0 원칙 동일 — log 지시어 없음.
+medieat.wemeet.co.kr {
+	header -Server
+	reverse_proxy medieat:3001
+	handle_errors {
+		header -Server
+	}
+}
