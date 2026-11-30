@@ -1112,3 +1112,9 @@ test('bootstrap: 호스트 이름이 배포·관리 계정 이름과 같으면 �
   // 시스템을 바꾸는 첫 단계(OS 확인) 전에 있어야 한다.
   assert.ok(guard < BOOTSTRAP.indexOf('[ -r /etc/os-release ]'), '가드가 OS 확인보다 앞');
 });
+
+test('Dockerfile: 프리렌더·스캔 전에 이미지 프롬프트 기록을 복사한다(PR #26 — C6-IMG promptPath 파일 없음)', () => {
+  const copy = DOCKERFILE.indexOf('\nCOPY docs/assets/prompts ./docs/assets/prompts\n');
+  assert.ok(copy > 0, 'COPY docs/assets/prompts');
+  assert.ok(copy < DOCKERFILE.indexOf('scripts/compliance-scan.mjs --require-output'), '스캔보다 앞');
+});
