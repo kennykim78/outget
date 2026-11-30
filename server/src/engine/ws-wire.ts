@@ -3,7 +3,7 @@
 //     (A) requirements[].searchLinks 제거 — 같은 엔진 buildSearchLinks(searchKeyword)로만 복원(링크 출처는 이 함수 하나).
 //     (B) requirements[].source[] → 최상위 sources 표(첫 등장 순서) + requirements[].sourceRefs 인덱스.
 //     (C) 정확한 AI 품목 사진 {photoId:`ph-${animalTypeId}-${supplyItemId}`,asset:`/assets/${s}.webp`,aiGenerated:true} → s.
-//   decodeWsPage: v2·v3 → v1 논리 객체 복원, v1 은 그대로 통과(배포 경계 — 구 HTML), 그 밖은 null.
+//   decodeWsPage: v2·v3 → v1 논리 객체 복원, v1 은 사진 형식 확인 뒤 그대로 통과(배포 경계 — 구 HTML), 그 밖은 null.
 //   v3(259, 제휴): 제휴 링크가 있는 페이지만. 해당 요구사항에 aff:{COUPANG:code}(searchKeyword 바로 뒤) — 복원은 buildSearchLinks(searchKeyword, aff).
 //     제휴 링크가 하나도 없으면 v2 그대로(바이트 동일 — 제휴 꺼짐 빌드 = HEAD). v2 에 aff 가 있으면 null, v3 aff 는 COUPANG 키·codeRe 만(그 밖 null).
 //     273(QA D7): aff 가 실제 AFFILIATE 링크를 만들지 않는 요구사항(searchKeyword 가 공백뿐 → 링크 0)이면 null — encode 는 그런 aff 를 만들지 않는다.
@@ -59,6 +59,14 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 function sameKeySet(o: Record<string, unknown>, keys: readonly string[]): boolean {
   const own = Object.keys(o);
   return own.length === keys.length && keys.every((k) => Object.prototype.hasOwnProperty.call(o, k));
+}
+
+/** 공개 사진 객체: 필수 photoId·asset, 선택 aiGenerated:true(publicPhotoOf 계약). */
+function isPublicPhoto(value: unknown): boolean {
+  return isRecord(value) &&
+    Object.prototype.hasOwnProperty.call(value, 'photoId') && typeof value.photoId === 'string' && value.photoId.trim() !== '' &&
+    Object.prototype.hasOwnProperty.call(value, 'asset') && typeof value.asset === 'string' && PHOTO_ASSET_RE.test(value.asset) &&
+    (!Object.prototype.hasOwnProperty.call(value, 'aiGenerated') || value.aiGenerated === true);
 }
 
 /** 와이어 전용: 경로는 기존 사진 허용식, id 는 요구사항 문맥에서만 복원한다. */
@@ -179,13 +187,22 @@ export function encodeWsPage(page: WsPageData): WsPageWire {
 }
 
 /**
- * 와이어(JSON.parse 결과) → 메모리 페이지(v1). v1 은 그대로(형태 검사는 호출자), v2 는 복원, 그 밖·v2 위반은 null(fail-closed).
+ * 와이어(JSON.parse 결과) → 메모리 페이지(v1). v1 은 사진 형식 확인 뒤 그대로, v2·v3 는 복원, 위반은 null(fail-closed).
  *   복원 링크는 buildSearchLinks(searchKeyword)만 — 와이어에 실린 href 는 받지 않는다.
  */
 export function decodeWsPage(input: unknown): WsPageData | null {
   if (!isRecord(input)) return null;
   if (hasForbiddenKey(input)) return null; // L-3 — v1 통과 경로 포함.
-  if (input.v === 1) return input as unknown as WsPageData;
+  if (input.v === 1) {
+    // 구 HTML 에는 문자열 압축이 없다. 나머지 페이지 형태 검사는 기존대로 호출자가 맡는다.
+    if (isRecord(input.data) && Array.isArray(input.data.requirements)) {
+      for (const r of input.data.requirements as unknown[]) {
+        if (!isRecord(r)) return null;
+        if (Object.prototype.hasOwnProperty.call(r, 'photo') && !isPublicPhoto(r.photo)) return null;
+      }
+    }
+    return input as unknown as WsPageData;
+  }
   if (input.v !== WS_WIRE_VERSION && input.v !== WS_WIRE_VERSION_AFF) return null;
   const v3 = input.v === WS_WIRE_VERSION_AFF;
   if (!sameKeySet(input, WIRE_KEYS)) return null;
@@ -227,8 +244,8 @@ export function decodeWsPage(input: unknown): WsPageData | null {
       if (k === 'aff') continue;
       if (k === 'sourceRefs') {
         entries.push(['source', (refs as number[]).map((n) => ({ url: table[n].url, title: table[n].title }))]);
-      } else if (k === 'photo' && typeof v === 'string') {
-        const photo = expandPhoto(v, r);
+      } else if (k === 'photo') {
+        const photo = typeof v === 'string' ? expandPhoto(v, r) : isPublicPhoto(v) ? v : null;
         if (photo === null) return null;
         entries.push([k, photo]);
       } else {

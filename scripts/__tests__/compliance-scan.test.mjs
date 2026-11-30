@@ -2700,6 +2700,36 @@ const toV2 = (d, sources = [{ url: j(HTTPS, 'example.org/care'), title: 'care gu
   }
 };
 
+for (const v of [1, 2, 3]) {
+  const requirementsManifest = (digest) => manifestFor(digest, { mode: 'production' });
+  const requirementsOutput = (mutate = noop) => withWs((d) => {
+    if (v !== 1) toV2(d, []);
+    if (v === 3) {
+      d.v = 3;
+      d.data.requirements[0].aff = { COUPANG: 'FAKE0001' };
+    }
+    mutate(d.data);
+  });
+  test(`requirements v${v}: 정상 객체 원소 → FAIL 0`, async () => {
+    expectClean(scan(await makeRoot({ output: requirementsOutput(), manifest: requirementsManifest })));
+  });
+  for (const [label, value] of [['null', null], ['숫자', 7], ['불리언', false], ['배열', []]]) {
+    for (const position of ['단독', '정상 앞', '정상 뒤']) {
+      test(`requirements v${v}: 비객체 ${label} (${position}) → 기존 규칙 FAIL`, async () => {
+        const res = scan(await makeRoot({ output: requirementsOutput((data) => {
+          const valid = data.requirements[0];
+          data.requirements = position === '단독' ? [value]
+            : position === '정상 앞' ? [value, valid] : [valid, value];
+        }), manifest: requirementsManifest }));
+        assert.equal(res.code, 1);
+        assert.ok(res.json, res.stderr);
+        assert.ok(res.json.findings.some((f) => f.severity === 'FAIL' && f.file === 'client/dist/hamster/golden/index.html'),
+          JSON.stringify(res.json.findings));
+      });
+    }
+  }
+}
+
 test('C3-TAXON: 노출 타입 taxonId 빈 문자열 → FAIL(산출물 없어도)', async () => {
   const res = scan(await makeRoot({ seed: (d) => { d['animal-types.json'][0].taxonId = ''; } }));
   expectFail(res, 'C3-TAXON');
@@ -4503,6 +4533,48 @@ for (const v of [2, 3]) {
       const res = await spWireScan(v, mut);
       expectSp(res, re, label);
       if (syntax) expectFail(res, 'C3-OUT-SRC');
+    });
+  }
+}
+
+// PublicPhoto: photoId·asset 필수, aiGenerated 는 생략 또는 true. null 은 정상 산출에 없다.
+for (const v of [1, 2, 3]) {
+  const objectPhoto = { photoId: 'ph-hamster-golden-cage', asset: '/assets/items/cage.webp', aiGenerated: true };
+  const mutatePhoto = (mutate) => ({ d, q }) => {
+    if (v === 1) { delete d.sources; delete q.sourceRefs; }
+    mutate(q);
+  };
+  for (const [label, value] of [
+    ['숫자', 7], ['불리언', false], ['배열', []], ['빈 객체', {}], ['null', null],
+    ['photoId 누락', { asset: '/assets/items/unknown.webp', aiGenerated: true }],
+    ['photoId 숫자', { ...objectPhoto, photoId: 7 }],
+    ['photoId 빈 문자열', { ...objectPhoto, photoId: '' }],
+    ['photoId 공백', { ...objectPhoto, photoId: ' ' }],
+    ['asset 누락', { photoId: objectPhoto.photoId }],
+    ['asset 숫자', { ...objectPhoto, asset: 7 }],
+    ['asset 빈 문자열', { ...objectPhoto, asset: '' }],
+    ['asset 경로 이탈', { ...objectPhoto, asset: '/assets/items/../unknown.webp' }],
+    ['aiGenerated false', { ...objectPhoto, aiGenerated: false }],
+    ['aiGenerated 문자열', { ...objectPhoto, aiGenerated: 'true' }],
+    ['aiGenerated null', { ...objectPhoto, aiGenerated: null }],
+  ]) {
+    test(`C6-IMG-SPECIES wire-photo shape v${v}: ${label} → C3/C6 FAIL`, async () => {
+      const res = await spWireScan(v, mutatePhoto((q) => { q.photo = value; }));
+      expectFail(res, 'C3-OUT-SRC');
+      expectSp(res, /photo.*형식/, label);
+    });
+  }
+  for (const [label, mutate] of [
+    ['키 없음', (q) => { delete q.photo; }],
+    ['정상 객체', (q) => { q.photo = objectPhoto; }],
+    ['aiGenerated 생략', (q) => { q.photo = { photoId: objectPhoto.photoId, asset: objectPhoto.asset }; }],
+    ['추가 필드', (q) => { q.photo = { ...objectPhoto, extra: true }; }],
+  ]) {
+    test(`C6-IMG-SPECIES wire-photo shape v${v}: ${label} → C3/C6 FAIL 0`, async () => {
+      const res = await spWireScan(v, mutatePhoto(mutate));
+      assert.ok(res.json, res.stderr);
+      assert.deepEqual(spOf(res), []);
+      assert.deepEqual(res.json.findings.filter((f) => f.rule === 'C3-OUT-SRC' && f.severity === 'FAIL'), []);
     });
   }
 }

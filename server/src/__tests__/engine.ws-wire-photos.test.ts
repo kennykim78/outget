@@ -40,12 +40,14 @@ describe.each([2, 3] as const)('ws-wire photo v%s', (version) => {
     { ...photo(), photoId: 'ph-other-wheel' }, { ...photo(), aiGenerated: false },
     { photoId: photo().photoId, asset: photo().asset }, { ...photo(), extra: true },
     ...invalid.map((s) => photo(`/assets/${s}.webp`)),
-  ])('조건 밖 객체는 무손실 통과: %j', (pht) => {
+  ])('압축 조건 밖 객체는 인코더에서 무손실 보존: %j', (pht) => {
     const p = page(version);
     p.data.requirements[0].photo = pht as PublicRequirement['photo'];
     const w = encodeWsPage(p);
     expect(w.data.requirements[0].photo).toEqual(pht);
-    expect(JSON.stringify(decodeWsPage(w))).toBe(JSON.stringify(p));
+    const valid = pht.aiGenerated !== false && !invalid.some((s) => pht.asset === `/assets/${s}.webp`);
+    if (valid) expect(JSON.stringify(decodeWsPage(w))).toBe(JSON.stringify(p));
+    else expect(decodeWsPage(w)).toBeNull();
   });
 
   it.each(invalid)('형식 위반 문자열 %j → null', (s) => {
@@ -72,4 +74,75 @@ describe.each([2, 3] as const)('ws-wire photo v%s', (version) => {
     delete p.data.requirements[0].photo;
     expect(JSON.stringify(decodeWsPage(encodeWsPage(p)))).toBe(JSON.stringify(p));
   });
+});
+
+describe.each([1, 2, 3] as const)('ws-wire photo shape v%s', (version) => {
+  const input = () => version === 1 ? page(2) : encodeWsPage(page(version));
+
+  it.each([
+    7, false, [], {}, null, undefined,
+    { asset: '/assets/items/unknown.webp', aiGenerated: true },
+    { ...photo(), photoId: undefined }, { ...photo(), photoId: 7 },
+    { ...photo(), photoId: '' }, { ...photo(), photoId: ' ' },
+    { photoId: photo().photoId }, { ...photo(), asset: 7 }, { ...photo(), asset: '' },
+    { ...photo(), asset: '/assets/items/../unknown.webp' },
+    { ...photo(), aiGenerated: false }, { ...photo(), aiGenerated: 'true' },
+    { ...photo(), aiGenerated: null }, { ...photo(), aiGenerated: undefined },
+  ])('잘못된 photo %j → null', (value) => {
+    const p = input();
+    Object.assign(p.data.requirements[0], { photo: value });
+    expect(decodeWsPage(p)).toBeNull();
+  });
+
+  it.each([photo(), { photoId: photo().photoId, asset: photo().asset }, { ...photo(), extra: true }])(
+    '필수 필드를 갖춘 객체 %j → 보존', (value) => {
+      const p = input();
+      p.data.requirements[0].photo = value;
+      expect(decodeWsPage(p)?.data.requirements[0].photo).toEqual(value);
+    },
+  );
+
+  it('photo 키 없음 → 허용', () => {
+    const p = input();
+    delete p.data.requirements[0].photo;
+    const decoded = decodeWsPage(p);
+    expect(decoded).not.toBeNull();
+    expect(Object.hasOwn(decoded!.data.requirements[0], 'photo')).toBe(false);
+  });
+});
+
+describe.each([1, 2, 3] as const)('ws-wire requirements v%s', (version) => {
+  const input = () => version === 1 ? page(2) : encodeWsPage(page(version));
+
+  it('정상 객체 원소 → 허용', () => {
+    expect(decodeWsPage(input())).not.toBeNull();
+  });
+
+  for (const [label, value] of [['null', null], ['숫자', 7], ['불리언', false], ['배열', []]] as const) {
+    it.each(['단독', '정상 앞', '정상 뒤'])(`비객체 ${label} (%s) → null`, (position) => {
+      const p = input();
+      const valid = p.data.requirements[0];
+      Object.assign(p.data, { requirements: position === '단독' ? [value]
+        : position === '정상 앞' ? [value, valid] : [valid, value] });
+      expect(decodeWsPage(p)).toBeNull();
+    });
+  }
+
+  it.each([null, 7, false, {}, 'requirements', undefined])('배열 아닌 requirements %j → 기존 동작 보존', (value) => {
+    const p = input();
+    Object.assign(p.data, { requirements: value });
+    expect(decodeWsPage(p)).toBe(version === 1 ? p : null);
+  });
+
+  it('requirements 키 없음 → 기존 동작 보존', () => {
+    const p = input();
+    Reflect.deleteProperty(p.data, 'requirements');
+    expect(decodeWsPage(p)).toBe(version === 1 ? p : null);
+  });
+});
+
+it.each(['items/wheel', 'photos/dwarf-wheel', 'items/wheel--cp-dwarf'])('ws-wire photo v1 문자열 %s → null', (value) => {
+  const p = page(2);
+  Object.assign(p.data.requirements[0], { photo: value });
+  expect(decodeWsPage(p)).toBeNull();
 });
