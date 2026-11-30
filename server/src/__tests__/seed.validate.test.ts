@@ -8,7 +8,7 @@ import { validateSeed, type ValidateResult } from '../seed/validate.js';
 import { isPhotoUsable } from '../engine/index.js';
 import { lintText, numbersWithoutUnit, sentenceCount } from '../seed/lint.js';
 import type { RawSeed, Rec, SeedKey } from '../seed/common.js';
-import { unsignRaw } from './fixtures/prerender-seed.js';
+import { unsignRaw, photosBeforeRelease } from './fixtures/prerender-seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SEED_DIR = join(here, '..', '..', 'seed');
@@ -90,6 +90,8 @@ describe('seed:validate — 실제 시드 baseline(디스크, 2026-11-16 서명 
   });
 
   it('경고 baseline 19 = (308: budget-tips 5행 → W-TIP-CAT 1(wheel 은 /tips 섹션 밖) · W-TIP-REF2 0(위험 태그 2행 모두 도메인 2곳)) · 2026-11-16 서명으로 골든 노출 → W-EXPOSURE-ZERO 1 해소, 서명 전 19) W-RULESCOPED 2(271 bird-food.forSpecies +1 — 앵무 요구사항 행 0 · S9 요구사항이 S3 6필드 참조 → playpen floorType 1만 남음 — playpen 은 min 없음·rec 크기만, Kenny 2026-10-27) · L03 12(caution 6(S9 req-guineapig-cage Kenny 확정 2문장 +1) + 번들 note 단위 1 + Taxon note 5(S7 기니피그 +1, 햄스터와 같은 틀 · 저빌 126 신고 안내 제21조제3항 +1) — 드워프 hideout why 「3곳」 L03 −1: 2026-11-15 총괄 W02 셈 단위 「곳」 판정으로 lint UNIT_RE 에 곳 추가 — BE92 골든 초안 편집: caution 1문장 3건·번들 note 단위 1건 해소, 골든 Taxon note 드워프 문구로 +1) · L05 4 · L02 0(2026-10-14 Kenny: \'안전\' 2건 교체) · W-OPTLABEL 0(CU 라벨 입력 후) · W-COHERENCE 0(R7-B SupplyItem 13 VERIFIED) (R3 C5: W-SLUG 삭제, L06 0)', () => {
+    // 빈 칸 경고를 포함한 기존 기준선은 공개 전 사진 fixture로 유지한다.
+    const res = validateSeed({ ...DISK, photos: photosBeforeRelease(DISK.photos ?? []) }, { now: NOW, signatures: loaded.signatures });
     const byRule: Record<string, number> = {};
     for (const r of warnRules(res)) byRule[r] = (byRule[r] ?? 0) + 1;
     // 규칙별 정확한 건수 — 다른 규칙(W-SLUG·L06·S09 …)이 끼어들면 toEqual 이 실패한다.
@@ -124,6 +126,12 @@ describe('seed:validate — 실제 시드 baseline(디스크, 2026-11-16 서명 
 
   it('노출(2026-11-23 전 종 활성화 후): 9타입(VERIFIED 타입 4 — 골든·드워프·저빌·기니피그 + GENERAL_INFO 타입 5 — 로보·앵무 4) · 요구사항 114(저울 HEALTH 행은 DRAFT라 제외) · 상품 14 · 후기 0 · 병원 0', () => {
     expect(res.summary).toEqual({ types: 9, requirements: 114, products: 14, testimonials: 0, vets: 0 });
+  });
+
+  it('품목 공개 후 실시드: 빈 칸 I07 0·경고 55·오류 0', () => {
+    expect(res.errors).toEqual([]);
+    expect(res.warnings.filter((i) => i.rule === 'I07')).toEqual([]);
+    expect(res.warnings).toHaveLength(55);
   });
 
   it('--strict 도 errors 0(노출 0 이 아니라 W-EXPOSURE-ZERO 없음)', () => {

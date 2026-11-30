@@ -525,17 +525,24 @@
     "scene": "소형 앵무용 새장 물건 사진(동물 없음)",
     "slot": "parrot-small-bird-cage",
     "query": "bird cage product",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-small",
       "supplyItemId": "bird-cage"
+    },
+    "asset": "/assets/items/bird-cage.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/bird-cage.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -543,17 +550,24 @@
     "scene": "중형 앵무용 새장 물건 사진(동물 없음)",
     "slot": "parrot-medium-bird-cage",
     "query": "bird cage product",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-medium",
       "supplyItemId": "bird-cage"
+    },
+    "asset": "/assets/items/bird-cage.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/bird-cage.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -561,16 +575,23 @@
     "scene": "횃대 물건 사진(동물 없음)",
     "slot": "item-perch",
     "query": "perch product",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "supplyItemId": "perch"
+    },
+    "asset": "/assets/items/perch.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/perch.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -578,16 +599,23 @@
     "scene": "새 모이 물건 사진(동물 없음)",
     "slot": "item-bird-food",
     "query": "bird food product",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "supplyItemId": "bird-food"
+    },
+    "asset": "/assets/items/bird-food.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/bird-food.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -595,16 +623,23 @@
     "scene": "미네랄 블록 물건 사진(동물 없음)",
     "slot": "item-mineral",
     "query": "mineral product",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "supplyItemId": "mineral"
+    },
+    "asset": "/assets/items/mineral.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/mineral.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -612,16 +647,23 @@
     "scene": "새 목욕통 물건 사진(동물 없음)",
     "slot": "item-bird-bath",
     "query": "bird bath product",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "supplyItemId": "bird-bath"
+    },
+    "asset": "/assets/items/bird-bath.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/bird-bath.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -629,16 +671,23 @@
     "scene": "포리징 장난감 물건 사진(동물 없음)",
     "slot": "item-foraging-toy",
     "query": "foraging toy product",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "supplyItemId": "foraging-toy"
+    },
+    "asset": "/assets/items/foraging-toy.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/foraging-toy.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -646,16 +695,23 @@
     "scene": "새장 덮개 물건 사진(동물 없음)",
     "slot": "item-cage-cover",
     "query": "cage cover product",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "supplyItemId": "cage-cover"
+    },
+    "asset": "/assets/items/cage-cover.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/cage-cover.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -663,17 +719,24 @@
     "scene": "앵무용 급수기",
     "slot": "parrot-small-water",
     "query": "bird water",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-small",
       "supplyItemId": "water"
+    },
+    "asset": "/assets/items/water--cp-parrot-small.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/water--cp-parrot-small.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -681,17 +744,24 @@
     "scene": "앵무용 먹이 그릇",
     "slot": "parrot-small-food-bowl",
     "query": "bird food bowl",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-small",
       "supplyItemId": "food-bowl"
+    },
+    "asset": "/assets/items/food-bowl--cp-parrot-small.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food-bowl--cp-parrot-small.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -699,17 +769,24 @@
     "scene": "앵무용 이동장",
     "slot": "parrot-small-carrier",
     "query": "bird carrier",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-small",
       "supplyItemId": "carrier"
+    },
+    "asset": "/assets/items/carrier--cp-parrot-small.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/carrier--cp-parrot-small.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -717,17 +794,24 @@
     "scene": "앵무용 온습도계",
     "slot": "parrot-small-thermo",
     "query": "bird thermo",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-small",
       "supplyItemId": "thermo"
+    },
+    "asset": "/assets/items/thermo.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/thermo.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -735,17 +819,24 @@
     "scene": "앵무용 저울",
     "slot": "parrot-small-scale",
     "query": "bird scale",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-small",
       "supplyItemId": "scale"
+    },
+    "asset": "/assets/items/scale.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/scale.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -753,17 +844,24 @@
     "scene": "앵무용 급수기",
     "slot": "parrot-medium-water",
     "query": "bird water",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-medium",
       "supplyItemId": "water"
+    },
+    "asset": "/assets/items/water--cp-parrot-small.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/water--cp-parrot-small.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -771,17 +869,24 @@
     "scene": "앵무용 먹이 그릇",
     "slot": "parrot-medium-food-bowl",
     "query": "bird food bowl",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-medium",
       "supplyItemId": "food-bowl"
+    },
+    "asset": "/assets/items/food-bowl--cp-parrot-small.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food-bowl--cp-parrot-small.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -789,17 +894,24 @@
     "scene": "앵무용 이동장",
     "slot": "parrot-medium-carrier",
     "query": "bird carrier",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-medium",
       "supplyItemId": "carrier"
+    },
+    "asset": "/assets/items/carrier--cp-parrot-small.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/carrier--cp-parrot-small.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -807,17 +919,24 @@
     "scene": "앵무용 온습도계",
     "slot": "parrot-medium-thermo",
     "query": "bird thermo",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-medium",
       "supplyItemId": "thermo"
+    },
+    "asset": "/assets/items/thermo.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/thermo.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -825,17 +944,24 @@
     "scene": "앵무용 저울",
     "slot": "parrot-medium-scale",
     "query": "bird scale",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-parrot-medium",
       "supplyItemId": "scale"
+    },
+    "asset": "/assets/items/scale.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/scale.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1131,17 +1257,24 @@
     "scene": "골든햄스터용 쳇바퀴",
     "slot": "hamster-syrian-wheel",
     "query": "syrian hamster exercise wheel",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "wheel"
+    },
+    "asset": "/assets/items/wheel.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/wheel.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1149,17 +1282,24 @@
     "scene": "골든햄스터용 급수기",
     "slot": "hamster-syrian-water",
     "query": "syrian hamster water bottle",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "water"
+    },
+    "asset": "/assets/items/water.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/water.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1167,17 +1307,24 @@
     "scene": "골든햄스터용 사료 그릇",
     "slot": "hamster-syrian-food-bowl",
     "query": "syrian hamster food bowl",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "food-bowl"
+    },
+    "asset": "/assets/items/food-bowl.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food-bowl.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1185,17 +1332,24 @@
     "scene": "골든햄스터용 은신처",
     "slot": "hamster-syrian-hideout",
     "query": "syrian hamster hideout",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "hideout"
+    },
+    "asset": "/assets/items/hideout.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hideout.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1203,17 +1357,24 @@
     "scene": "골든햄스터용 목욕 모래",
     "slot": "hamster-syrian-sand-bath",
     "query": "syrian hamster bathing sand",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "sand-bath"
+    },
+    "asset": "/assets/items/sand-bath.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/sand-bath.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1221,17 +1382,24 @@
     "scene": "골든햄스터용 갉기용 나무",
     "slot": "hamster-syrian-chew",
     "query": "syrian hamster wooden chew",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "chew"
+    },
+    "asset": "/assets/items/chew.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/chew.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1239,17 +1407,24 @@
     "scene": "골든햄스터용 이동장",
     "slot": "hamster-syrian-carrier",
     "query": "syrian hamster small pet carrier",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "carrier"
+    },
+    "asset": "/assets/items/carrier.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/carrier.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1257,17 +1432,24 @@
     "scene": "골든햄스터용 온습도계",
     "slot": "hamster-syrian-thermo",
     "query": "syrian hamster thermo hygrometer",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "thermo"
+    },
+    "asset": "/assets/items/thermo.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/thermo.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1275,17 +1457,24 @@
     "scene": "골든햄스터용 저울",
     "slot": "hamster-syrian-scale",
     "query": "syrian hamster kitchen scale",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "scale"
+    },
+    "asset": "/assets/items/scale.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/scale.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1293,17 +1482,24 @@
     "scene": "골든햄스터용 터널·놀이기구",
     "slot": "hamster-syrian-tubes",
     "query": "syrian hamster tunnel toy",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "tubes"
+    },
+    "asset": "/assets/items/tubes.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/tubes.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1311,17 +1507,24 @@
     "scene": "골든햄스터용 플라잉 소서",
     "slot": "hamster-syrian-saucer",
     "query": "syrian hamster flying saucer wheel",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-syrian",
       "supplyItemId": "saucer"
+    },
+    "asset": "/assets/items/saucer.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/saucer.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1329,17 +1532,24 @@
     "scene": "드워프햄스터용 케이지",
     "slot": "hamster-dwarf-cage",
     "query": "dwarf hamster cage",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "cage"
+    },
+    "asset": "/assets/items/cage--cp-hamster-dwarf.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/cage--cp-hamster-dwarf.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1347,17 +1557,24 @@
     "scene": "드워프햄스터용 쳇바퀴",
     "slot": "hamster-dwarf-wheel",
     "query": "dwarf hamster exercise wheel",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "wheel"
+    },
+    "asset": "/assets/items/wheel.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/wheel.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1365,17 +1582,24 @@
     "scene": "드워프햄스터용 플라잉 소서",
     "slot": "hamster-dwarf-saucer",
     "query": "dwarf hamster flying saucer wheel",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "saucer"
+    },
+    "asset": "/assets/items/saucer.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/saucer.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1383,17 +1607,24 @@
     "scene": "드워프햄스터용 베딩",
     "slot": "hamster-dwarf-bedding",
     "query": "dwarf hamster paper bedding",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "bedding"
+    },
+    "asset": "/assets/items/bedding.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/bedding.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1401,17 +1632,24 @@
     "scene": "드워프햄스터용 급수기",
     "slot": "hamster-dwarf-water",
     "query": "dwarf hamster water bottle",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "water"
+    },
+    "asset": "/assets/items/water.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/water.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1419,17 +1657,24 @@
     "scene": "드워프햄스터용 사료 그릇",
     "slot": "hamster-dwarf-food-bowl",
     "query": "dwarf hamster food bowl",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "food-bowl"
+    },
+    "asset": "/assets/items/food-bowl.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food-bowl.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1437,17 +1682,24 @@
     "scene": "드워프햄스터용 사료",
     "slot": "hamster-dwarf-food",
     "query": "dwarf hamster food mix",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "food"
+    },
+    "asset": "/assets/items/food.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1455,17 +1707,24 @@
     "scene": "드워프햄스터용 은신처",
     "slot": "hamster-dwarf-hideout",
     "query": "dwarf hamster hideout",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "hideout"
+    },
+    "asset": "/assets/items/hideout.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hideout.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1473,17 +1732,24 @@
     "scene": "드워프햄스터용 목욕 모래",
     "slot": "hamster-dwarf-sand-bath",
     "query": "dwarf hamster bathing sand",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "sand-bath"
+    },
+    "asset": "/assets/items/sand-bath.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/sand-bath.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1491,17 +1757,24 @@
     "scene": "드워프햄스터용 모래 목욕통",
     "slot": "hamster-dwarf-sand-bath-box",
     "query": "dwarf hamster sand bath box",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "sand-bath-box"
+    },
+    "asset": "/assets/items/sand-bath-box.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/sand-bath-box.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1509,17 +1782,24 @@
     "scene": "드워프햄스터용 갉기용 나무",
     "slot": "hamster-dwarf-chew",
     "query": "dwarf hamster wooden chew",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "chew"
+    },
+    "asset": "/assets/items/chew.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/chew.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1527,17 +1807,24 @@
     "scene": "드워프햄스터용 이동장",
     "slot": "hamster-dwarf-carrier",
     "query": "dwarf hamster small pet carrier",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "carrier"
+    },
+    "asset": "/assets/items/carrier.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/carrier.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1545,17 +1832,24 @@
     "scene": "드워프햄스터용 온습도계",
     "slot": "hamster-dwarf-thermo",
     "query": "dwarf hamster thermo hygrometer",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "thermo"
+    },
+    "asset": "/assets/items/thermo.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/thermo.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1563,17 +1857,24 @@
     "scene": "드워프햄스터용 저울",
     "slot": "hamster-dwarf-scale",
     "query": "dwarf hamster kitchen scale",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "scale"
+    },
+    "asset": "/assets/items/scale.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/scale.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1581,17 +1882,24 @@
     "scene": "드워프햄스터용 터널·놀이기구",
     "slot": "hamster-dwarf-tubes",
     "query": "dwarf hamster tunnel toy",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-dwarf",
       "supplyItemId": "tubes"
+    },
+    "asset": "/assets/items/tubes.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/tubes.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1599,17 +1907,24 @@
     "scene": "몽골리안저빌용 케이지",
     "slot": "gerbil-mongolian-cage",
     "query": "mongolian gerbil cage",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "cage"
+    },
+    "asset": "/assets/items/cage--cp-gerbil-mongolian.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/cage--cp-gerbil-mongolian.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1617,17 +1932,24 @@
     "scene": "몽골리안저빌용 베딩",
     "slot": "gerbil-mongolian-bedding",
     "query": "mongolian gerbil paper bedding",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "bedding"
+    },
+    "asset": "/assets/items/bedding.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/bedding.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1635,17 +1957,24 @@
     "scene": "몽골리안저빌용 급수기",
     "slot": "gerbil-mongolian-water",
     "query": "mongolian gerbil water bottle",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "water"
+    },
+    "asset": "/assets/items/water.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/water.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1653,17 +1982,24 @@
     "scene": "몽골리안저빌용 사료",
     "slot": "gerbil-mongolian-food",
     "query": "mongolian gerbil food mix",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "food"
+    },
+    "asset": "/assets/items/food.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1671,17 +2007,24 @@
     "scene": "몽골리안저빌용 사료 그릇",
     "slot": "gerbil-mongolian-food-bowl",
     "query": "mongolian gerbil food bowl",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "food-bowl"
+    },
+    "asset": "/assets/items/food-bowl.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food-bowl.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1689,17 +2032,24 @@
     "scene": "몽골리안저빌용 은신처",
     "slot": "gerbil-mongolian-hideout",
     "query": "mongolian gerbil hideout",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "hideout"
+    },
+    "asset": "/assets/items/hideout.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hideout.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1707,17 +2057,24 @@
     "scene": "몽골리안저빌용 목욕 모래",
     "slot": "gerbil-mongolian-sand-bath",
     "query": "mongolian gerbil bathing sand",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "sand-bath"
+    },
+    "asset": "/assets/items/sand-bath.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/sand-bath.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1725,17 +2082,24 @@
     "scene": "몽골리안저빌용 모래 목욕통",
     "slot": "gerbil-mongolian-sand-bath-box",
     "query": "mongolian gerbil sand bath box",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "sand-bath-box"
+    },
+    "asset": "/assets/items/sand-bath-box.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/sand-bath-box.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1743,17 +2107,24 @@
     "scene": "몽골리안저빌용 쳇바퀴",
     "slot": "gerbil-mongolian-wheel",
     "query": "mongolian gerbil exercise wheel",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "wheel"
+    },
+    "asset": "/assets/items/wheel.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/wheel.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1761,17 +2132,24 @@
     "scene": "몽골리안저빌용 터널·놀이기구",
     "slot": "gerbil-mongolian-tubes",
     "query": "mongolian gerbil tunnel toy",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "tubes"
+    },
+    "asset": "/assets/items/tubes.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/tubes.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1779,17 +2157,24 @@
     "scene": "몽골리안저빌용 갉기용 나무",
     "slot": "gerbil-mongolian-chew",
     "query": "mongolian gerbil wooden chew",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "chew"
+    },
+    "asset": "/assets/items/chew.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/chew.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1797,17 +2182,24 @@
     "scene": "몽골리안저빌용 건초",
     "slot": "gerbil-mongolian-hay",
     "query": "mongolian gerbil hay",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "hay"
+    },
+    "asset": "/assets/items/hay.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hay.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1815,17 +2207,24 @@
     "scene": "몽골리안저빌용 이동장",
     "slot": "gerbil-mongolian-carrier",
     "query": "mongolian gerbil small pet carrier",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "carrier"
+    },
+    "asset": "/assets/items/carrier.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/carrier.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1833,17 +2232,24 @@
     "scene": "몽골리안저빌용 온습도계",
     "slot": "gerbil-mongolian-thermo",
     "query": "mongolian gerbil thermo hygrometer",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-gerbil-mongolian",
       "supplyItemId": "thermo"
+    },
+    "asset": "/assets/items/thermo.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/thermo.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1851,17 +2257,24 @@
     "scene": "기니피그용 케이지",
     "slot": "guineapig-cage",
     "query": "guinea pig cage",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "cage"
+    },
+    "asset": "/assets/items/cage--cp-guineapig.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/cage--cp-guineapig.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1869,17 +2282,24 @@
     "scene": "기니피그용 운동 공간(울타리)",
     "slot": "guineapig-playpen",
     "query": "guinea pig playpen",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "playpen"
+    },
+    "asset": "/assets/items/playpen.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/playpen.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1887,17 +2307,24 @@
     "scene": "기니피그용 건초",
     "slot": "guineapig-hay",
     "query": "guinea pig hay",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "hay"
+    },
+    "asset": "/assets/items/hay.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hay.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1905,17 +2332,24 @@
     "scene": "기니피그용 건초 거치대",
     "slot": "guineapig-hay-rack",
     "query": "guinea pig hay rack",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "hay-rack"
+    },
+    "asset": "/assets/items/hay-rack.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hay-rack.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1923,17 +2357,24 @@
     "scene": "기니피그용 사료",
     "slot": "guineapig-food",
     "query": "guinea pig food mix",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "food"
+    },
+    "asset": "/assets/items/food--cp-guineapig.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food--cp-guineapig.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1941,17 +2382,24 @@
     "scene": "기니피그용 급수기",
     "slot": "guineapig-water",
     "query": "guinea pig water bottle",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "water"
+    },
+    "asset": "/assets/items/water.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/water.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1959,17 +2407,24 @@
     "scene": "기니피그용 사료 그릇",
     "slot": "guineapig-food-bowl",
     "query": "guinea pig food bowl",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "food-bowl"
+    },
+    "asset": "/assets/items/food-bowl.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food-bowl.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1977,17 +2432,24 @@
     "scene": "기니피그용 베딩",
     "slot": "guineapig-bedding",
     "query": "guinea pig paper bedding",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "bedding"
+    },
+    "asset": "/assets/items/bedding.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/bedding.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -1995,17 +2457,24 @@
     "scene": "기니피그용 은신처",
     "slot": "guineapig-hideout",
     "query": "guinea pig hideout",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "hideout"
+    },
+    "asset": "/assets/items/hideout--cp-guineapig.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hideout--cp-guineapig.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2013,17 +2482,24 @@
     "scene": "기니피그용 터널·놀이기구",
     "slot": "guineapig-tubes",
     "query": "guinea pig tunnel toy",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "tubes"
+    },
+    "asset": "/assets/items/tubes--cp-guineapig.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/tubes--cp-guineapig.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2031,17 +2507,24 @@
     "scene": "기니피그용 갉기용 나무",
     "slot": "guineapig-chew",
     "query": "guinea pig wooden chew",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "chew"
+    },
+    "asset": "/assets/items/chew.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/chew.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2049,17 +2532,24 @@
     "scene": "기니피그용 발톱깎이",
     "slot": "guineapig-nail-clipper",
     "query": "guinea pig small pet nail clipper",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "nail-clipper"
+    },
+    "asset": "/assets/items/nail-clipper.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/nail-clipper.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2067,17 +2557,24 @@
     "scene": "기니피그용 빗",
     "slot": "guineapig-brush",
     "query": "guinea pig grooming brush",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "brush"
+    },
+    "asset": "/assets/items/brush.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/brush.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2085,17 +2582,24 @@
     "scene": "기니피그용 이동장",
     "slot": "guineapig-carrier",
     "query": "guinea pig small pet carrier",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "carrier"
+    },
+    "asset": "/assets/items/carrier--cp-guineapig.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/carrier--cp-guineapig.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2103,17 +2607,24 @@
     "scene": "기니피그용 온습도계",
     "slot": "guineapig-thermo",
     "query": "guinea pig thermo hygrometer",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "thermo"
+    },
+    "asset": "/assets/items/thermo.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/thermo.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2121,17 +2632,24 @@
     "scene": "기니피그용 저울",
     "slot": "guineapig-scale",
     "query": "guinea pig kitchen scale",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-guineapig",
       "supplyItemId": "scale"
+    },
+    "asset": "/assets/items/scale.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/scale.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2139,17 +2657,24 @@
     "scene": "로보로브스키햄스터용 케이지",
     "slot": "hamster-robo-cage",
     "query": "roborovski hamster cage",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "cage"
+    },
+    "asset": "/assets/items/cage--cp-hamster-dwarf.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/cage--cp-hamster-dwarf.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2157,17 +2682,24 @@
     "scene": "로보로브스키햄스터용 쳇바퀴",
     "slot": "hamster-robo-wheel",
     "query": "roborovski hamster exercise wheel",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "wheel"
+    },
+    "asset": "/assets/items/wheel.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/wheel.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2175,17 +2707,24 @@
     "scene": "로보로브스키햄스터용 플라잉 소서",
     "slot": "hamster-robo-saucer",
     "query": "roborovski hamster flying saucer wheel",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "saucer"
+    },
+    "asset": "/assets/items/saucer.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/saucer.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2193,17 +2732,24 @@
     "scene": "로보로브스키햄스터용 베딩",
     "slot": "hamster-robo-bedding",
     "query": "roborovski hamster paper bedding",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "bedding"
+    },
+    "asset": "/assets/items/bedding.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/bedding.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2211,17 +2757,24 @@
     "scene": "로보로브스키햄스터용 급수기",
     "slot": "hamster-robo-water",
     "query": "roborovski hamster water bottle",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "water"
+    },
+    "asset": "/assets/items/water.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/water.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2229,17 +2782,24 @@
     "scene": "로보로브스키햄스터용 사료 그릇",
     "slot": "hamster-robo-food-bowl",
     "query": "roborovski hamster food bowl",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "food-bowl"
+    },
+    "asset": "/assets/items/food-bowl.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food-bowl.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2247,17 +2807,24 @@
     "scene": "로보로브스키햄스터용 사료",
     "slot": "hamster-robo-food",
     "query": "roborovski hamster food mix",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "food"
+    },
+    "asset": "/assets/items/food.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/food.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2265,17 +2832,24 @@
     "scene": "로보로브스키햄스터용 은신처",
     "slot": "hamster-robo-hideout",
     "query": "roborovski hamster hideout",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "hideout"
+    },
+    "asset": "/assets/items/hideout.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hideout.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2283,17 +2857,24 @@
     "scene": "로보로브스키햄스터용 목욕 모래",
     "slot": "hamster-robo-sand-bath",
     "query": "roborovski hamster bathing sand",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "sand-bath"
+    },
+    "asset": "/assets/items/sand-bath.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/sand-bath.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2301,17 +2882,24 @@
     "scene": "로보로브스키햄스터용 모래 목욕통",
     "slot": "hamster-robo-sand-bath-box",
     "query": "roborovski hamster sand bath box",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "sand-bath-box"
+    },
+    "asset": "/assets/items/sand-bath-box.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/sand-bath-box.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2319,17 +2907,24 @@
     "scene": "로보로브스키햄스터용 갉기용 나무",
     "slot": "hamster-robo-chew",
     "query": "roborovski hamster wooden chew",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "chew"
+    },
+    "asset": "/assets/items/chew.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/chew.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2337,17 +2932,24 @@
     "scene": "로보로브스키햄스터용 이동장",
     "slot": "hamster-robo-carrier",
     "query": "roborovski hamster small pet carrier",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "carrier"
+    },
+    "asset": "/assets/items/carrier.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/carrier.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2355,17 +2957,24 @@
     "scene": "로보로브스키햄스터용 온습도계",
     "slot": "hamster-robo-thermo",
     "query": "roborovski hamster thermo hygrometer",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "thermo"
+    },
+    "asset": "/assets/items/thermo.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/thermo.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2373,17 +2982,24 @@
     "scene": "로보로브스키햄스터용 저울",
     "slot": "hamster-robo-scale",
     "query": "roborovski hamster kitchen scale",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "scale"
+    },
+    "asset": "/assets/items/scale.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/scale.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
@@ -2391,17 +3007,24 @@
     "scene": "로보로브스키햄스터용 터널·놀이기구",
     "slot": "hamster-robo-tubes",
     "query": "roborovski hamster tunnel toy",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "item",
       "careProfileId": "cp-hamster-robo",
       "supplyItemId": "tubes"
+    },
+    "asset": "/assets/items/tubes.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/tubes.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   }
 ]

@@ -1,0 +1,163 @@
+{
+  "/assets/items/bird-cage.webp": [
+    "ph-parrot-small-bird-cage",
+    "ph-parrot-medium-bird-cage"
+  ],
+  "/assets/items/perch.webp": [
+    "ph-item-perch"
+  ],
+  "/assets/items/bird-food.webp": [
+    "ph-item-bird-food"
+  ],
+  "/assets/items/mineral.webp": [
+    "ph-item-mineral"
+  ],
+  "/assets/items/bird-bath.webp": [
+    "ph-item-bird-bath"
+  ],
+  "/assets/items/foraging-toy.webp": [
+    "ph-item-foraging-toy"
+  ],
+  "/assets/items/cage-cover.webp": [
+    "ph-item-cage-cover"
+  ],
+  "/assets/items/water--cp-parrot-small.webp": [
+    "ph-parrot-small-water",
+    "ph-parrot-medium-water"
+  ],
+  "/assets/items/food-bowl--cp-parrot-small.webp": [
+    "ph-parrot-small-food-bowl",
+    "ph-parrot-medium-food-bowl"
+  ],
+  "/assets/items/carrier--cp-parrot-small.webp": [
+    "ph-parrot-small-carrier",
+    "ph-parrot-medium-carrier"
+  ],
+  "/assets/items/thermo.webp": [
+    "ph-parrot-small-thermo",
+    "ph-parrot-medium-thermo",
+    "ph-hamster-syrian-thermo",
+    "ph-hamster-dwarf-thermo",
+    "ph-gerbil-mongolian-thermo",
+    "ph-guineapig-thermo",
+    "ph-hamster-robo-thermo"
+  ],
+  "/assets/items/scale.webp": [
+    "ph-parrot-small-scale",
+    "ph-parrot-medium-scale",
+    "ph-hamster-syrian-scale",
+    "ph-hamster-dwarf-scale",
+    "ph-guineapig-scale",
+    "ph-hamster-robo-scale"
+  ],
+  "/assets/items/wheel.webp": [
+    "ph-hamster-syrian-wheel",
+    "ph-hamster-dwarf-wheel",
+    "ph-gerbil-mongolian-wheel",
+    "ph-hamster-robo-wheel"
+  ],
+  "/assets/items/water.webp": [
+    "ph-hamster-syrian-water",
+    "ph-hamster-dwarf-water",
+    "ph-gerbil-mongolian-water",
+    "ph-guineapig-water",
+    "ph-hamster-robo-water"
+  ],
+  "/assets/items/food-bowl.webp": [
+    "ph-hamster-syrian-food-bowl",
+    "ph-hamster-dwarf-food-bowl",
+    "ph-gerbil-mongolian-food-bowl",
+    "ph-guineapig-food-bowl",
+    "ph-hamster-robo-food-bowl"
+  ],
+  "/assets/items/hideout.webp": [
+    "ph-hamster-syrian-hideout",
+    "ph-hamster-dwarf-hideout",
+    "ph-gerbil-mongolian-hideout",
+    "ph-hamster-robo-hideout"
+  ],
+  "/assets/items/sand-bath.webp": [
+    "ph-hamster-syrian-sand-bath",
+    "ph-hamster-dwarf-sand-bath",
+    "ph-gerbil-mongolian-sand-bath",
+    "ph-hamster-robo-sand-bath"
+  ],
+  "/assets/items/chew.webp": [
+    "ph-hamster-syrian-chew",
+    "ph-hamster-dwarf-chew",
+    "ph-gerbil-mongolian-chew",
+    "ph-guineapig-chew",
+    "ph-hamster-robo-chew"
+  ],
+  "/assets/items/carrier.webp": [
+    "ph-hamster-syrian-carrier",
+    "ph-hamster-dwarf-carrier",
+    "ph-gerbil-mongolian-carrier",
+    "ph-hamster-robo-carrier"
+  ],
+  "/assets/items/tubes.webp": [
+    "ph-hamster-syrian-tubes",
+    "ph-hamster-dwarf-tubes",
+    "ph-gerbil-mongolian-tubes",
+    "ph-hamster-robo-tubes"
+  ],
+  "/assets/items/saucer.webp": [
+    "ph-hamster-syrian-saucer",
+    "ph-hamster-dwarf-saucer",
+    "ph-hamster-robo-saucer"
+  ],
+  "/assets/items/cage--cp-hamster-dwarf.webp": [
+    "ph-hamster-dwarf-cage",
+    "ph-hamster-robo-cage"
+  ],
+  "/assets/items/bedding.webp": [
+    "ph-hamster-dwarf-bedding",
+    "ph-gerbil-mongolian-bedding",
+    "ph-guineapig-bedding",
+    "ph-hamster-robo-bedding"
+  ],
+  "/assets/items/food.webp": [
+    "ph-hamster-dwarf-food",
+    "ph-gerbil-mongolian-food",
+    "ph-hamster-robo-food"
+  ],
+  "/assets/items/sand-bath-box.webp": [
+    "ph-hamster-dwarf-sand-bath-box",
+    "ph-gerbil-mongolian-sand-bath-box",
+    "ph-hamster-robo-sand-bath-box"
+  ],
+  "/assets/items/cage--cp-gerbil-mongolian.webp": [
+    "ph-gerbil-mongolian-cage"
+  ],
+  "/assets/items/hay.webp": [
+    "ph-gerbil-mongolian-hay",
+    "ph-guineapig-hay"
+  ],
+  "/assets/items/cage--cp-guineapig.webp": [
+    "ph-guineapig-cage"
+  ],
+  "/assets/items/playpen.webp": [
+    "ph-guineapig-playpen"
+  ],
+  "/assets/items/hay-rack.webp": [
+    "ph-guineapig-hay-rack"
+  ],
+  "/assets/items/food--cp-guineapig.webp": [
+    "ph-guineapig-food"
+  ],
+  "/assets/items/hideout--cp-guineapig.webp": [
+    "ph-guineapig-hideout"
+  ],
+  "/assets/items/tubes--cp-guineapig.webp": [
+    "ph-guineapig-tubes"
+  ],
+  "/assets/items/nail-clipper.webp": [
+    "ph-guineapig-nail-clipper"
+  ],
+  "/assets/items/brush.webp": [
+    "ph-guineapig-brush"
+  ],
+  "/assets/items/carrier--cp-guineapig.webp": [
+    "ph-guineapig-carrier"
+  ]
+}
