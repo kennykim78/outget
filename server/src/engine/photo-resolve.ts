@@ -90,7 +90,7 @@ export interface ResolvedPhoto {
   level: PhotoLevel;
   /** isPhotoUsable — false 면 아직 빈 자리(장면 행 SLOT 등). */
   usable: boolean;
-  /** 「생성 이미지 · 임시」 표기 대상(usable ∧ AI_GENERATED). */
+  /** 「AI 생성 이미지」 표기 대상(usable ∧ AI_GENERATED). */
   aiGenerated: boolean;
 }
 

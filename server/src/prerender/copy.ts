@@ -699,7 +699,7 @@ export const COPY = deepFreeze({
    *   표기 위치·크기는 design-liaison 스펙, 연결은 프리렌더 마크업(351 단계 6)·클라(단계 7)에서.
    */
   photoNotice: {
-    aiGenerated: '생성 이미지 · 임시',
+    aiGenerated: 'AI 생성 이미지',
     exampleIllustration: '예시 그림',
   },
   /**

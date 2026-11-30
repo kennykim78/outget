@@ -50,7 +50,7 @@
   object-fit: cover;
 }
 
-/* 359 단계 5(스펙 _workspace/359d §3) — 생성 이미지 틀 + 「생성 이미지 · 임시」 표기. 기존 토큰만(새 토큰 0).
+/* 359 단계 5(스펙 _workspace/359d §3) — 생성 이미지 틀 + 「AI 생성 이미지」 표기. 기존 토큰만(새 토큰 0).
    슬롯 클래스(aspect-ratio·radius 등)는 틀로 옮겨 가므로 슬롯 CSS 수정 0. 표기는 사진 안쪽 오른쪽 아래, 불투명 surface 위 ink-muted(5.54:1). */
 .ws-photo-frame {
   position: relative;

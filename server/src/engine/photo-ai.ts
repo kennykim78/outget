@@ -74,7 +74,7 @@ export function isAiPhotoRecordOk(p: Record<string, unknown>): boolean {
   return aiPhotoRecordProblems(p).length === 0;
 }
 
-/** 생성 이미지인가 — 화면에 「생성 이미지 · 임시」 표기(K1 권장 유지)를 붙일지 판정. 사용 가능 판정은 isPhotoUsable 이 따로 한다. */
+/** 생성 이미지인가 — 화면에 「AI 생성 이미지」 표기(K1 권장 유지)를 붙일지 판정. 사용 가능 판정은 isPhotoUsable 이 따로 한다. */
 export function isAiGeneratedPhoto(p: { license?: unknown } | null | undefined): boolean {
   return !!p && p.license === PHOTO_AI_LICENSE;
 }
