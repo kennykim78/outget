@@ -827,6 +827,13 @@ export function comitativeParticle(word: string): string {
   return `${w}와(과)`;
 }
 
+/** 별칭 줄 「{alias}라고도」 — 받침이 있으면 「이」를 붙인다(「정글리안이라고도」). 한글 음절이 아니면 그대로. */
+export function aliasWithParticle(word: string): string {
+  const w = word.trim();
+  const last = w.charCodeAt(w.length - 1);
+  return last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0 ? `${w}이` : w;
+}
+
 /** 362 N9 가격 확인일 「{M}월 {D}일 확인」 — 프리렌더·클라 공용(formatCopy 토큰 밖 전용 자리 {M}·{D}). */
 export function feedCheckedText(month: number, day: number): string {
   if (!Number.isInteger(month) || !Number.isInteger(day)) throw new Error('copy: feedCheckedText 정수만');

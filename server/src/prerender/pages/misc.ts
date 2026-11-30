@@ -13,7 +13,7 @@ import {
   type WsPageData,
 } from '../../engine/index.js';
 import { affiliateDisclosureOn } from '../affiliate.js';
-import { COPY, formatCopy } from '../copy.js';
+import { COPY, aliasWithParticle, formatCopy } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
 import type { SiteModel, TypeModel } from '../project.js';
 import { regionSegment } from '../routes.js';
@@ -346,7 +346,7 @@ function homeParts(m: SiteModel): { main: string[]; mainClass: string; data: WsP
 
 /** 타입 카드 li — /pick(L1 정적 본문)·/{group} 공유 단일 헬퍼(56 G3 D4). */
 function typeCard(ctx: PageContext, t: TypeModel): string {
-  const alias = t.pub.aliases[0] ? `<span class="ws-t-meta ws-picker-muted">${h(formatCopy(COPY.homeB.aliasLine, { alias: t.pub.aliases[0] }))}</span>` : '';
+  const alias = t.pub.aliases[0] ? `<span class="ws-t-meta ws-picker-muted">${h(formatCopy(COPY.homeB.aliasLine, { alias: aliasWithParticle(t.pub.aliases[0]) }))}</span>` : '';
   return `<li><a class="ws-type-card" href="${a(hrefOf(`/${t.slug}`))}" data-ws-id="animalTypes#${a(t.id)}">${mascotAvatar(ctx, t.pub.mascot, 'brand-soft', 'type')}<span class="ws-t-cta">${h(t.pub.displayName)}</span>${alias}</a></li>`;
 }
 
@@ -373,7 +373,7 @@ export function renderPick(m: SiteModel, ctx: PageContext): RenderedPage {
         `<ul class="ws-picker-cands">${aliased
           .map(
             (t) =>
-              `<li class="ws-picker-cand"><a href="${a(hrefOf(`/${t.slug}`))}" data-ws-id="animalTypes#${a(t.id)}"><span class="ws-t-cta">${h(t.pub.displayName)}</span> <span class="ws-t-meta ws-picker-muted">${h(formatCopy(COPY.homeB.aliasLine, { alias: t.pub.aliases.join(', ') }))}</span></a></li>`,
+              `<li class="ws-picker-cand"><a href="${a(hrefOf(`/${t.slug}`))}" data-ws-id="animalTypes#${a(t.id)}"><span class="ws-t-cta">${h(t.pub.displayName)}</span> <span class="ws-t-meta ws-picker-muted">${h(formatCopy(COPY.homeB.aliasLine, { alias: aliasWithParticle(t.pub.aliases.join(', ')) }))}</span></a></li>`,
           )
           .join('')}</ul>`,
         '</section>',
