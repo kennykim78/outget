@@ -102,5 +102,7 @@ case "$1" in
     img="$(cat "$D/running")"
     if inlist "$img" "$D/unhealthy"; then echo unhealthy; else echo healthy; fi
     ;;
+  network)
+    if [ -f "$D/nonet" ]; then exit 1; fi ;;
   *) exit 1 ;;
 esac
