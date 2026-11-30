@@ -2,6 +2,7 @@
 //   메모리 계약(WsPageData, v:1)은 그대로다. 와이어만 줄인다(무손실):
 //     (A) requirements[].searchLinks 제거 — 같은 엔진 buildSearchLinks(searchKeyword)로만 복원(링크 출처는 이 함수 하나).
 //     (B) requirements[].source[] → 최상위 sources 표(첫 등장 순서) + requirements[].sourceRefs 인덱스.
+//     (C) 정확한 AI 품목 사진 {photoId:`ph-${animalTypeId}-${supplyItemId}`,asset:`/assets/${s}.webp`,aiGenerated:true} → s.
 //   decodeWsPage: v2·v3 → v1 논리 객체 복원, v1 은 그대로 통과(배포 경계 — 구 HTML), 그 밖은 null.
 //   v3(259, 제휴): 제휴 링크가 있는 페이지만. 해당 요구사항에 aff:{COUPANG:code}(searchKeyword 바로 뒤) — 복원은 buildSearchLinks(searchKeyword, aff).
 //     제휴 링크가 하나도 없으면 v2 그대로(바이트 동일 — 제휴 꺼짐 빌드 = HEAD). v2 에 aff 가 있으면 null, v3 aff 는 COUPANG 키·codeRe 만(그 밖 null).
@@ -13,6 +14,7 @@
 //   보안 79 L-3: 입력 어디든(v1·v2, 중첩 포함) 자체 키 __proto__·constructor·prototype 이 있으면 decode null(encode 는 throw).
 //   그 밖의 형태 검사(route·layer·data 6키·verdict 허용목록, 불변식 ③)는 호출자(client pageData)가 디코드 뒤에 한다.
 import type { PublicRequirement, WsPageData } from './public.js';
+import { PHOTO_ASSET_RE } from './photo-ai.js';
 import { affiliateCodeFromHref, isAffiliateCode } from './providers.js';
 import { buildSearchLinks, hasAffiliateLink, type SearchLink } from './search-links.js';
 
@@ -32,7 +34,11 @@ export interface WsWireSource {
 }
 
 /** 와이어 요구사항 = 공개 요구사항 − searchLinks − source + sourceRefs(최상위 sources 인덱스, 원래 순서·중복 그대로). */
-export type WsWireRequirement = Omit<PublicRequirement, 'searchLinks' | 'source'> & { sourceRefs: number[]; aff?: WsWireAff };
+export type WsWireRequirement = Omit<PublicRequirement, 'searchLinks' | 'source' | 'photo'> & {
+  sourceRefs: number[];
+  aff?: WsWireAff;
+  photo?: PublicRequirement['photo'] | string;
+};
 
 export interface WsPageWire {
   v: typeof WS_WIRE_VERSION | typeof WS_WIRE_VERSION_AFF;
@@ -53,6 +59,22 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 function sameKeySet(o: Record<string, unknown>, keys: readonly string[]): boolean {
   const own = Object.keys(o);
   return own.length === keys.length && keys.every((k) => Object.prototype.hasOwnProperty.call(o, k));
+}
+
+/** 와이어 전용: 경로는 기존 사진 허용식, id 는 요구사항 문맥에서만 복원한다. */
+function expandPhoto(s: string, r: Record<string, unknown>): PublicRequirement['photo'] | null {
+  if (typeof r.animalTypeId !== 'string' || typeof r.supplyItemId !== 'string') return null;
+  const asset = `/assets/${s}.webp`;
+  if (!PHOTO_ASSET_RE.test(asset)) return null;
+  return { photoId: `ph-${r.animalTypeId}-${r.supplyItemId}`, asset, aiGenerated: true };
+}
+
+function compactPhoto(value: unknown, r: PublicRequirement): unknown {
+  if (!isRecord(value) || !sameKeySet(value, ['photoId', 'asset', 'aiGenerated'])) return value;
+  if (typeof value.asset !== 'string' || !value.asset.startsWith('/assets/') || !value.asset.endsWith('.webp')) return value;
+  const s = value.asset.slice('/assets/'.length, -'.webp'.length);
+  const restored = expandPhoto(s, r as unknown as Record<string, unknown>);
+  return restored && value.photoId === restored.photoId && value.aiGenerated === true ? s : value;
 }
 
 /** L-2: 출처 url 허용 형식 — 소문자 https 스킴만. */
@@ -145,7 +167,7 @@ export function encodeWsPage(page: WsPageData): WsPageWire {
     const entries: Array<[string, unknown]> = [];
     for (const [k, v] of Object.entries(r)) {
       if (k === 'searchLinks') continue;
-      entries.push(k === 'source' ? ['sourceRefs', refs] : [k, v]);
+      entries.push(k === 'source' ? ['sourceRefs', refs] : [k, k === 'photo' ? compactPhoto(v, r) : v]);
       if (k === 'searchKeyword' && aff !== null) entries.push(['aff', aff]);
     }
     return Object.fromEntries(entries) as WsWireRequirement;
@@ -205,6 +227,10 @@ export function decodeWsPage(input: unknown): WsPageData | null {
       if (k === 'aff') continue;
       if (k === 'sourceRefs') {
         entries.push(['source', (refs as number[]).map((n) => ({ url: table[n].url, title: table[n].title }))]);
+      } else if (k === 'photo' && typeof v === 'string') {
+        const photo = expandPhoto(v, r);
+        if (photo === null) return null;
+        entries.push([k, photo]);
       } else {
         entries.push([k, v]);
         if (k === 'searchKeyword') entries.push(['searchLinks', buildSearchLinks(v as string, aff)]);

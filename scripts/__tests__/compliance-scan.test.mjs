@@ -4457,6 +4457,56 @@ function expectSp(res, re, label) {
 const typePhotos = (id, photos) => ({ id, slug: 'x', displayName: 'x', photos });
 const pp = (photoId) => ({ photoId, asset: `/assets/photos/${photoId}.webp`, aiGenerated: true });
 
+// 압축 photo 는 합성 HTML 로만 시험한다(build/prerender 없음).
+async function spWireScan(v, mutate = noop, asset = '/assets/items/cage.webp') {
+  const id = 'ph-hamster-golden-cage';
+  const q = { animalTypeId: 'hamster-golden', supplyItemId: 'cage', searchKeyword: '케이지', sourceRefs: [], photo: asset.slice(8, -5) };
+  if (v === 3) q.aff = { COUPANG: 'FAKE0001' };
+  const d = { v, route: { kind: 'TYPE', path: '/hamster/golden', typeId: 'hamster-golden' }, layer: null,
+    catalogUrl: '/data/catalog.v1.abcd1234.json', data: spData({ requirements: [q] }), sources: [] };
+  const row = SP_PHOTO(id, { asset, scope: { use: 'item', animalTypeId: 'hamster-golden', supplyItemId: 'cage' } });
+  mutate({ d, q, row });
+  return scan(await makeRoot({
+    source: (s) => { spFiles(s); s[`docs/assets/prompts/${id}.md`] = '# fixture'; s[`client/public${asset}`] = 'RIFF'; },
+    seed: spSeed((s) => { s['photos.json'].push(row); }),
+    output: (o) => {
+      spOut()(o);
+      o[SP_PAGES['hamster-golden']] = spPage('hamster-golden').replace(/(<script id="ws-data" type="application\/json">)[\s\S]*?(<\/script>)/,
+        (_all, start, end) => start + JSON.stringify(d) + end);
+    },
+    manifest: spManifest,
+  }));
+}
+for (const v of [2, 3]) {
+  for (const asset of ['/assets/items/cage.webp', '/assets/photos/golden-cage.webp', '/assets/items/cage--cp-syrian.webp']) {
+    test(`C6-IMG-SPECIES wire-photo v${v}: 정상 ${asset} → C3/C6 FAIL 0`, async () => {
+      const res = await spWireScan(v, noop, asset);
+      assert.ok(res.json, res.stderr);
+      assert.deepEqual(spOf(res), []);
+      assert.deepEqual(res.json.findings.filter((f) => f.rule === 'C3-OUT-SRC' && f.severity === 'FAIL'), []);
+    });
+  }
+  for (const [label, mut, re, syntax = false] of [
+    ['다른 종 문맥', ({ q }) => { q.animalTypeId = 'budgie'; }, /시드에 없는 사진/],
+    ['다른 종 범위', ({ row }) => { row.scope.animalTypeId = 'budgie'; }, /범위 animalTypeId/],
+    ['다른 품목', ({ row }) => { row.scope.supplyItemId = 'wheel'; }, /품목.*자리/],
+    ['시드에 없는 id', ({ row }) => { row.id = 'ph-other-cage'; }, /시드에 없는 사진/],
+    ['행 asset 불일치', ({ q }) => { q.photo = 'items/wheel'; }, /asset/],
+    ['사용 불가', ({ row }) => { row.status = 'SLOT'; }, /사용 불가/],
+    ['v1 문자열', ({ d, q }) => { d.v = 1; delete d.sources; delete q.sourceRefs; delete q.aff; }, /photo.*형식/, true],
+    ['문맥 누락', ({ q }) => { delete q.animalTypeId; }, /photo.*형식/, true],
+    ['문맥 비문자열', ({ q }) => { q.supplyItemId = 1; }, /photo.*형식/, true],
+    ...['', 'items/../cage', 'items/cage.webp', '/assets/items/cage.webp', 'items/Cage', 'items/a/b', 'items/cage?x', 'items/cage\n', 'photos/a_b', 'other/cage'].map((s) =>
+      [`형식 ${JSON.stringify(s)}`, ({ q }) => { q.photo = s; }, /photo.*형식/, true]),
+  ]) {
+    test(`C6-IMG-SPECIES wire-photo v${v}: ${label} → FAIL`, async () => {
+      const res = await spWireScan(v, mut);
+      expectSp(res, re, label);
+      if (syntax) expectFail(res, 'C3-OUT-SRC');
+    });
+  }
+}
+
 test('C6-IMG-SPECIES clean: 골든에 장면 ph-08(마크업·ws-data) · budgie 에 자기 종 행 · 공유 프로필 품목 행 → exit 0', async () => {
   const res = await spScan({
     'hamster-golden': [spImg('ph-08'), { types: [typePhotos('hamster-golden', { spec: pp('ph-08'), nowLead: pp('ph-03') })], requirements: [{ animalTypeId: 'hamster-golden', supplyItemId: 'cage', photo: pp('ph-08') }] }],
