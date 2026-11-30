@@ -51,6 +51,9 @@ services:
     depends_on:
       app:
         condition: service_healthy
+    networks:
+      - default
+      - medieat-edge
     ports:
       - "80:80"
       - "443:443"
@@ -80,3 +83,8 @@ volumes:
   # 인증서·ACME 계정. 지우면 재발급(발급 한도 주의, 위험 R12).
   caddy_data:
   caddy_config:
+
+networks:
+  # mediEat 연결용. 호스트에서 먼저 docker network create medieat-edge (없으면 up 실패).
+  medieat-edge:
+    external: true
