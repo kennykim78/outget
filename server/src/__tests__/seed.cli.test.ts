@@ -9,7 +9,7 @@ import { writeUnsignedSeedDir } from './fixtures/prerender-seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SEED_DIR = join(here, '..', '..', 'seed');
-const NOW = ['--now', '2026-11-25']; // 356: 6종 draftedAt(2026-11-23) 이상 · 팁 checkedAt(2026-11-22) 이상 · 실서명일 이상(옛 값 2026-11-03) — 디스크 verifiedAt S07 방지 // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
+const NOW = ['--now', '2026-11-30']; // 356: 6종 draftedAt(2026-11-23) 이상 · 팁 checkedAt(2026-11-22) 이상 · 실서명일 이상(옛 값 2026-11-03) — 디스크 verifiedAt S07 방지 // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
 
 const temps: string[] = [];
 afterAll(() => {

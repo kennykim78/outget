@@ -41,6 +41,7 @@ import type {
   VetClinicSeedRec,
 } from '../engine/index.js';
 import { makeBundle } from './fixtures/engine-catalog.js';
+import { PHOTOS_RELEASED } from './fixtures/prerender-seed.js';
 
 const SEED = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'seed');
 const read = <T>(f: string): T[] => JSON.parse(readFileSync(join(SEED, f), 'utf8')) as T[];
@@ -581,8 +582,13 @@ describe('isPhotoUsable — 비SLOT ∧ 사용권 기록(I01·C6)', () => {
     expect(parseCcLicenseUrl('https://creativecommons.org/publicdomain/zero/1.0/')).toEqual({ license: 'CC0', version: '1.0', name: 'CC0 1.0' });
     for (const bad of [null, '', 'https://creativecommons.org/licenses/by-nc/4.0/', 'https://creativecommons.org/licenses/by/4.0', 42]) expect(parseCcLicenseUrl(bad)).toBeNull();
   });
-  it('real seed photos: none usable (all SLOT)', () => {
-    for (const p of read<PhotoRec>('photos.json')) expect(isPhotoUsable(p)).toBe(false);
+  it('real seed photos: 2026-11-30 공개 35장(PHOTOS_RELEASED)만 사용 가능, 나머지는 SLOT·사용 불가', () => {
+    // 410: c10e060·총괄 판정으로 35장이 READY(AI_GENERATED). 옛 단정 「전부 SLOT」은 공개 목록 밖 행에 그대로 남는다.
+    const rows = read<PhotoRec>('photos.json');
+    const usable = rows.filter((p) => isPhotoUsable(p)).map((p) => p.id).sort();
+    expect(usable).toEqual([...PHOTOS_RELEASED].sort());
+    expect(usable).toHaveLength(35);
+    for (const p of rows) if (!usable.includes(p.id)) expect(p.status, p.id).toBe('SLOT');
   });
 });
 

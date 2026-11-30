@@ -11,6 +11,7 @@ import { FIXTURE_AS_OF, FIXTURE_FIRST_STALE, FIXTURE_LAST_FRESH, patch, promoted
 
 const ROOT = join(SEED_DIR, '..', '..');
 const TEMPLATE = readFileSync(join(ROOT, 'client', 'index.html'), 'utf8');
+const PUBLIC_DIR = join(ROOT, 'client', 'public'); // 410: 실시드는 사진 35장 READY — 참조 자산(/assets/photos/*.webp)은 실제 public 에 있다.
 const temps: string[] = [];
 afterAll(() => {
   for (const d of temps) rmSync(d, { recursive: true, force: true });
@@ -81,7 +82,7 @@ describe('prerender CLI', () => {
     expect([pr.code, pr.out]).toEqual([0, ['prerender — pages 7 (+404), indexable 2, types 0']]);
     expect(existsSync(join(pre, 'hamster'))).toBe(false);
     const out = outDir();
-    const r1 = await run(['--out', out, '--public-dir', tmp('pub')]);
+    const r1 = await run(['--out', out, '--public-dir', PUBLIC_DIR]);
     expect(r1.err).toEqual([]);
     expect(r1.code).toBe(0);
     expect(r1.out).toEqual(['prerender — pages 401 (+404), indexable 283, types 9' /* 356 2026-11-23 6종 활성화(VERIFIED 4 + GENERAL_INFO 5, 옛 171·125·3, 그 전 61·44·1) · 315 총괄 11/22: 실시드 팁 검수 기록(summaryCheck·vetReview) null → /tips 0 */]);
@@ -97,7 +98,7 @@ describe('prerender CLI', () => {
     expect(man.indexable).toBe(false);
     expect(readFileSync(join(out, 'robots.txt'), 'utf8')).toBe('User-agent: *\nDisallow: /\n');
     const d1 = treeDigest(out);
-    const r2 = await run(['--out', out, '--public-dir', tmp('pub')]);
+    const r2 = await run(['--out', out, '--public-dir', PUBLIC_DIR]);
     expect(r2.code).toBe(0);
     expect(treeDigest(out)).toBe(d1);
   });

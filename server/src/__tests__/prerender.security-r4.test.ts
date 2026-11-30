@@ -12,6 +12,7 @@ import { SEED_DIR } from './fixtures/prerender-seed.js';
 const ROOT = join(SEED_DIR, '..', '..');
 const TEMPLATE = readFileSync(join(ROOT, 'client', 'index.html'), 'utf8');
 const MASCOT_DIR = join(ROOT, 'docs', 'design', 'mascots');
+const PUBLIC_DIR = join(ROOT, 'client', 'public'); // 410: 실시드 사진 35장 READY — 참조 자산(/assets/photos/*.webp)은 실제 public 에 있다(빈 임시 public 이면 「참조 자산 없음」).
 const temps: string[] = [];
 afterAll(() => {
   for (const d of temps) rmSync(d, { recursive: true, force: true });
@@ -33,10 +34,10 @@ async function run(argv: string[], env: Record<string, string>, opts: { today?: 
     stdout: () => undefined,
     stderr: (l) => err.push(l),
     env,
-    today: () => opts.today ?? '2026-11-26', // 디스크 날짜 최댓값(356 6종 draftedAt·crossCheck.checkedAt 2026-11-23) 다음 날 고정 시계 — 과거 --now(11-23)도 S07 없이 검증(옛 값 11-23/과거 11-22 — 팁 checkedAt 11-22 기준, 그 전 11-04/11-03) // 368: 2026-11-26 = 다음 날, 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-24, 경계 시험 날짜 전부 +2일).
+    today: () => opts.today ?? '2026-12-01', // 디스크 날짜 최댓값(356 6종 draftedAt·crossCheck.checkedAt 2026-11-23) 다음 날 고정 시계 — 과거 --now(11-23)도 S07 없이 검증(옛 값 11-23/과거 11-22 — 팁 checkedAt 11-22 기준, 그 전 11-04/11-03) // 368: 2026-11-26 = 다음 날, 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-24, 경계 시험 날짜 전부 +2일). // 410: 2026-12-01 = 디스크 사진 35장 generatedAt·speciesCheck.checkedAt(2026-11-30) 다음 날(옛 값 2026-11-26, 경계 시험 날짜 전부 +5일).
     mascotDir: opts.mascotDir ?? MASCOT_DIR,
   };
-  return { code: await runPrerenderCli(['--out', outDir(), '--public-dir', tmp('pub'), ...argv], io), err };
+  return { code: await runPrerenderCli(['--out', outDir(), '--public-dir', PUBLIC_DIR, ...argv], io), err };
 }
 
 describe('L-A seoulToday — Asia/Seoul 날짜(러너 시간대 무관)', () => {
@@ -59,21 +60,21 @@ const PROD = { NODE_ENV: 'production', SITE_ORIGIN: 'https://staging.example' };
 
 describe('L-B 운영 빌드의 --now', () => {
   it('production + --now ≠ 오늘(서울) → exit 2', async () => {
-    const r = await run(['--now', '2026-11-25'], PROD);
+    const r = await run(['--now', '2026-11-30'], PROD);
     expect(r.code).toBe(2);
     expect(r.err.join('\n')).toMatch(/--allow-past-now/);
-    expect((await run(['--now', '2026-11-27'], PROD)).code).toBe(2); // 미래도 거부
+    expect((await run(['--now', '2026-12-02'], PROD)).code).toBe(2); // 미래도 거부
   });
   it('production + --now = 오늘 → 통과, --now 없음 → 통과', async () => {
-    expect((await run(['--now', '2026-11-26'], PROD)).code).toBe(0);
+    expect((await run(['--now', '2026-12-01'], PROD)).code).toBe(0);
     expect((await run([], PROD)).code).toBe(0);
   });
   it('production + --allow-past-now → 과거 --now 허용(테스트·재현)', async () => {
-    expect((await run(['--now', '2026-11-25', '--allow-past-now'], PROD)).code).toBe(0);
+    expect((await run(['--now', '2026-11-30', '--allow-past-now'], PROD)).code).toBe(0);
   });
   it('비운영(NODE_ENV 없음·development)은 과거 --now 허용', async () => {
-    expect((await run(['--now', '2026-11-25'], {})).code).toBe(0);
-    expect((await run(['--now', '2026-11-25'], { NODE_ENV: 'development' })).code).toBe(0);
+    expect((await run(['--now', '2026-11-30'], {})).code).toBe(0);
+    expect((await run(['--now', '2026-11-30'], { NODE_ENV: 'development' })).code).toBe(0);
   });
 });
 

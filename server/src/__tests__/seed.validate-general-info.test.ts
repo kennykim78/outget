@@ -17,7 +17,7 @@ import { SEED_FILES, type RawSeed, type Rec, type SeedKey } from '../seed/common
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SEED_DIR = join(here, '..', '..', 'seed');
-const NOW = '2026-11-25'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — S07 미래 날짜 방지. // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
+const NOW = '2026-11-30'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — S07 미래 날짜 방지. // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
 const DISK: RawSeed = readSeedDirRaw(SEED_DIR).raw;
 const BASE: RawSeed = unsignRaw(DISK);
 const DRAFTED = '2026-11-20';
@@ -156,8 +156,8 @@ describe('M7 V12 — 거부', () => {
 
   it('draftedAt·crossCheck.checkedAt 미래 → S07', () => {
     const s = fresh();
-    gi(row(s, 'supplyItems', 'bird-cage'), { draftedAt: '2026-11-26' }); // NOW 다음 날
-    gi(row(s, 'supplyRequirements', 'req-gerbil-food'), { crossCheck: { ...CC, checkedAt: '2026-11-30' } });
+    gi(row(s, 'supplyItems', 'bird-cage'), { draftedAt: '2026-12-01' }); // NOW(2026-11-30) 다음 날
+    gi(row(s, 'supplyRequirements', 'req-gerbil-food'), { crossCheck: { ...CC, checkedAt: '2026-12-01' } });
     const res = run(s);
     expect(at(res, 'S07', 'supplyItems', 'bird-cage', 'draftedAt').length).toBe(1);
     expect(at(res, 'S07', 'supplyRequirements', 'req-gerbil-food', 'crossCheck.checkedAt').length).toBe(1);
@@ -189,12 +189,18 @@ describe('M7 V12 — 거부', () => {
     expect(at(run(s), 'V01', 'supplyItems', 'bird-cage').length).toBe(1);
   });
 
+  const daysBeforeNow = (n: number): string => new Date(Date.parse(NOW) - n * 86_400_000).toISOString().slice(0, 10);
   it('draftedAt 181일 → W-GENERAL-STALE 경고(오류 아님)', () => {
     const s = fresh();
-    gi(row(s, 'supplyItems', 'bird-cage'), { draftedAt: '2026-05-25' });
+    gi(row(s, 'supplyItems', 'bird-cage'), { draftedAt: daysBeforeNow(181) });
     const res = run(s);
     expect(errs(res, 'V12')).toEqual([]);
     expect(warns(res, 'W-GENERAL-STALE').filter((i) => i.id === 'bird-cage').length).toBe(1);
+  });
+  it('draftedAt 180일 → W-GENERAL-STALE 경고 없음', () => {
+    const s = fresh();
+    gi(row(s, 'supplyItems', 'bird-cage'), { draftedAt: daysBeforeNow(180) });
+    expect(warns(run(s), 'W-GENERAL-STALE').filter((i) => i.id === 'bird-cage')).toEqual([]);
   });
 });
 

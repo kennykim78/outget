@@ -137,13 +137,20 @@
     "scene": "자로 재는 케이지",
     "slot": "l4-cage",
     "query": "measuring tape cage",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT"
+    "modified": true,
+    "status": "READY",
+    "asset": "/assets/photos/l4-cage.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/l4-cage.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
+    }
   },
   {
     "id": "ph-09",
@@ -1052,16 +1059,23 @@
     "scene": "로보로브스키햄스터 케이지 생활 모습",
     "slot": "hamster-robo-habitat",
     "query": "roborovski hamster in cage habitat",
-    "source": null,
-    "license": null,
+    "source": "CODEX",
+    "license": "AI_GENERATED",
     "author": null,
     "sourceUrl": null,
     "downloadedAt": null,
-    "modified": false,
-    "status": "SLOT",
+    "modified": true,
+    "status": "READY",
     "scope": {
       "use": "habitat",
       "animalTypeId": "hamster-robo"
+    },
+    "asset": "/assets/photos/hamster-robo-habitat.webp",
+    "generatedAt": "2026-11-30",
+    "promptPath": "docs/assets/prompts/hamster-robo-habitat.md",
+    "speciesCheck": {
+      "checkedBy": "Kenny(총괄 위임 2026-11-30)",
+      "checkedAt": "2026-11-30"
     }
   },
   {
