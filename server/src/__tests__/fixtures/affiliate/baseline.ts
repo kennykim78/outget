@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SeedBundle } from '../../../engine/index.js';
 import type { BuildSiteOptions, SiteBuild } from '../../../prerender/site.js';
-import { DWARF_PREVIEW_AS_OF, FIXTURE_AS_OF, dwarfPreview, promotedTwo, realSeed } from '../prerender-seed.js';
+import { DWARF_PREVIEW_AS_OF, FIXTURE_AS_OF, dwarfPreview, promotedTwo, realSeedPhotosSlot } from '../prerender-seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const BASELINE_FILE = join(here, 'off-baseline.sha256.json');
@@ -24,7 +24,7 @@ export interface BaselineCase {
 }
 
 export const BASELINE_CASES: readonly BaselineCase[] = [
-  { name: 'real', seed: realSeed, asOf: REAL_AS_OF },
+  { name: 'real', seed: realSeedPhotosSlot, asOf: REAL_AS_OF }, // 기준선은 사진 공개(2026-11-30) 전 산출물 — 사진만 SLOT 으로 되돌린 실시드(photosBeforeRelease)
   { name: 'promotedTwo', seed: () => promotedTwo(), asOf: FIXTURE_AS_OF },
   { name: 'dwarfPreview', seed: dwarfPreview, asOf: DWARF_PREVIEW_AS_OF },
 ];

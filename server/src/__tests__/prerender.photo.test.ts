@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeWsPage, encodeWsPage, type SeedBundle, type WsPageData } from '../engine/index.js';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
 import { COPY } from '../prerender/copy.js';
-import { FIXTURE_AS_OF, realSeed } from './fixtures/prerender-seed.js';
+import { FIXTURE_AS_OF, PHOTOS_RELEASED, realSeed, realSeedPhotosSlot } from './fixtures/prerender-seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = readFileSync(join(here, '..', '..', '..', 'client', 'index.html'), 'utf8');
@@ -45,7 +45,7 @@ const readyAi = (id: string, slot: string, asset: string): Rec => ({
 });
 /** 실시드 사본에서 id 행들을 READY 로(사용 가능). */
 function seedReady(ids: readonly string[], mut?: (s: SeedBundle) => void): SeedBundle {
-  const s = realSeed();
+  const s = realSeedPhotosSlot(); // 410: 실시드는 2026-11-30 사진 35장 공개 — 이 시험들의 전제(지정 id 만 READY)는 공개 전 SLOT 바탕
   for (const id of ids) {
     const row = (s.photos as unknown as Rec[]).find((r) => r.id === id);
     if (!row) throw new Error(`photo ${id} 없음`);
@@ -59,7 +59,7 @@ function seedReady(ids: readonly string[], mut?: (s: SeedBundle) => void): SeedB
 const typeOf = (d: WsPageData, id: string) => d.data.types.find((t) => t.id === id);
 
 describe('T8 실시드(전부 SLOT) — 사진 키·마크업 0', () => {
-  const b = build(realSeed());
+  const b = build(realSeedPhotosSlot()); // 410: 공개 전(사진만 SLOT) 실시드 — 실제 READY 실시드는 아래 「410 실시드 사진 공개」
   it('모든 페이지: data-ws-photo 0, .ws-photo 는 전부 span aria-hidden, ws-data 에 photo/photos/homeScenes 키 0', () => {
     expect(b.pages.length).toBeGreaterThan(100);
     for (const p of b.pages) {
@@ -191,7 +191,7 @@ describe('마크업(단계 4) — photoTile: 사진 있으면 img + 생성 표�
       expect(n, path).toBeGreaterThan(0);
       expect(html.split(`>${NOTICE}<`).length - 1, path).toBe(n);
     }
-    const slotOnly = build(realSeed());
+    const slotOnly = build(realSeedPhotosSlot());
     for (const p of slotOnly.pages) expect(p.html, p.route.path).not.toContain(`>${NOTICE}<`);
   });
 
@@ -225,5 +225,48 @@ describe('photoTile 헬퍼(359d §2 세 갈래) — 프리렌더 단일 출처',
       `<span class="ws-photo-frame ws-starter-photo"><img class="ws-photo" src="/assets/photos/a.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-x"><span class="ws-photo-notice ws-t-meta" aria-hidden="true">${COPY.photoNotice.aiGenerated}</span></span>`,
     );
     expect(photoTile({ photoId: 'ph-"x', asset: '/assets/photos/a.webp' }, 'ws-now-photo')).toContain('data-ws-photo="ph-&quot;x"');
+  });
+});
+
+describe('410 실시드 사진 공개(2026-11-30, READY 35장) — 종 섞임 0', () => {
+  const b = build(realSeed());
+  const photoIds = (v: unknown): string[] => [...JSON.stringify(v ?? null).matchAll(/"photoId":"([^"]+)"/g)].map((m) => m[1]);
+  /** 종 X 에 허용된 사진: 종 자리 ph-X-* · 장면 행(ph-NN)은 골든만(D-1 A). */
+  const allowed = (typeId: string, id: string): boolean => id.startsWith(`ph-${typeId}-`) || (typeId === 'hamster-golden' && SCENE_ID_RE.test(id));
+  const released = new Set<string>(PHOTOS_RELEASED);
+
+  it('ws-data: 타입마다 실린 사진 id 는 그 종 자리(골든은 + 장면 행)뿐, 요구사항 사진도 페이지 종 것뿐, 전부 공개 목록 안', () => {
+    const seen = new Set<string>();
+    for (const p of b.pages) {
+      for (const t of p.data.data.types) {
+        for (const id of photoIds(t)) {
+          expect(allowed(t.id, id), `${p.route.path} ${t.id} ${id}`).toBe(true);
+          seen.add(id);
+        }
+      }
+      const typeId = p.data.route.typeId ?? p.data.layer?.typeId;
+      for (const id of photoIds(p.data.data.requirements)) {
+        expect(typeof typeId, `${p.route.path} ${id}`).toBe('string');
+        expect(allowed(typeId as string, id), `${p.route.path} ${String(typeId)} ${id}`).toBe(true);
+        seen.add(id);
+      }
+    }
+    for (const id of seen) expect(released.has(id), id).toBe(true);
+    // 공개된 종 자리(ph-{종}-*)는 실제로 그 종 데이터에 실린다(빈 공개 0).
+    for (const id of PHOTOS_RELEASED) if (!SCENE_ID_RE.test(id)) expect(seen.has(id), id).toBe(true);
+  });
+
+  it('HTML: 종 범위 페이지의 img data-ws-photo 는 그 종 자리뿐(골든 밖엔 장면 행 ph-NN 0)', () => {
+    let checked = 0;
+    for (const p of b.pages) {
+      const typeId = p.data.route.typeId ?? p.data.layer?.typeId;
+      if (typeof typeId !== 'string') continue;
+      const body = p.html.replace(WS_RE, '');
+      for (const m of body.matchAll(/data-ws-photo="([^"]+)"/g)) {
+        expect(allowed(typeId, m[1]), `${p.route.path} ${typeId} ${m[1]}`).toBe(true);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });

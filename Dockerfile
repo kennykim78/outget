@@ -48,6 +48,8 @@ COPY client/public ./client/public
 COPY scripts ./scripts
 # 프리렌더 마스코트 SVG(cli.ts DEFAULT_MASCOTS = <repo>/docs/design/mascots → 이미지 /app/docs/design/mascots).
 COPY docs/design/mascots ./docs/design/mascots
+# 생성 이미지의 promptPath 기록 — compliance-scan C6-IMG 가 파일 존재를 검사한다.
+COPY docs/assets/prompts ./docs/assets/prompts
 # 컴파일된 server/dist 엔진으로 프리렌더 → client/dist 에 정적 HTML 출력(seed:validate 오류 시 빌드 실패).
 # 이어서 텍스트 사전 압축(.br/.gz, R6 F2a — node:zlib) → 컴플라이언스 스캔(--require-output: manifest 없거나 FAIL 이면
 #   빌드 실패, 압축 사본 = 원본 바이트 검사 포함).

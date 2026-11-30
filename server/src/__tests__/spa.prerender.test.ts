@@ -12,6 +12,7 @@ import { runPrerenderCli } from '../prerender/cli.js';
 import { FIXTURE_AS_OF, promoted, SEED_DIR, writeSeedDir } from './fixtures/prerender-seed.js';
 
 const TEMPLATE = readFileSync(join(SEED_DIR, '..', '..', 'client', 'index.html'), 'utf8');
+const PUBLIC_DIR = join(SEED_DIR, '..', '..', 'client', 'public'); // 410: 실시드(seedDir 없음)는 사진 35장 READY — 참조 자산은 실제 public 에 있다.
 const temps: string[] = [];
 const tmp = (p: string): string => {
   const d = mkdtempSync(join(tmpdir(), `ws-spa-${p}-`));
@@ -25,7 +26,7 @@ afterAll(() => {
 async function prerendered(seedDir?: string): Promise<string> {
   const out = tmp('dist');
   writeFileSync(join(out, 'index.html'), TEMPLATE);
-  const argv = ['--out', out, '--public-dir', tmp('pub'), '--now', FIXTURE_AS_OF, ...(seedDir ? ['--seed-dir', seedDir] : [])];
+  const argv = ['--out', out, '--public-dir', seedDir ? tmp('pub') : PUBLIC_DIR, '--now', FIXTURE_AS_OF, ...(seedDir ? ['--seed-dir', seedDir] : [])];
   const err: string[] = [];
   const code = await runPrerenderCli(argv, { stdout: () => undefined, stderr: (l) => err.push(l), env: {}, today: () => {
     throw new Error('test: --now 필수(실시계 결합 0)');

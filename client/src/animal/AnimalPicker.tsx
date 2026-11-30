@@ -5,7 +5,7 @@
 //     채운 CTA 는 그룹 단계의 그 버튼 하나. 종류 단계는 카드 누름 = 선택 완료(기존 그대로).
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ANIMAL_GROUPS, type AnimalGroup, type PublicAnimalType } from '@ws/engine';
-import { COPY } from '@ws/copy';
+import { COPY, aliasWithParticle } from '@ws/copy';
 import { sanitizeQuery } from '@ws/events';
 import { useLayerPage } from '../app/layerPage';
 import { track } from '../events/track';
@@ -227,7 +227,7 @@ export default function AnimalPicker({ props, close }: { props: LayerProps; clos
           <ul className="ws-picker-grid">
             {list.map((t) => {
               const selected = selection.typeId === t.id;
-              const alias = t.aliases[0] ? copyFmt('homeB.aliasLine', { alias: t.aliases[0] }) : null;
+              const alias = t.aliases[0] ? copyFmt('homeB.aliasLine', { alias: aliasWithParticle(t.aliases[0]) }) : null;
               return (
                 <li key={t.id}>
                   <button
@@ -288,7 +288,7 @@ export default function AnimalPicker({ props, close }: { props: LayerProps; clos
                 <span className="ws-t-cta">{type.displayName}</span>
                 {matchedAlias || type.aliases[0] ? (
                   <span className="ws-t-meta ws-picker-muted">
-                    {copyFmt('homeB.aliasLine', { alias: matchedAlias ?? type.aliases[0] })}
+                    {copyFmt('homeB.aliasLine', { alias: aliasWithParticle(matchedAlias ?? type.aliases[0]) })}
                   </span>
                 ) : null}
               </span>

@@ -4,7 +4,7 @@ import { escapeAttr, escapeHtml, jsonForScript } from '../prerender/html.js';
 import { BODY_MARKER, HEAD_MARKER, injectTemplate } from '../prerender/template.js';
 import { buildSitemap } from '../prerender/sitemap.js';
 import { buildRobots } from '../prerender/robots.js';
-import { COPY, allCopyStrings, formatCopy, objectParticle } from '../prerender/copy.js';
+import { COPY, allCopyStrings, formatCopy, aliasWithParticle, objectParticle } from '../prerender/copy.js';
 import { lintText } from '../seed/lint.js';
 
 // 위반 문자열은 런타임 조립(compliance-scan 이 테스트 소스를 걸러내지 않음).
@@ -283,6 +283,13 @@ describe('copy', () => {
     expect(formatCopy(COPY.bundle.newCount, { n: 2 })).toBe('새로 2개');
     expect(() => formatCopy(COPY.homeB.nowCount, { n: 2 })).toThrow();
     expect(() => formatCopy(COPY.homeB.nowCta, { n: Number.NaN })).toThrow();
+  });
+
+  it('aliasWithParticle: 받침 있으면 「이」를 붙여 「…이라고도」, 없거나 한글이 아니면 그대로', () => {
+    const line = (w: string) => formatCopy(COPY.homeB.aliasLine, { alias: aliasWithParticle(w) });
+    expect(line('정글리안')).toBe('정글리안이라고도 불러요');
+    expect(line('골댕이')).toBe('골댕이라고도 불러요');
+    expect(line('Robo')).toBe('Robo라고도 불러요');
   });
 
   it('objectParticle: 받침 있으면 「을」, 없으면 「를」, 한글이 아니면 「을(를)」', () => {

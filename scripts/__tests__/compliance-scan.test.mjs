@@ -4690,7 +4690,7 @@ const r398Row = (thumb) => j(
   '<html><body><main>', r2cSection('L4', r2cRow({ title: '케이지', photo: thumb })), '</main></body></html>',
 );
 const R398_LOCAL = '<img class="ws-photo ws-feed-photo" src="/assets/photos/ph-hamster-syrian-wheel.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-hamster-syrian-wheel">';
-const R398_LOCAL_AI = j('<span class="ws-photo-frame ws-feed-photo">', '<img class="ws-photo" src="/assets/items/ph-item-perch.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-item-perch">', '<span class="ws-photo-notice ws-t-meta" aria-hidden="true">생성 이미지 · 임시</span></span>');
+const R398_LOCAL_AI = j('<span class="ws-photo-frame ws-feed-photo">', '<img class="ws-photo" src="/assets/items/ph-item-perch.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-item-perch">', '<span class="ws-photo-notice ws-t-meta" aria-hidden="true">AI 생성 이미지</span></span>');
 test('398 C1 C11-FEED-OUT clean: 피드 행 로컬 대체 사진(img.ws-photo · 실사·생성 틀)은 외부 썸네일 규칙 밖', async () => {
   for (const thumb of [R398_LOCAL, R398_LOCAL_AI, '<span class="ws-photo ws-feed-photo" aria-hidden="true"></span>']) {
     assert.deepEqual(r398ImgFails(await r398Aff(r398Row(thumb))), [], thumb);

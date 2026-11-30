@@ -111,7 +111,55 @@ export function preActivation(rows: Row[]): Row[] {
 }
 
 /**
+ * 2026-11-30 사진 공개(c10e060 33행 + 같은 날 총괄 재판정 통과 2행 ph-08·ph-hamster-robo-habitat, 총괄 종 판정) — SLOT → READY(AI_GENERATED·CODEX) 로 바뀐 35행.
+ *   그 전(서명 당시·기준선 생성 당시)엔 사진이 전부 SLOT 이었다.
+ *   photosBeforeRelease() 가 공개 전 행을 메모리에서 복원한다(디스크는 바꾸지 않는다) — 복원 결과는 c10e060^ photos.json 과 행 단위로 같다.
+ *   디스크가 이 목록과 다르면(새 공개·되돌림) 픽스처가 낡은 것이므로 throw.
+ */
+export const PHOTOS_RELEASED_AT = '2026-11-30';
+export const PHOTOS_RELEASED = [
+  'ph-01', 'ph-02', 'ph-03', 'ph-04', 'ph-05', 'ph-06', 'ph-08', 'ph-09', 'ph-10', 'ph-11', 'ph-12',
+  'ph-budgie-habitat', 'ph-budgie-now-lead', 'ph-budgie-spec',
+  'ph-cockatiel-habitat', 'ph-cockatiel-now-lead', 'ph-cockatiel-spec',
+  'ph-lovebird-peach-habitat', 'ph-lovebird-peach-now-lead', 'ph-lovebird-peach-spec',
+  'ph-sun-conure-habitat', 'ph-sun-conure-now-lead', 'ph-sun-conure-spec',
+  'ph-hamster-dwarf-habitat', 'ph-hamster-dwarf-now-lead', 'ph-hamster-dwarf-spec',
+  'ph-gerbil-mongolian-habitat', 'ph-gerbil-mongolian-now-lead', 'ph-gerbil-mongolian-spec',
+  'ph-guinea-pig-habitat', 'ph-guinea-pig-now-lead', 'ph-guinea-pig-spec',
+  'ph-hamster-robo-habitat', 'ph-hamster-robo-now-lead', 'ph-hamster-robo-spec',
+] as const;
+const RELEASE_ADDED_KEYS = ['asset', 'generatedAt', 'promptPath', 'speciesCheck'] as const;
+export function photosBeforeRelease<T>(rows: readonly T[]): T[] {
+  const out = clone(rows as unknown as Row[]);
+  const released = new Set<string>(PHOTOS_RELEASED);
+  for (const r of out) {
+    const id = String(r.id);
+    if (!released.has(id)) {
+      if (r.status !== 'SLOT') throw new Error(`fixture: 사진 ${id} 는 SLOT 이어야 한다(공개 목록 PHOTOS_RELEASED 밖) — 새 공개면 목록을 갱신하라`);
+      continue;
+    }
+    // 이미 SLOT(공개 전 형태 — 예: 아직 동기화 전인 seed-draft 사본)이면 그대로. 실시드 READY 35 는 engine.exposure.test 가 따로 단정한다.
+    if (r.status === 'SLOT' && RELEASE_ADDED_KEYS.every((k) => !(k in r)) && r.license === null) continue;
+    const sc = r.speciesCheck as Row | undefined;
+    if (r.status !== 'READY' || r.license !== 'AI_GENERATED' || r.source !== 'CODEX' || r.generatedAt !== PHOTOS_RELEASED_AT || sc?.checkedAt !== PHOTOS_RELEASED_AT) {
+      throw new Error(`fixture: 사진 ${id} 는 ${PHOTOS_RELEASED_AT} 공개 READY·AI_GENERATED·CODEX 여야 한다`);
+    }
+    for (const k of RELEASE_ADDED_KEYS) delete r[k];
+    Object.assign(r, { source: null, license: null, author: null, sourceUrl: null, downloadedAt: null, modified: false, status: 'SLOT' });
+  }
+  if (out.filter((r) => released.has(String(r.id))).length !== PHOTOS_RELEASED.length) throw new Error('fixture: 공개 사진 행 수가 PHOTOS_RELEASED 와 다르다');
+  return out as unknown as T[];
+}
+/** 디스크 시드 그대로 + 사진만 공개 전(전부 SLOT) — 「실시드 사진 전부 SLOT」 전제·사진 공개 전 기준선 시험용. */
+export function realSeedPhotosSlot(): SeedBundle {
+  const s = realSeed();
+  s.photos = photosBeforeRelease(s.photos);
+  return s;
+}
+
+/**
  * 서명 전 기준 실시드(메모리): 디스크 시드에서 4 패킷 서명만 되돌린 사본 — 매니페스트 [] · 활성화 전(preActivation).
+ *   사진도 서명 당시 상태(전부 SLOT, photosBeforeRelease — 2026-11-30 공개는 서명·활성화 뒤).
  *   메모리 승격 픽스처(promoted·dwarfSigned·dwarfPreview·promotedTwo)와 규칙 주입 시험의 바탕. 디스크는 바꾸지 않는다.
  *   디스크 상태(서명 후)를 보는 시험은 realSeed() 를 쓴다.
  */
@@ -120,15 +168,17 @@ export function unsignedRealSeed(): SeedBundle {
   const files = unsignFiles(filesOf(s));
   for (const k of CONTENT_KEYS) (s as unknown as Record<string, unknown[]>)[k] = files[SEED_FILES[k]];
   s.animalTypes = preActivation(s.animalTypes as unknown as Row[]) as unknown as SeedBundle['animalTypes'];
+  s.photos = photosBeforeRelease(s.photos);
   return s;
 }
 
-/** RawSeed(키 = CONTENT_KEYS 등) 사본을 서명 전 기준으로(readSeedDirRaw 결과를 쓰는 시험용). 입력은 바꾸지 않는다. */
+/** RawSeed(키 = CONTENT_KEYS 등) 사본을 서명 전 기준으로(readSeedDirRaw 결과를 쓰는 시험용 — 사진도 공개 전 SLOT). 입력은 바꾸지 않는다. */
 export function unsignRaw<T extends object>(raw: T): T {
   const s = clone(raw) as unknown as Record<string, unknown[]>;
   const files = unsignFiles(Object.fromEntries(CONTENT_KEYS.map((k) => [SEED_FILES[k], s[k] ?? []])));
   for (const k of CONTENT_KEYS) s[k] = files[SEED_FILES[k]];
   if (Array.isArray(s.animalTypes)) s.animalTypes = preActivation(s.animalTypes as Row[]);
+  if (Array.isArray(s.photos)) s.photos = photosBeforeRelease(s.photos);
   return s as unknown as T;
 }
 
@@ -144,7 +194,11 @@ export function writeUnsignedSeedDir(dir: string, src: string = SEED_DIR, opts: 
   const files: Record<string, unknown[]> = {};
   for (const k of CONTENT_KEYS) files[SEED_FILES[k]] = JSON.parse(readFileSync(join(src, SEED_FILES[k]), 'utf8')) as unknown[];
   const out = unsignFiles(files);
-  if (!opts.keepActivation) out[SEED_FILES.animalTypes] = preActivation(out[SEED_FILES.animalTypes] as Row[]);
+  if (!opts.keepActivation) {
+    out[SEED_FILES.animalTypes] = preActivation(out[SEED_FILES.animalTypes] as Row[]);
+    // 서명 당시 상태 = 사진 공개(2026-11-30) 전 — 전부 SLOT. keepActivation(디스크 바이트 재현)은 photos.json 을 디스크 그대로 둔다.
+    out[SEED_FILES.photos] = photosBeforeRelease(JSON.parse(readFileSync(join(src, SEED_FILES.photos), 'utf8')) as Row[]);
+  }
   for (const [f, rows] of Object.entries(out)) writeFileSync(join(dir, f), JSON.stringify(rows, null, 2));
   writeFileSync(join(dir, SIGNATURE_FILE), '[]');
   return dir;
@@ -197,7 +251,7 @@ export const V = { reviewStatus: 'VERIFIED', reviewerType: 'EXPERIENCED_KEEPER',
  * 노출 기준일(asOf) — 승격 픽스처를 쓰는 모든 테스트는 이 고정값을 프리렌더 --now·buildSite asOf·computeExposure 에 넣는다.
  *   실시계(io.today·localToday)와 결합 금지(F14 시한폭탄: V.verifiedAt + 180일 = 2027-03-29 이후 강등).
  */
-export const FIXTURE_AS_OF = '2026-11-25'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — 디스크 draftedAt 이 S07 미래 날짜가 되지 않게. 팁 references checkedAt(2026-11-22) 이상 · 실서명일(REAL_SIGNED_AT, 2026-11-16) 이상 — 디스크 verifiedAt 이 S07 미래 날짜가 되지 않게(옛 값 2026-11-03 = 출처 접근일 최댓값 2026-11-02 이상, 277). V.verifiedAt + 180 = 2027-03-29 전이라 강등 경계 의미 불변. // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
+export const FIXTURE_AS_OF = '2026-11-30'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — 디스크 draftedAt 이 S07 미래 날짜가 되지 않게. 팁 references checkedAt(2026-11-22) 이상 · 실서명일(REAL_SIGNED_AT, 2026-11-16) 이상 — 디스크 verifiedAt 이 S07 미래 날짜가 되지 않게(옛 값 2026-11-03 = 출처 접근일 최댓값 2026-11-02 이상, 277). V.verifiedAt + 180 = 2027-03-29 전이라 강등 경계 의미 불변. // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
 /** V.verifiedAt + 180일(마지막 노출일) / + 181일(강등 첫날). */
 export const FIXTURE_LAST_FRESH = '2027-03-29';
 export const FIXTURE_FIRST_STALE = '2027-03-30';
@@ -309,7 +363,7 @@ export function demoteUnpromotedRequired(seed: SeedBundle, careProfileId: string
  *   실시계 결합 금지(F14): 2026-10-24 + 180일 = 2027-04-22 까지 노출, 그 뒤 강등.
  */
 export const DWARF_SIGNED_AT = '2026-10-24';
-export const DWARF_PREVIEW_AS_OF = '2026-11-25'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상(S07). 팁 checkedAt(2026-11-22) 이상 · 실서명일 이상(옛 값 2026-11-03). DWARF_SIGNED_AT + 180 = 2027-04-22 전이라 노출 유지. // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
+export const DWARF_PREVIEW_AS_OF = '2026-11-30'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상(S07). 팁 checkedAt(2026-11-22) 이상 · 실서명일 이상(옛 값 2026-11-03). DWARF_SIGNED_AT + 180 = 2027-04-22 전이라 노출 유지. // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
 
 /**
  * 드워프 패킷 전 항목 ☑(A·B·D + K1 행별 확인) + C 서명(가짜 확인표 결과 — 테스트 전용, 날짜 기본 DWARF_SIGNED_AT).
