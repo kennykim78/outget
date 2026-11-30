@@ -74,7 +74,7 @@ function dist(generatedAt = GEN): string {
 function appFor(d: string, now: number): Express {
   const app = express();
   app.use(securityHeaders);
-  mountSpa(app, { clientDist: d, nowMs: () => now });
+  mountSpa(app, { clientDist: d, nowMs: () => now, env: { WS_PRODUCT_FEED: 'public' } });
   return app;
 }
 const get = async (app: Express, p: string) => {
