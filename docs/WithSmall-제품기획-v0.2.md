@@ -1,6 +1,8 @@
 # WithSmall 제품기획 v0.2 — 소동물 사육 준비·구매·관리 오케스트레이션
 
-Status: **동결(Frozen) v0.2.7** — Phase 0 개발 기준. 이후 변경은 §9 백로그의 트리거 조건으로만 연다.
+**승인 상태:** 기존 승인 기준 유지. 408-B 불변식 1·3·7 변경분은 승인 대기안이며, 문구 승인과 첫 ON 승인은 별개다.
+
+Status: **v0.2.8 / 408-B 승인 대기 개정안** — 기존 동결·승인 기준을 유지한다. 불변식 1·3·7 변경분의 문구 승인과 첫 ON 승인은 별개다. 이후 변경은 §9 백로그의 트리거 조건으로만 연다.
 Date: 2026-09-30 · 이전 버전: v0.1(피벗 타당성·분양 플랫폼 안) — 본 문서가 대체
 추가 아이디어 게이트: **기존 AnimalType/CareProfile + SupplyRequirement/SupplyItem + Checklist 데이터로 해결되는가?** Yes → Phase 0 검토, No → §9 백로그.
 법적 서술은 리스크 분석이며 법률 자문이 아니다.
@@ -29,16 +31,18 @@ WithSmall의 답: **정보 → 왜 필요한가 → 어떤 규격 → 어디서 
 
 | # | 불변식 | 이유 |
 |---|---|---|
-| 1 | **상품·외부 사이트 크롤링 금지.** 가격·규격·이미지를 외부에서 자동 수집하지 않는다. 링크·검색 딥링크·제휴 API(약관 내)만 | 저작권·DB권·(카)목. Outget 불변식 승계 |
+| 1 | **상품·외부 사이트 크롤링 금지.** 가격·규격·이미지의 자동 수집은 금지한다. 현재 예외는 약관으로 허용된 표시 필드만 담아 이미 준비된 공식 API 피드 파일(`server/product-feed/*.json`)의 검증·정적 표시(허용 호스트 이미지 핫링크 포함)에 한한다. 빌드·서버·클라이언트의 외부 상품 API 호출은 0이며 금지한다. 운영자 생성 스크립트의 실호출·자동 갱신은 별도 승인 대상이며 이 개정이 승인하지 않는다. 페이지 크롤링 금지는 유지하며, 피드 이미지는 다운로드·재호스팅하지 않는다. 링크·검색 딥링크·제휴 API는 약관 범위에서만 쓴다 | 저작권·DB권·(카)목. Outget 불변식 승계 |
 | 2 | **플랫폼은 입양자를 선별·매칭하지 않는다.** 재입양은 게시판+절차 도구까지 | 동물보호법 동물판매업 "알선·중개" 해당 리스크 |
-| 3 | **최소 규격 미달 제품은 돈을 받아도 추천 영역에 넣지 않는다.** 광고·제휴는 명시 | 신뢰가 유일한 자산. 무너지면 제휴 수익도 같이 무너짐 |
+| 3 | **최소 규격 미달 제품은 돈을 받아도 추천 영역에 넣지 않는다.** 광고·제휴는 명시. 몰 상품 피드는 최소 규격 규칙이 있으면 제목 허용 목록으로 필요한 값(조건 키 포함)을 모두 확인하고 최소 규격 판정이 OK인 행만 「표기 규격 통과」로 표시한다. 이는 실측·운영자 검수·CuratedProduct의 「○ 기준 충족」이 아니다. 불변식 7의 피드 체인 조건을 충족해도 최소 규격 규칙이 0개인 품목만 L4에서 「△ 규격 확인 필요」로 표시하며, 홈 레일에서는 제외한다. | 신뢰가 유일한 자산. 무너지면 제휴 수익도 같이 무너짐 |
 | 4 | **플랫폼 자금 미보유.** 결제·에스크로 없음 | Outget 승계 |
 | 5 | **의료 판단 금지.** "병원에 문의할 상황"만 제시, "괜찮다"는 판단은 쓰지 않는다 | 수의사법·책임 |
 | 6 | **사육·법적 정보는 마스터 데이터가 결정.** 법적 판정은 실제 종(taxonomy) 단위, 사육 요구사항은 CareProfile 단위, 사용자 언어(AnimalType)는 접근 레이어일 뿐 — 셋을 섞지 않는다(최종값 계산은 `resolveRequirement` 한 곳 — whyShort 포함, override가 why만 바꾸면 whyShort는 비운다) | 일관성·검수 가능성·종 추가 비용 비선형화 |
-| 7 | **콘텐츠는 출처·검수자 유형·검수일·상태를 갖는다.** 콘텐츠 종류별 최소 검수 등급(§7.3) 미달이면 노출 불가. AI 초안과 좋아요는 검수를 대체하지 않는다 | 먹이·규격 오류는 동물 사망으로 이어짐 |
+| 7 | **콘텐츠는 출처·검수자 유형·검수일·상태를 갖는다.** 콘텐츠 종류별 최소 검수 등급(§7.3) 미달이면 노출 불가. AI 초안과 좋아요는 검수를 대체하지 않는다. 몰 상품 피드 행만 아래 예외 3을 따른다 | 먹이·규격 오류는 동물 사망으로 이어짐 |
 | 8 | **실시간 위치 저장 안 함.** 시군구 텍스트 + 게시글 옵션 핀 | Outget 승계 |
 
 **불변식 7 예외 2(Kenny 11/23·11/25, GENERAL_INFO 「일반 참고 정보」):** 코드에 고정한 6종(`hamster-robo`·`gerbil-mongolian`·`budgie`·`cockatiel`·`lovebird-peach`·`sun-conure`)의 체인 메타 네 가지(AnimalType·SupplyRequirement·SupplyItem·CareProfile)에 한해 `reviewStatus=GENERAL_INFO` 행을 검수 완료 없이 노출한다. contentKind 는 SPEC/CARE/FOOD/HEALTH 만(LEGAL 제외), FOOD/HEALTH 는 교차 확인 기록(`crossCheck`)과 출처 1곳 이상(https, Kenny 11/25: 영문 수의 기관 출처 인정 — 기관 선정은 사람이 확인)이 있어야 하고, 초안 작성일(`draftedAt`)부터 180일까지만 노출한다. 일반 참고 정보 행이 보이는 종의 종 페이지에는 「일반 참고 정보」 고지를 둔다. 상품·구성안·호환 규칙·Taxon·후기의 자체 메타는 이 등급이 될 수 없고, GENERAL_INFO 체인에 연결된 상품은 노출하지 않는다. 검수자·검수일은 비워 두며 VERIFIED 승격이 아니다. `AI_DRAFT`→VERIFIED 금지는 그대로다.
+
+**불변식 7 예외 3(몰 상품 피드 한정):** 공식 API 피드 행은 CuratedProduct 검수 완료 상품과 별도 표시 자료로, 행 자체에 운영자 검수 메타를 붙이지 않는다. 연결된 AnimalType·SupplyRequirement·SupplyItem·CareProfile은 모두 VERIFIED·유효해야 하며, GENERAL_INFO 체인 상품은 피드에서도 노출 0이다(398 결정, 362 D-7 폐기). 피드 체인의 유효성은 빌드 기준일의 검수 유효기간 검사(`server/src/engine/exposure.ts`의 `freshAt`·`okMeta`·`strictChainOk`, 검수일부터 0~180일 포함)로 판단한다. SupplyItem.category가 FOOD·HEALTH인 품목은 제외하고, 운영자 확인 상품 영역 뒤 별도 블록에 표시하며 ○ 배지는 쓰지 않는다. 이 예외는 피드 행에만 적용하며 `AI_DRAFT`→VERIFIED 금지는 그대로다.
 
 ---
 
@@ -79,15 +83,16 @@ WithSmall의 답: **정보 → 왜 필요한가 → 어떤 규격 → 어디서 
 | Setup Checklist | 2질문(처음/이미 키움 + 가진 것) → 항목 리스트. 상태 엔진 `✓준비완료 / !먼저준비 / △확인필요 / ○나중에`. 비로그인 localStorage | "필수 2개 미완료"처럼 행동 중심 표시 |
 | SupplyItem | 4단계 priority(REQUIRED / RECOMMENDED / OPTIONAL / **NOT_NOW**) + 규격 + lifecycle + 출처·검수 | OPTIONAL="있으면 좋음", NOT_NOW="**지금 단계에선** 안 사도 됨"(구매 시점 판단) — `notNowReason`+`orderHint`가 함께 움직임 |
 | SetupBundle(구성안) | 종별 **실속 / 균형 / 중고 활용** 3안 = SupplyItem 묶음 + 예상 총액 범위(텍스트) + 구매 순서. "이미 가진 것"은 구성에서 제외 계산 | 데이터 정의만. 실제 상품·가격 채우기는 Phase 1(§9). **"최저가"·"판매순" 표현 금지** — 가격 전수 수집 불가라 보증 못 함. 조건 명시 가능해질 때만 "검색 기준 최저가" |
-| 반응 신호(좋아요) | **정보 → 👍 도움됐어요**, **상품 → ♥ 마음에 들어요**(상품은 Phase 1 CuratedProduct와 함께). 보조로 "⚠ 다시 확인해주세요". 댓글·피드·팔로우 없음 — 커뮤니티가 아니라 데이터 레이어. 익명(localStorage+IP 제한) | 용도: 재검수 우선순위(조회 多·도움 少·확인요청 多 항목부터), Supply Action 보조, 향후 상품 선호 순위. **검수 등급·규격 적합성을 대체하지 않음** |
+| 반응 신호(좋아요) | **정보 → 👍 도움됐어요**, **상품 → ♥ 마음에 들어요**(상품은 Phase 1 CuratedProduct와 함께). 보조로 "⚠ 다시 확인해주세요". 댓글·커뮤니티 피드·팔로우 없음 — 커뮤니티가 아니라 데이터 레이어. 익명(localStorage+IP 제한) | 용도: 재검수 우선순위(조회 多·도움 少·확인요청 多 항목부터), Supply Action 보조, 향후 상품 선호 순위. **검수 등급·규격 적합성을 대체하지 않음** |
 | 수동 규격 확인기 + **호환성** | 사용자가 치수·수치 입력 → 프로필 기준 판정. **"내 케이지"(타입·바닥 치수)를 한 번 입력(localStorage)하면 이후 항목 판정이 그 컨텍스트를 참조** — 쳇바퀴 지름 vs 케이지 바닥·높이, 급수기 거치 방식 vs 케이지 타입, 은신처 vs 바닥 면적 등 규칙 3~5개 | URL 분석 아님(불변식 1). 낱개 판매하는 몰이 못 주는 "이 조합이 맞는가". 상품 간 호환은 Phase 1 |
-| 새 제품 검색 딥링크 | 종 조건을 붙인 검색어 자동 생성 → 쿠팡·네이버 검색 링크. 검색 블록은 어느 화면에서나 처음부터 펼쳐 둔다(접기·펼침 버튼·더보기 없음) | 공급자 공식 제휴 링크로 바꾸는 것만 허용(같은 검색 결과 페이지·고지 필수·노출·순서 영향 0, PRD US-012). 상품 단위 제휴는 Phase 1 |
+| 새 제품 검색 딥링크 | 종 조건을 붙인 검색어 자동 생성 → 쿠팡·네이버 검색 링크. 검색 블록은 어느 화면에서나 처음부터 펼쳐 둔다(접기·펼침 버튼·더보기 없음) | 공급자 공식 제휴 링크로 바꾸는 것만 허용(같은 검색 결과 페이지·고지 필수·노출·순서 영향 0, PRD US-012). CuratedProduct 상품 단위 제휴는 Phase 1이며, 별도 몰 상품 피드는 아래 한정 범위만 포함 |
+| 몰 상품 피드(별도 표시) | 약관 허용 공식 API 표시 필드의 정적 피드. 홈은 운영자 상품 레일 뒤 「몰에 올라온 상품」, L4는 운영자 상품 뒤 「몰 검색 결과」. 가격·확인일·몰 링크만 한정 허용(§2 예외 3, PRD US-022) | 기본 꺼짐이며, 빌드의 production ∧ `WS_PRODUCT_FEED=public` ∧ 빌드 origin이 `WS_AFFILIATE_ORIGINS`에 포함되는 조건과 런타임 `WS_PRODUCT_FEED=public`이 모두 필요하다. 런타임은 시작 시 피드 manifest를 읽고, 요청 시 유효한 manifest와 만료 단계에 따라 제공한다. 켜기는 Kenny 승인 뒤에만 한다. |
 | 병원 맵 | 운영자 시드(서울·경기 우선) + 진료가능 종·야간 필터 + 전화·길찾기. 제보는 받되 검수 전 비공식 표시, 확인(VERIFIED)되지 않은 사용자 제보는 접수 후 180일 보존 뒤 삭제(처리방침 보존 기간 표에 기재) | NaverMapShell 재사용 |
 | 프리렌더 SEO | 빌드 타임 정적 HTML + 하이드레이션. title/description/canonical/sitemap/robots/OG/구조화 데이터 | 프레임워크 이전 없음 |
 | 최소 이벤트 | `species_selected, setup_started, item_checked, item_unchecked, setup_100_reached, spec_checker_used, external_product_clicked, vet_clicked, bundle_viewed, helpful_clicked` | 비로그인 익명 |
 
 ### 4.2 Phase 0에 없음 (§9 백로그 참조)
-계정, 큐레이션 제품 단위 제휴(상품 URL·가격·판매처), 비용 계산기, My Small·리마인더·계절, 중고·나눔·구해요, 재입양, AI, 커뮤니티.
+계정, CuratedProduct 단위 제휴(상품 URL·가격·판매처 — §4.1 별도 몰 상품 피드의 가격·몰 링크만 예외), 비용 계산기, My Small·리마인더·계절, 중고·나눔·구해요, 재입양, AI, 커뮤니티.
 
 ### 4.3 착수 조건
 1. CareProfile별 **규격·용품 검수자**(햄스터·저빌·기니피그·소형앵무 각 1명 이상, 카페 경험 집사, `EXPERIENCED_KEEPER`) 확보. 먹이·건강 항목은 수의사 인맥 없이 **출처 등급**(§7.3)으로 푼다 — 수의사 공개 발행 자료·수의대·해외 특수동물 기관 자료 인용 없이는 노출하지 않는다. 검수자가 없으면 종 수를 줄인다.
@@ -212,7 +217,7 @@ VetClinic
 
 ### 7.1 스택 결정
 - 유지: 모노레포(client Vite+React PWA / server Express ESM), SQLite+Prisma(M2 Postgres), 동일 오리진 단일 컨테이너, CI compliance-scan, auth(US-025 이메일 저장용 — Phase 0 동안 운영자 경로 `/auth/login`·`/auth/refresh`·`/auth/me`·`/admin`·`/admin/*`는 외부에서 404, 이메일 저장 경로는 유지)·security-headers·rate-limit·governance·notification 모듈. chat·badge는 Phase 0 범위 밖 — R5에서 언마운트(UGC·계정 기능 도입 시 재검토).
-- **SEO: 빌드 타임 프리렌더.** `/{group}/{type}`(예 `/hamster/golden`, `/gerbil`, `/parrot/budgie`), `/{group}/{type}/check/{item}`, `/supplies/{item}`, `/vet/*`를 시드 데이터에서 정적 HTML 생성 + 하이드레이션. 프레임워크 이전 없음. Express는 정적 파일 + JSON API.
+- **SEO: 빌드 타임 프리렌더.** `/{group}/{type}`(예 `/hamster/golden`, `/gerbil`, `/parrot/budgie`), `/{group}/{type}/check/{item}`, `/supplies/{item}`, `/vet/*`를 시드 데이터에서 정적 HTML 생성 + 하이드레이션. 프레임워크 이전 없음. Express는 정적 파일 + JSON API. 별도 몰 상품 피드는 빌드가 `server/product-feed/*.json`을 검증해 홈·L4 정적 HTML과 같은 오리진 `/{group}/{type}/feed/{item}.json`을 생성한다. L4 레이어는 이 정적 JSON을 읽으며, 서버 요청 시 외부 상품 API 호출 없이 manifest·시각으로 가격 포함/가격 제거/피드 제거 상태를 선택한다. 만료 기준은 `generatedAt`과 모든 입력 행의 `fetchedAt` 중 가장 이른 시각이다. 72시간 초과 시 가격·확인일 줄을 제거하고, 168시간 초과 시 피드 전체를 제거한다. 표시할 행이 없으면 제목·고지·여백을 포함한 빈 블록도 그리지 않는다.
 - 신규 서버 모듈: `animal/`(AnimalType·Taxon·CareProfile 마스터 + 별칭 검색), `supply/`(SupplyItem·SupplyRequirement·SetupBundle·CuratedProduct), `vet/`(기존 보강), `spec-check/`(판정 로직, 순수 함수·테스트 가능), `reaction/`(ReactionSignal), `analytics/`(이벤트 수집 최소).
 - 신규 클라이언트: `animal/`(2단계 선택·Hub), `supply/`(용품 상세·용품으로 찾기), `checklist/`(localStorage 스토어), `speccheck/`, `vet/`. 재사용: `map/`, `board/` 카드·바텀시트, 테마 CSS, `governance/` 신고.
 - 삭제: Outget 전용 `agent request board/discount board/listings bounty groupslot shopping payment` + `adoption application`(v0.1 신청서 모델 — 불변식 2 위반) + 대응 클라이언트 폴더·테스트. `supply/`는 기존 SupplyPost(중고 게시)를 Phase 3까지 비활성.
@@ -221,7 +226,7 @@ VetClinic
 `specCheck(animalTypeId, supplyItemId, input, userContext?) → {verdict: OK|BELOW_RECOMMENDED|BELOW_MIN|CHECK, reasons[], alternatives[]}` — AnimalType → CareProfile → SupplyRequirement의 `minSpec/recommendedSpec` + `careOverrides` 병합 후 JSON 규칙(수치 비교·enum) 판정. `userContext`(내 케이지 등 보유품 규격)가 있으면 `CompatibilityRule`을 추가 평가해 "조합" 판정을 덧붙인다. 순수 함수, 서버·프리렌더 양쪽에서 같은 코드.
 
 ### 7.3 검수 워크플로 — 수의사 인맥 없이 돌아가는 구조
-상태: DRAFT → NEEDS_REVIEW → VERIFIED. VERIFIED만 노출. 6개월 경과 시 NEEDS_REVIEW로 자동 강등(운영자 큐). "도움됐어요" 대비 조회가 많고 신호가 낮은 항목을 큐 상단에.
+상태: DRAFT → NEEDS_REVIEW → VERIFIED. 검수 콘텐츠는 VERIFIED만 노출하며, 별도 표시 예외는 §2의 GENERAL_INFO·몰 상품 피드 및 아래 `budgetTips` 문장을 따른다. 피드 행은 검수 워크플로의 VERIFIED 승격 대상이 아니며 연결 체인 전부 VERIFIED·유효 조건은 유지한다. 피드 체인의 유효성은 빌드 기준일의 검수 유효기간 검사(`server/src/engine/exposure.ts`의 `freshAt`·`okMeta`·`strictChainOk`, 검수일부터 0~180일 포함)로 판단한다. 상태 자동 강등·큐 처리는 별도 정책이며 구현 여부는 미확인이다. 기존 「6개월 경과 시 NEEDS_REVIEW로 자동 강등(운영자 큐)」 서술과 PRD US-020의 「180일 뒤 리포트만·노출 유지」 서술은 충돌하며, 어느 쪽도 이 개정에서 현행 동작으로 확정하지 않는다. 큐 정렬 정책으로 적힌 「도움됐어요 대비 조회가 많고 신호가 낮은 항목을 큐 상단에」의 구현 여부도 미확인이다.
 
 `reviewerType`: `AI_DRAFT` < `OPERATOR` < `EXPERIENCED_KEEPER` < `VET_PUBLISHED_SOURCE` < `OFFICIAL_SOURCE` / `VET`
 
@@ -234,7 +239,7 @@ VetClinic
 
 **AI의 자리:** 초안 생성·출처 수집·출처 간 모순 검출까지 — **운영자의 작업 방식이지 시스템 컴포넌트가 아니다.** Phase 0에 AI 관련 코드는 0줄이며, 시스템에 남는 것은 출처 라벨 `reviewerType=AI_DRAFT`뿐이다. `AI_DRAFT`는 어떤 contentKind에서도 VERIFIED가 될 수 없다. **예외(Kenny 11/22, 알뜰 꾸미기 팁):** `budgetTips` REFERENCE 행은 인터넷 글 링크·요약으로 검수자 없이 노출하되 참조 2곳 이상·위험 태그 주의 상자·허용 호스트 목록을 조건으로 한다(VERIFIED 승격이 아님). 출처가 서로 다르면 NEEDS_REVIEW로 올린다. 사용자 노출 추천·구성·판정은 전부 결정론적 규칙(규격 통과 → 검수 → 선호)이며 "왜 추천"을 항상 함께 보여준다 — 같은 입력이면 같은 결과, 불변식 3은 자동 테스트로 잠근다.
 **사용자 반응의 자리:** 👍 도움됐어요 / ♥ 마음에 들어요 / ⚠ 다시 확인 — 세 신호뿐이며 커뮤니티 기능이 아니다. 운영자는 "조회 많음 + 도움 적음 + 확인 요청 많음" 조합으로 재검수 큐를 정렬한다. 좋아요 수는 검수 등급·규격 적합성의 근거가 아니고, "정확도 %" 같은 표현으로 바꾸지 않는다. 경험 기반 항목은 화면에 "집사 경험 기반" 배지로 구분.
-**사용자에게 보이는 기준은 하나:** "WithSmall 추천" + 왜(규격 충족·검수·출처) + 반응 수. AI 개입 여부·검수자 유형은 운영 도구에서만 관리하고 화면에 4종류 기준(AI/인기/평가/전문가)을 섞어 보이지 않는다.
+**운영자 확인 상품(CuratedProduct)의 기준:** "WithSmall 추천" + 왜(규격 충족·검수·출처) + 반응 수. AI 개입 여부·검수자 유형은 운영 도구에서만 관리하고 화면에 4종류 기준(AI/인기/평가/전문가)을 섞어 보이지 않는다.
 **수의사 검수로 가는 경로:** 병원 맵 시드 시 확인 전화 → 관계 형성 → FOOD/HEALTH 검수 요청. 인맥이 아니라 병원 데이터 작업의 부산물로 만든다.
 
 ### 7.4 복구·마이그레이션 순서
@@ -301,6 +306,7 @@ Phase 0 판단 기준: 4주 내 검색 유입 → 종 선택 → 첫 체크 전�
 ## 변경 이력
 | 날짜 | 변경 |
 |---|---|
+| 2026-11-30 | **v0.2.8 / 408-B 문서 개정안** — §2 불변식 1·3·7의 공식 API 피드 한정 예외(4 유지), §4.1·4.2 범위 분리, §7.1 정적 피드·만료, §7.3 검수 구별. 398 GENERAL_INFO 차단·399 제목 허용 목록·408-A 런타임 조건 반영. 불변식 1·3·7 변경분은 승인 대기이며 문구 승인·첫 ON 승인은 별도. 보완: 준비된 피드 파일 검증·정적 표시 한정, 실호출·자동 갱신 별도 승인, 검수 유효기간·미확정 정책 구분 |
 | 2026-09-30 | v0.1(분양 플랫폼) → v0.2(사육 준비·구매·관리 오케스트레이션) 전환·동결. 재입양 격하, Phase 0 범위 확정, 데이터 모델·프리렌더·검수 워크플로·백로그 트리거 정의 |
 | 2026-11-15 | **v0.2.7** — §3 데이터 모델 SupplyRequirement에 선택 칸 `whyShort`(이유 한 줄, 6~30자·한 문장, careOverrides로 덮기 가능) 추가, 불변식 ⑥ 괄호 보충(`resolveRequirement` 결합 — override가 why만 바꾸면 whyShort는 비움). DB: `SupplyRequirement.whyShort TEXT NULL`(마이그레이션 20261115000000_requirement_why_short, 추가형 1열). Kenny 승인 2026-11-15 |
 | 2026-11-03 | **v0.2.6** — 법 게이트(X02)·「시행규칙 해석 전 로보 공개 불가」 폐기: 법적 의무는 위드스몰과 무관(분양·양도·매칭 안 함), 공개 차단은 검수(사실값 서명)뿐, Taxon.legal 은 null/중립·화면 법 단정 문구 없음, CITES 는 노출 조건 아님. 앵무는 크기 묶음(소·중·대) 설계 검토 중(Kenny §47) |
