@@ -94,7 +94,7 @@ function checkOverrides(ctx: Ctx, id: string, rec: Rec): void {
       continue;
     }
     for (const [k, val] of Object.entries(o)) {
-      const kind = OVERRIDE_KEYS[k];
+      const kind = has(OVERRIDE_KEYS, k) ? OVERRIDE_KEYS[k] : undefined;
       if (!kind) {
         out.error('R03', 'animalTypes', id, `${p}.${k}`, `override 불가 키(허용: ${Object.keys(OVERRIDE_KEYS).join(', ')})`);
         continue;
