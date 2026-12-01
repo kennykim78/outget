@@ -10,8 +10,8 @@
 //     privacyPage?: false(294 — 운영 빌드 ∧ 처리방침 자리표시 남음으로 /privacy 를 뺀 빌드만, C9-PRIVACY 비노출 규칙),
 //     routes: [{ path: "/hamster/golden", file: "hamster/golden/index.html", kind: RouteKind, indexable: boolean,
 //                typeId?, family?, itemId?, productId?, region?, layer?: { kind, typeId, itemId?|productId? } }] }
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve, sep, posix } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { lineIndex, relPosix, stripBom, walk } from './files.mjs';
 import { decodeEntities, maskNonMarkup, scripts, tags, textNodes } from './html.mjs';
@@ -718,7 +718,7 @@ function checkGeneralInfo({ root, dist, routes, ex, seed, add }) {
 
 /**
  * C6-IMG-SPECIES(359 단계 6, D-1 A) — 사진 id 가 라우트 종·프로필·품목 범위와 맞는지(「앵무 라우트 햄스터 사진 id 0」).
- *   manifest 라우트 HTML 마다
+ *   산출물의 모든 HTML 마다(manifest·피드 변형은 기존 라우트 문맥 유지)
  *   ① 수집: 마크업 data-ws-photo · img src(시드 행 asset 역매핑) · ws-data types[i].photos/homeScenes · requirements[i].photo · 그 밖 photoId.
  *   ② 판정(사진 하나 × 문맥 타입 전부):
  *      시드에 없음·사용 불가(isPhotoUsableRow 아님) → FAIL. 문맥 타입 없음(타입 없는 라우트) → FAIL.
@@ -761,7 +761,23 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
     return [...s];
   }
 
-  for (const r of routes) {
+  // 417: walk()의 소스용 제외 폴더(coverage 등)도 산출물 사진 검사에서는 제외하지 않는다.
+  // manifest 밖 HTML은 라우트 타입을 추측하지 않고 기존의 문맥 없음 FAIL 규칙을 적용한다.
+  const photoRoutes = [...routes];
+  const routeFiles = new Set(routes.filter((r) => typeof r.file === 'string').map((r) => resolve(dist, r.file)));
+  const dirs = [dist];
+  while (dirs.length) {
+    const dir = dirs.pop();
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = join(dir, entry.name);
+      if (entry.isDirectory()) dirs.push(abs);
+      else if (entry.isFile() && /\.html$/i.test(entry.name) && !routeFiles.has(resolve(abs))) {
+        const file = relPosix(dist, abs);
+        photoRoutes.push({ file, path: `/${file}` });
+      }
+    }
+  }
+  for (const r of photoRoutes) {
     if (typeof r.file !== 'string') continue;
     const abs = join(dist, r.file);
     if (!existsSync(abs)) continue; // 파일 없음은 C3-OUT-ROUTE
@@ -867,7 +883,35 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         fail(lineOf(t.index), `사진 ${L(id)}: 사진별 AI 고지 누락·불일치(기대 ${notice})`);
       }
     };
-    const photoPath = (value) => decodePath(value.trim().split(/[?#]/, 1)[0]);
+    // URL 해석만 수행한다(네트워크 접근 없음). 상대 경로는 실제 제공 라우트 기준.
+    // 메타의 절대 URL도 호스트와 무관하게 시드 asset 경로로 같은 사진을 찾는다.
+    let baseUrl = new URL('https://photo.invalid/');
+    baseUrl.pathname = `/${relPosix(dist, abs)}`;
+    const setBaseUrl = (value) => {
+      try {
+        const url = new URL(value, baseUrl);
+        if (/^https?:$/.test(url.protocol)) baseUrl = url;
+      } catch { /* 해석 불가 URL은 기존 기준 유지 — 사진 검사를 중단하지 않는다. */ }
+    };
+    if (typeof r.path === 'string') setBaseUrl(r.path);
+    const baseHref = all.find((t) => t.name === 'base' && typeof t.attrs.href === 'string')?.attrs.href;
+    if (baseHref !== undefined) setBaseUrl(baseHref);
+    const photoPath = (value) => {
+      try {
+        const url = new URL(value.trim(), baseUrl);
+        if (!/^https?:$/.test(url.protocol)) return null;
+        let path = url.pathname;
+        // 이중 인코딩·인코딩된 구분자/점 경로도 같은 사진. 줄어드는 동안만 반복한다.
+        for (;;) {
+          const decoded = decodePath(path);
+          if (decoded === path) break;
+          path = decoded;
+        }
+        return posix.normalize(path.replace(/\\/g, '/'));
+      } catch {
+        return null;
+      }
+    };
     const assetRef = (value, types, line, where, t = null) => {
       const asset = photoPath(value);
       const ids = idsByAsset.get(asset);
@@ -915,6 +959,17 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         for (const candidate of t.attrs.srcset.split(',')) {
           assetRef(candidate.trim().split(/\s+/)[0], types, line, `<${L(t.name)} srcset>`, t);
         }
+      }
+      // 메타는 화면 사진이 아니므로 JSON-LD와 같이 사용권·종 범위를 검사한다.
+      // 메타의 문구는 img의 사진별 고지를 충족시키지 않는다.
+      if (t.name === 'meta' && typeof t.attrs.content === 'string') {
+        const keys = [t.attrs.property, t.attrs.name, t.attrs.itemprop].filter((v) => typeof v === 'string')
+          .flatMap((v) => v.toLowerCase().trim().split(/\s+/));
+        const key = keys.find((v) => /^(?:og:image(?::(?:url|secure_url))?|twitter:image(?::src)?|image|thumbnailurl|contenturl)$/.test(v));
+        if (key) assetRef(t.attrs.content, types, line, `<meta ${key}>`);
+      }
+      if (t.name === 'link' && (t.attrs.rel ?? '').toLowerCase().split(/\s+/).includes('image_src') && typeof t.attrs.href === 'string') {
+        assetRef(t.attrs.href, types, line, '<link image_src>');
       }
     }
 

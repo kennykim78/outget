@@ -1,7 +1,10 @@
 // scripts/compliance-scan.mjs — 규칙별 주입(exit 1 + 규칙 ID) / 깨끗(exit 0) 양방향 테스트.
 //   R3 계획 §5 C1-FETCH ~ C8-OUT-SAFE, §6-1 정규화, D8/D9/D10.
 //   이 파일도 실트리 스캔 대상이다(scripts/__tests__ 제외 안 함) — 위반 문자열은 전부 j(...)로 런타임 조립한다.
-import { test, after } from 'node:test';
+// Vitest 이름 필터에서도 node:test 전체 시험이 별도로 실행되지 않게 한다.
+const { test, after } = process.env.VITEST
+  ? await import('vitest').then(({ test, afterAll }) => ({ test, after: afterAll }))
+  : await import('node:test');
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, unlinkSync, readdirSync } from 'node:fs';
@@ -4504,6 +4507,133 @@ for (const slot of ['photos', 'homeScenes']) {
   }
 }
 const spNoNotice = (html) => html.replace(/<span class="ws-photo-notice[^>]*>[^<]*<\/span>/g, '');
+// 417: manifest 밖 파일도 검사하고, URL 표기가 달라도 같은 시드 사진으로 판정한다.
+for (const file of ['extra.html', 'nested/extra.html', 'coverage/extra.html']) {
+  test(`C6-IMG-SPECIES 417 unlisted: ${file}`, async () => {
+    const res = scan(await makeRoot({ source: spFiles, seed: spSeed(), manifest: spManifest, output: (o) => {
+      spOut()(o);
+      o[file] = page(`<div data-ws-id="animalTypes#hamster-golden">${spNoNotice(spImg('ph-08'))}</div>`);
+    } }));
+    expectSp(res, /고지/, file);
+    assert.ok(spOf(res).some((f) => f.file === `client/dist/${file}` && /고지/.test(f.message) && f.line > 0));
+  });
+}
+const SP_URL_417 = [
+  ['절대', j(HTTPS, 'photos.example/assets/photos/ph-budgie-spec.webp?x=1#x')],
+  ['프로토콜 상대', '//photos.example/assets/photos/ph-budgie-spec.webp'],
+  ['상대', '../assets/photos/ph-budgie-spec.webp'],
+  ['점 경로', '../../assets/photos/./tmp/../ph-budgie-spec.webp'],
+  ['퍼센트', '/assets/%70hotos/%70h-budgie-spec.webp'],
+  ['인코딩 구분자', '/assets%2Fphotos%2F%70h-budgie-spec.webp'],
+  ['이중 인코딩', '/assets/%2570hotos/%2570h-budgie-spec.webp'],
+];
+const SP_META_417 = [
+  ['JSON-LD', (url) => `<script type="application/ld+json">${JSON.stringify({ image: [{ contentUrl: url }] })}</script>`],
+  ['og:image', (url) => `<meta property="og:image" content="${url}">`],
+  ['twitter:image', (url) => `<meta name="twitter:image" content="${url}">`],
+];
+for (const [surface, markup] of SP_META_417) {
+  for (const [label, url] of SP_URL_417) {
+    test(`C6-IMG-SPECIES 417 URL ${surface}: ${label}`, async () => {
+      const res = await spScan({ 'lovebird-peach': [markup(url)] });
+      expectSp(res, /범위 animalTypeId/, `${surface} ${label}`);
+      assert.ok(spOf(res).some((f) => f.message.includes(surface) && /ph-budgie-spec/.test(f.message)));
+    });
+  }
+}
+for (const [label, url] of SP_URL_417) {
+  test(`C6-IMG-SPECIES 417 notice URL: ${label}`, async () => {
+    const body = spNoNotice(spImg('ph-budgie-spec', url)).replace(' data-ws-photo="ph-budgie-spec"', '');
+    expectSp(await spScan({ budgie: [body] }), /고지/, label);
+  });
+}
+test('C6-IMG-SPECIES 417 clean: 같은 종 메타 URL·비사진·고지 있는 img', async () => {
+  const body = SP_URL_417.flatMap(([, url]) => [
+    ...SP_META_417.map(([, markup]) => markup(url)),
+    // 외부 img는 별도 C8 규칙이 금지한다. 정상 fixture의 화면 사진은 로컬 URL만.
+    /^(?:https?:)?\/\//.test(url) ? '' : spImg('ph-budgie-spec', url),
+  ]).join('') + '<meta property="og:image" content="https://photos.example/mascots/budgie.svg">';
+  expectClean(await spScan({ budgie: [body] }));
+});
+test('C6-IMG-SPECIES 417 clean: manifest 밖 빈 셸·정상 고지·실사', async () => {
+  expectClean(scan(await makeRoot({ source: spFiles, seed: spSeed((d) => spRealPhoto(d['photos.json'].find((p) => p.id === 'ph-budgie-spec'))), manifest: spManifest, output: (o) => {
+    spOut()(o);
+    o['extra/empty.html'] = page('<main></main>');
+    o['extra/ai.html'] = page(`<div data-ws-id="animalTypes#hamster-golden">${spImg('ph-08')}</div>`);
+    o['extra/real.html'] = page('<div data-ws-id="animalTypes#budgie"><img src="/assets/photos/ph-budgie-spec.webp" alt=""></div>');
+  } })));
+});
+for (const [label, body, re] of [
+  ['메타 엔티티', '<meta property="og:image:secure_url" content="/assets/photos/&#x70;h-budgie-spec.webp">', /범위 animalTypeId/],
+  ['JSON 유니코드', '<script type="application/ld+json">{"image":"/assets/photos/\\u0070h-budgie-spec.webp"}</script>', /범위 animalTypeId/],
+  ['인코딩 점 경로', '<meta name="twitter:image:src" content="/assets/tmp/%2e%2e/photos/%70h-budgie-spec.webp">', /범위 animalTypeId/],
+  ['image microdata', '<meta itemprop="image" content="../assets/photos/ph-budgie-spec.webp">', /범위 animalTypeId/],
+  ['image_src link', '<link rel="image_src" href="../assets/photos/ph-budgie-spec.webp">', /범위 animalTypeId/],
+  ['base 상대 경로', '<base href="/assets/photos/"><meta property="og:image" content="ph-budgie-spec.webp">', /범위 animalTypeId/],
+  ['미등록 메타 사진', '<meta property="og:image" content="../assets/photos/missing.webp">', /시드에 없는 사진 파일/],
+]) {
+  test(`C6-IMG-SPECIES 417 edge: ${label}`, async () => {
+    expectSp(await spScan({ 'lovebird-peach': [body] }), re, label);
+  });
+}
+test('C6-IMG-SPECIES 417 unlisted: 문맥 없는 메타도 검사', async () => {
+  const res = scan(await makeRoot({ source: spFiles, seed: spSeed(), manifest: spManifest, output: (o) => {
+    spOut()(o);
+    o['nested/meta.html'] = page('<meta property="og:image" content="../assets/photos/%70h-budgie-spec.webp">');
+  } }));
+  expectSp(res, /타입 문맥 없는 라우트/, 'manifest 밖 메타');
+  assert.ok(spOf(res).some((f) => f.file === 'client/dist/nested/meta.html' && /<meta og:image>/.test(f.message)));
+});
+for (const invalidRoute of [false, true]) {
+  test(`C6-IMG-SPECIES 417 URL fallback: ${invalidRoute ? '잘못된 라우트' : '비HTTP base'}`, async () => {
+    const res = scan(await makeRoot({ source: spFiles, seed: spSeed(), manifest: (digest) => {
+      const m = spManifest(digest);
+      if (invalidRoute) m.routes.find((r) => r.typeId === 'budgie').path = 'https://[';
+      return m;
+    }, output: spOut({ budgie: [
+      (invalidRoute ? '' : '<base href="data:text/plain,fixture">')
+      + '<img src="/assets/photos/%70h-budgie-spec.webp" alt="">',
+    ] }) }));
+    expectSp(res, /고지/, '잘못된 URL도 사진 검사를 중단하지 않는다');
+  });
+}
+test('C6-IMG-SPECIES 417 clean: 실제 renderHead 메타 전 분기', async () => {
+  const { default: ts } = await import('typescript');
+  const { runInNewContext } = await import('node:vm');
+  const read = (file) => readFileSync(join(REPO_ROOT, 'server/src/prerender', file), 'utf8');
+  const compile = (source, bindings = {}) => {
+    const exports = {};
+    runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, ...bindings });
+    return exports;
+  };
+  const declaration = (file, name) => {
+    const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true);
+    const node = source.statements.find((s) => ts.isFunctionDeclaration(s) && s.name?.text === name);
+    assert.ok(node, `${file}: ${name}`);
+    return node.getText(source);
+  };
+  const html = compile(read('html.ts'));
+  const { encodeSitemapPath } = compile(declaration('sitemap.ts', 'encodeSitemapPath'));
+  const { urlOf, renderHead } = compile(['urlOf', 'renderHead'].map((name) => declaration('pages/common.ts', name)).join('\n'), {
+    encodeSitemapPath, a: html.escapeAttr, h: html.escapeHtml, jsonForScript: html.jsonForScript,
+    COLOR_SCHEME_META: '<meta name="color-scheme" content="light">',
+  });
+  assert.equal(typeof urlOf, 'function');
+  const pages = {};
+  for (const [i, tid] of Object.keys(SP_PAGES).entries()) {
+    const path = `/${SP_PAGES[tid].replace('/index.html', '')}`;
+    const ctx = { origin: j(HTTPS, 'withsmall.example'), route: {
+      path, canonicalPath: i < 2 ? path : '/', indexable: i === 0, kind: i === 3 ? 'PICK' : 'TYPE',
+    } };
+    const head = renderHead(ctx, { title: '픽스처', description: '동물 안내',
+      crumbs: [{ name: '홈', path: '/' }, { name: '타입', path }],
+      ...(i % 2 ? { itemList: [{ name: '용품', path: '/supplies/cage' }] } : {}),
+    });
+    assert.ok(head.includes('application/ld+json') && head.includes('og:url'));
+    pages[tid] = [head];
+  }
+  expectClean(await spScan(pages));
+});
 // 416 c2: 중첩 틀의 문구와 표시되지 않는 고지는 해당 사진의 고지가 아니다.
 const spWrapNotice = (html, tag) => html.replace(/(<span class="ws-photo-notice[^>]*>[\s\S]*?<\/span>)/, `<${tag}>$1</${tag.split(' ')[0]}>`);
 for (const [label, body] of [
