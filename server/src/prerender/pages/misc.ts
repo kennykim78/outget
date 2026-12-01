@@ -106,9 +106,9 @@ function homeVets(m: SiteModel): SiteModel['vets'] {
 export function homeTypes(m: {
   types: readonly Pick<TypeModel, 'pub' | 'requirements' | 'bundles' | 'homeScenes'>[];
   vets: SiteModel['vets'];
-}): WsPageData['data']['types'] {
+}, includeVetSummary = true): WsPageData['data']['types'] {
   // L-4: 목록 상한을 적용하기 전의 공개 병원만 집계한다(비공개 시드 행은 projectSite 에서 제외됨).
-  const treated = new Set(m.vets.flatMap((v) => (Array.isArray(v.treats) ? v.treats : [])));
+  const treated = new Set((includeVetSummary ? m.vets : []).flatMap((v) => (Array.isArray(v.treats) ? v.treats : [])));
   return m.types.map((t, i) => {
     const r = t.requirements.find((x) => x.item.specSchema.fields.length > 0);
     const explain = i === 0 ? homeAExplainOf(t.requirements.map((x) => x.pub)) : null;
@@ -286,12 +286,12 @@ function homeExplain(data: WsPageData['data']): string[] {
 
 /** 홈 A — 히어로 · 시작 카드 · 설명 섹션(U3c~e) · 하단 CTA. */
 export function renderHome(m: SiteModel, ctx: PageContext): RenderedPage {
-  return page(ctx, { title: COPY.site.homeTitle, description: COPY.site.description, crumbs: [HOME], ...homeParts(m) });
+  return page(ctx, { title: COPY.site.homeTitle, description: COPY.site.description, crumbs: [HOME], ...homeParts(m, true) });
 }
 
 /**
  * /save(R5 C-R5-6, D11) — 부모 = 홈 A(저장 타입은 클라이언트만 앎) + L8 정적 본문. noindex(라우트 indexable false).
- *   ws-data 는 홈과 같은 키 값(부모 하이드레이션이 홈과 같은 화면을 그리도록). 입력 폼은 하이드레이션 후(JS 필요).
+ *   ws-data 는 홈 부모 화면을 공유하되 홈 전용 homeVetListed 는 제외한다. 입력 폼은 하이드레이션 후(JS 필요).
  */
 export function renderSave(m: SiteModel, ctx: PageContext): RenderedPage {
   const aside = [
@@ -327,9 +327,9 @@ export const PICK_BAR_ARROW =
  *   후기 섹션 없음(D6: 홈 후기 비노출, ws-data testimonials 도 싣지 않는다 — 노출 경로 0 일치). 저장 타입("이어서")은 클라이언트만 알므로 정적 0.
  *   U3b(시작 카드)·U3c~e(설명 섹션 homeExplain) 는 히어로와 하단 CTA 사이.
  */
-function homeParts(m: SiteModel): { main: string[]; mainClass: string; data: WsPageData['data'] } {
+function homeParts(m: SiteModel, includeVetSummary = false): { main: string[]; mainClass: string; data: WsPageData['data'] } {
   const vets = homeVets(m);
-  const types = homeTypes(m);
+  const types = homeTypes(m, includeVetSummary);
   const data: WsPageData['data'] = { ...emptyData(), types, vets };
   return {
     main: [

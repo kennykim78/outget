@@ -1,7 +1,8 @@
 // L-4: 순수 홈 데이터 투영·집계만 실행한다(사이트 빌드·프리렌더·서버·DB 없음).
 import { describe, expect, it } from 'vitest';
 import { homeAVetRows } from '../engine/home-a.js';
-import type { PublicAnimalType, PublicVet } from '../engine/public.js';
+import type { PublicAnimalType, PublicVet, WsPageData } from '../engine/public.js';
+import { decodeWsPage, encodeWsPage } from '../engine/ws-wire.js';
 import { HOME_VETS_MAX, homeTypes } from '../prerender/pages/misc.js';
 
 const type = (id: string, group: PublicAnimalType['group']): PublicAnimalType => ({
@@ -23,8 +24,19 @@ const model = (listed: PublicVet[]) => ({
 const ids = (rows: ReturnType<typeof homeAVetRows>) => rows.map((row) => [row.group, row.types.map((t) => t.id)]);
 
 describe('L-4 홈 병원 진료 동물 집계', () => {
-  it('21번째 병원만 진료하는 동물도 20곳 목록·JSON 왕복 뒤 표시한다', () => {
-    const data = JSON.parse(JSON.stringify({ types: homeTypes(model(vets)), vets: vets.slice(0, HOME_VETS_MAX) }));
+  it('21번째 병원만 진료하는 동물도 20곳 목록·ws-wire 인코딩·디코딩 왕복 뒤 표시한다', () => {
+    const page: WsPageData = {
+      v: 1, route: { kind: 'HOME', path: '/' }, layer: null, catalogUrl: '/data/catalog.v1.fixture.json',
+      data: {
+        types: homeTypes(model(vets)), vets: vets.slice(0, HOME_VETS_MAX),
+        requirements: [], products: [], bundles: [], testimonials: [],
+      },
+    };
+    const decoded = decodeWsPage(JSON.parse(JSON.stringify(encodeWsPage(page))));
+    expect(decoded).toEqual(page);
+    const data = decoded!.data;
+    expect(data.types.filter((t) => t.homeVetListed === true).map((t) => t.id)).toEqual(['fixture-small', 'fixture-bird']);
+    expect(data.types.find((t) => t.id === 'fixture-untreated')).not.toHaveProperty('homeVetListed');
     expect(data.vets).toHaveLength(20);
     expect(ids(homeAVetRows(data.types, data.vets))).toEqual([
       ['SMALL_MAMMAL', ['fixture-small']],
