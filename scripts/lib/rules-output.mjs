@@ -101,9 +101,17 @@ const WS_SOURCE_KEYS = new Set(['url', 'title']);
 const WS_V2_KEYS = ['v', 'route', 'layer', 'catalogUrl', 'data', 'sources'];
 const WS_SOURCE_URL_RE = /^https:\/\//;
 const WS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-/** ws-wire.ts expandPhoto 와 같은 복원. v1 문자열·형식 위반은 null, 객체형은 그대로. */
+/** ws-wire.ts isPublicPhoto 와 같은 공개 객체 계약(시드의 공개 투영: publicPhotoOf). */
+function isPublicPhoto(value) {
+  return isObj(value) &&
+    Object.hasOwn(value, 'photoId') && typeof value.photoId === 'string' && value.photoId.trim() !== '' &&
+    Object.hasOwn(value, 'asset') && typeof value.asset === 'string' && PHOTO_ASSET_PATH_RE.test(value.asset) &&
+    (!Object.hasOwn(value, 'aiGenerated') || value.aiGenerated === true);
+}
+/** ws-wire.ts 와 같은 사진 검증·복원. 키 없음은 undefined, 형식 위반은 null, 정상 객체형은 그대로. */
 function requirementPhoto(q, version) {
-  if (typeof q.photo !== 'string') return q.photo;
+  if (!Object.hasOwn(q, 'photo')) return undefined;
+  if (typeof q.photo !== 'string') return isPublicPhoto(q.photo) ? q.photo : null;
   if ((version !== 2 && version !== 3) || typeof q.animalTypeId !== 'string' || typeof q.supplyItemId !== 'string') return null;
   const asset = `/assets/${q.photo}.webp`;
   if (!PHOTO_ASSET_PATH_RE.test(asset)) return null;
@@ -132,7 +140,7 @@ function checkWsWire(d, rel, line, add) {
   if (fk !== null) bad(`금지 키 ${L(fk)}(프로토타입 오염 경로, L-3)`);
   const reqs = isObj(d.data) && Array.isArray(d.data.requirements) ? d.data.requirements.filter(isObj) : [];
   for (const q of reqs) {
-    if (typeof q.photo === 'string' && requirementPhoto(q, d.v) === null) bad(`requirement ${pairLabel(q.animalTypeId, q.supplyItemId)} photo 문자열 형식`);
+    if (requirementPhoto(q, d.v) === null) bad(`requirement ${pairLabel(q.animalTypeId, q.supplyItemId)} photo 형식 위반`);
   }
   if (d.v === 1) {
     if (d.sources !== undefined) bad('v1 인데 최상위 sources 있음(형식 혼합)');
@@ -875,7 +883,7 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         if (!isObj(q)) continue;
         const photo = requirementPhoto(q, d.v);
         const where = `ws-data requirements[${i}].photo`;
-        if (typeof q.photo === 'string' && photo === null) fail(line, `${where}: 문자열 형식 위반`);
+        if (photo === null) fail(line, `${where}: 형식 위반`);
         ref(photo, ctxOf(typeof q.animalTypeId === 'string' ? q.animalTypeId : null), { kind: 'item', item: q.supplyItemId }, where);
       }
       // 그 밖 위치의 photoId(라우트 문맥)
