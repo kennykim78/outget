@@ -2,7 +2,7 @@
 //   사진 id 를 고르지도 고정하지도 않는다(감사 356r M2). 사용 가능 사진이 없으면 bg-100 빈 블록(글자·아이콘·마스코트 대체 금지).
 //   마크업은 프리렌더 server/src/prerender/pages/common.ts photoTile 과 같다(359d 스펙 §2 — 3갈래, T14 패리티 시험):
 //     없음: span.ws-photo.{slot}[aria-hidden] · 실사: img.ws-photo.{slot} · 생성: span.ws-photo-frame.{slot} > img.ws-photo + 표기 1(aria-hidden).
-import { COPY } from '@ws/copy';
+import { photoNoticeForAsset } from '@ws/copy';
 import type { PublicPhoto } from '@ws/engine';
 
 export interface PhotoTileProps {
@@ -26,7 +26,7 @@ export default function PhotoTile({ photo, className }: PhotoTileProps) {
     <span className={`ws-photo-frame ${className}`}>
       <img className="ws-photo" src={photo.asset} alt="" loading="lazy" decoding="async" data-ws-photo={photo.photoId} />
       <span className="ws-photo-notice ws-t-meta" aria-hidden="true">
-        {COPY.photoNotice.aiGenerated}
+        {photoNoticeForAsset(photo.asset, className)}
       </span>
     </span>
   );

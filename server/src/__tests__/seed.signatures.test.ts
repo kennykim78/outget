@@ -27,6 +27,7 @@ import {
   realPacket,
   realPacketPath,
   realSeed,
+  photosBeforeRelease,
   realSignedTargets,
   unsignedRealSeed,
   writeUnsignedSeedDir,
@@ -242,7 +243,16 @@ describe('실시드(2026-11-16 확인표 5종 서명 후) — VERIFIED 107·매�
     const vrPre = await validateCli(rvPre);
     expect(vrPre.out.filter((l) => l.startsWith('ERROR'))).toEqual([]);
     expect(vrPre.code).toBe(0);
-    expect(bytesOf(draft)).toEqual(bytesOf(seed));
+    // 사진 공개는 콘텐츠 서명과 독립이다. 정본·사본 공개 시점 차이는 임시 사진만 SLOT로 맞춰 비교한다.
+    const photoBytes = [seed, draft].map((dir) => readFileSync(join(dir, 'photos.json'), 'utf8'));
+    try {
+      for (const [index, dir] of [seed, draft].entries()) {
+        writeFileSync(join(dir, 'photos.json'), JSON.stringify(photosBeforeRelease(JSON.parse(photoBytes[index]))));
+      }
+      expect(bytesOf(draft)).toEqual(bytesOf(seed));
+    } finally {
+      for (const [index, dir] of [seed, draft].entries()) writeFileSync(join(dir, 'photos.json'), photoBytes[index]);
+    }
     apply('final');
     expect(bytesOf(seed)).toEqual(bytesOf(SEED_DIR));
     expect(bytesOf(draft)).toEqual(bytesOf(DRAFT_DIR));

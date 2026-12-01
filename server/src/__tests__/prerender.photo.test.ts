@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeWsPage, encodeWsPage, type SeedBundle, type WsPageData } from '../engine/index.js';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
 import { COPY } from '../prerender/copy.js';
-import { FIXTURE_AS_OF, PHOTOS_RELEASED, realSeed, realSeedPhotosSlot } from './fixtures/prerender-seed.js';
+import { FIXTURE_AS_OF, ALL_PHOTOS_RELEASED, PHOTOS_RELEASED, ITEM_PHOTOS_RELEASED, photosBeforeRelease, realSeed, realSeedPhotosSlot } from './fixtures/prerender-seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = readFileSync(join(here, '..', '..', '..', 'client', 'index.html'), 'utf8');
@@ -229,7 +229,11 @@ describe('photoTile 헬퍼(359d §2 세 갈래) — 프리렌더 단일 출처',
 });
 
 describe('410 실시드 사진 공개(2026-11-30, READY 35장) — 종 섞임 0', () => {
-  const b = build(realSeed());
+  const seed = realSeed();
+  // 기존 35장 종 자리 회귀는 품목 공개 전 조건을 그대로 보존한다.
+  const restored = new Map(photosBeforeRelease(seed.photos).map((p) => [p.id, p]));
+  seed.photos = seed.photos.map((p) => ITEM_PHOTOS_RELEASED.includes(p.id) ? restored.get(p.id)! : p);
+  const b = build(seed);
   const photoIds = (v: unknown): string[] => [...JSON.stringify(v ?? null).matchAll(/"photoId":"([^"]+)"/g)].map((m) => m[1]);
   /** 종 X 에 허용된 사진: 종 자리 ph-X-* · 장면 행(ph-NN)은 골든만(D-1 A). */
   const allowed = (typeId: string, id: string): boolean => id.startsWith(`ph-${typeId}-`) || (typeId === 'hamster-golden' && SCENE_ID_RE.test(id));
@@ -268,5 +272,31 @@ describe('410 실시드 사진 공개(2026-11-30, READY 35장) — 종 섞임 0'
       }
     }
     expect(checked).toBeGreaterThan(0);
+  });
+});
+
+// 품목 공개 후 전체 페이지의 종/프로필/품목 범위도 별도 검사(기존 35장 단정은 위에 유지).
+describe('품목 89행 공개 후 페이지 범위', () => {
+  it('공개 사진만 사용하고 품목 그림은 해당 종 또는 공유 careProfile에만 노출한다', () => {
+    const seed = realSeed();
+    const b = build(seed);
+    let itemCount = 0;
+    for (const p of b.pages) {
+      const typeId = p.data.route.typeId ?? p.data.layer?.typeId;
+      if (typeof typeId !== 'string') continue;
+      const type = seed.animalTypes.find((t) => t.id === typeId)!;
+      for (const m of p.html.replace(WS_RE, '').matchAll(/data-ws-photo="([^"]+)"/g)) {
+        expect(ALL_PHOTOS_RELEASED).toContain(m[1]);
+        if (!ITEM_PHOTOS_RELEASED.includes(m[1])) continue;
+        const photo = seed.photos.find((r) => r.id === m[1])!;
+        const scope = photo.scope!;
+        expect(scope.use).toBe('item');
+        // careProfileId 없는 행은 품목 공용 그림 — 아래 요구 품목 단정이 범위를 잠근다.
+        expect(scope.careProfileId === undefined || scope.careProfileId === type.careProfileId).toBe(true);
+        expect(seed.supplyRequirements.some((r) => r.careProfileId === type.careProfileId && r.supplyItemId === scope.supplyItemId)).toBe(true);
+        itemCount++;
+      }
+    }
+    expect(itemCount).toBeGreaterThan(0);
   });
 });

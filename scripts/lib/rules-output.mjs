@@ -21,6 +21,7 @@ import {
   GENERAL_INFO_TYPE_IDS,
   HOME_A_SCENE_PHOTOS,
   ITEM_SCENE_PHOTOS,
+  PHOTO_ASSET_PATH_RE,
   PHOTO_WS_TYPE_KEYS,
   SEED_KEYS,
   TYPE_SCENE_PHOTOS,
@@ -100,6 +101,14 @@ const WS_SOURCE_KEYS = new Set(['url', 'title']);
 const WS_V2_KEYS = ['v', 'route', 'layer', 'catalogUrl', 'data', 'sources'];
 const WS_SOURCE_URL_RE = /^https:\/\//;
 const WS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+/** ws-wire.ts expandPhoto 와 같은 복원. v1 문자열·형식 위반은 null, 객체형은 그대로. */
+function requirementPhoto(q, version) {
+  if (typeof q.photo !== 'string') return q.photo;
+  if ((version !== 2 && version !== 3) || typeof q.animalTypeId !== 'string' || typeof q.supplyItemId !== 'string') return null;
+  const asset = `/assets/${q.photo}.webp`;
+  if (!PHOTO_ASSET_PATH_RE.test(asset)) return null;
+  return { photoId: `ph-${q.animalTypeId}-${q.supplyItemId}`, asset, aiGenerated: true };
+}
 /** 값 트리(반복 탐색)에서 처음 만나는 금지 자체 키 — 없으면 null. */
 function forbiddenKeyIn(root) {
   const stack = [root];
@@ -122,6 +131,9 @@ function checkWsWire(d, rel, line, add) {
   const fk = forbiddenKeyIn(d);
   if (fk !== null) bad(`금지 키 ${L(fk)}(프로토타입 오염 경로, L-3)`);
   const reqs = isObj(d.data) && Array.isArray(d.data.requirements) ? d.data.requirements.filter(isObj) : [];
+  for (const q of reqs) {
+    if (typeof q.photo === 'string' && requirementPhoto(q, d.v) === null) bad(`requirement ${pairLabel(q.animalTypeId, q.supplyItemId)} photo 문자열 형식`);
+  }
   if (d.v === 1) {
     if (d.sources !== undefined) bad('v1 인데 최상위 sources 있음(형식 혼합)');
     for (const q of reqs) if (q.sourceRefs !== undefined) bad(`v1 인데 requirement ${pairLabel(q.animalTypeId, q.supplyItemId)} 에 sourceRefs`);
@@ -860,8 +872,11 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         if (isObj(t.homeScenes)) for (const [k, v] of Object.entries(t.homeScenes)) ref(v, types, { kind: 'home', key: k }, `ws-data types[${i}].homeScenes.${L(k)}`);
       }
       for (const [i, q] of (Array.isArray(data.requirements) ? data.requirements : []).entries()) {
-        if (!isObj(q) || !isObj(q.photo)) continue;
-        ref(q.photo, ctxOf(typeof q.animalTypeId === 'string' ? q.animalTypeId : null), { kind: 'item', item: q.supplyItemId }, `ws-data requirements[${i}].photo`);
+        if (!isObj(q)) continue;
+        const photo = requirementPhoto(q, d.v);
+        const where = `ws-data requirements[${i}].photo`;
+        if (typeof q.photo === 'string' && photo === null) fail(line, `${where}: 문자열 형식 위반`);
+        ref(photo, ctxOf(typeof q.animalTypeId === 'string' ? q.animalTypeId : null), { kind: 'item', item: q.supplyItemId }, where);
       }
       // 그 밖 위치의 photoId(라우트 문맥)
       const walkJ = (v, depth) => {

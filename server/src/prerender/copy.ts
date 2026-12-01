@@ -700,6 +700,7 @@ export const COPY = deepFreeze({
    */
   photoNotice: {
     aiGenerated: 'AI 생성 이미지',
+    aiGeneratedItem: 'AI 생성 · 용품 예시 그림',
     exampleIllustration: '예시 그림',
   },
   /**
@@ -838,4 +839,10 @@ export function aliasWithParticle(word: string): string {
 export function feedCheckedText(month: number, day: number): string {
   if (!Number.isInteger(month) || !Number.isInteger(day)) throw new Error('copy: feedCheckedText 정수만');
   return COPY.feed.priceChecked.replace('{M}', String(month)).replace('{D}', String(day));
+}
+
+/** 생성 이미지 표기만 분류한다. 사진 선택은 엔진의 PublicPhoto 그대로 유지한다. */
+export function photoNoticeForAsset(asset: string, slotClass = ''): string {
+  // 피드 96px 썸네일은 긴 문구가 말줄임된다 — 짧은 AI 표기 유지(스캐너 C11-FEED-OUT 피드 구조와 같다).
+  return asset.startsWith('/assets/items/') && slotClass !== 'ws-feed-photo' ? COPY.photoNotice.aiGeneratedItem : COPY.photoNotice.aiGenerated;
 }

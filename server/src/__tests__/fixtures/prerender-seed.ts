@@ -111,7 +111,7 @@ export function preActivation(rows: Row[]): Row[] {
 }
 
 /**
- * 2026-11-30 사진 공개(c10e060 33행 + 같은 날 총괄 재판정 통과 2행 ph-08·ph-hamster-robo-habitat, 총괄 종 판정) — SLOT → READY(AI_GENERATED·CODEX) 로 바뀐 35행.
+ * 2026-11-30 사진 공개(c10e060 33행 + 같은 날 총괄 재판정 통과 2행 ph-08·ph-hamster-robo-habitat, 총괄 종 판정) — SLOT → READY(AI_GENERATED·CODEX) 로 바뀐 35행 + 품목 89행(36파일).
  *   그 전(서명 당시·기준선 생성 당시)엔 사진이 전부 SLOT 이었다.
  *   photosBeforeRelease() 가 공개 전 행을 메모리에서 복원한다(디스크는 바꾸지 않는다) — 복원 결과는 c10e060^ photos.json 과 행 단위로 같다.
  *   디스크가 이 목록과 다르면(새 공개·되돌림) 픽스처가 낡은 것이므로 throw.
@@ -128,26 +128,36 @@ export const PHOTOS_RELEASED = [
   'ph-guinea-pig-habitat', 'ph-guinea-pig-now-lead', 'ph-guinea-pig-spec',
   'ph-hamster-robo-habitat', 'ph-hamster-robo-now-lead', 'ph-hamster-robo-spec',
 ] as const;
+/** 2026-11-30 품목 공개: 고정한 36개 파일 → 89개 id. 현재 시드에서 기대값을 계산하지 않는다. */
+export const ITEM_PHOTO_FILES = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'item-photos-release.json'), 'utf8')) as Record<string, string[]>;
+export const ITEM_PHOTOS_RELEASED = Object.values(ITEM_PHOTO_FILES).flat();
+export const ALL_PHOTOS_RELEASED = [...PHOTOS_RELEASED, ...ITEM_PHOTOS_RELEASED];
+const ITEM_ASSET_BY_ID = new Map(Object.entries(ITEM_PHOTO_FILES).flatMap(([asset, ids]) => ids.map((id) => [id, asset] as const)));
 const RELEASE_ADDED_KEYS = ['asset', 'generatedAt', 'promptPath', 'speciesCheck'] as const;
 export function photosBeforeRelease<T>(rows: readonly T[]): T[] {
   const out = clone(rows as unknown as Row[]);
-  const released = new Set<string>(PHOTOS_RELEASED);
+  const released = new Set<string>(ALL_PHOTOS_RELEASED);
   for (const r of out) {
     const id = String(r.id);
     if (!released.has(id)) {
-      if (r.status !== 'SLOT') throw new Error(`fixture: 사진 ${id} 는 SLOT 이어야 한다(공개 목록 PHOTOS_RELEASED 밖) — 새 공개면 목록을 갱신하라`);
+      if (r.status !== 'SLOT') throw new Error(`fixture: 사진 ${id} 는 SLOT 이어야 한다(공개 목록 ALL_PHOTOS_RELEASED 밖) — 새 공개면 목록을 갱신하라`);
       continue;
     }
-    // 이미 SLOT(공개 전 형태 — 예: 아직 동기화 전인 seed-draft 사본)이면 그대로. 실시드 READY 35 는 engine.exposure.test 가 따로 단정한다.
+    // 이미 SLOT(공개 전 형태 — 예: 아직 동기화 전인 seed-draft 사본)이면 그대로. 실시드 READY 124 는 engine.exposure.test 가 따로 단정한다.
     if (r.status === 'SLOT' && RELEASE_ADDED_KEYS.every((k) => !(k in r)) && r.license === null) continue;
     const sc = r.speciesCheck as Row | undefined;
     if (r.status !== 'READY' || r.license !== 'AI_GENERATED' || r.source !== 'CODEX' || r.generatedAt !== PHOTOS_RELEASED_AT || sc?.checkedAt !== PHOTOS_RELEASED_AT) {
       throw new Error(`fixture: 사진 ${id} 는 ${PHOTOS_RELEASED_AT} 공개 READY·AI_GENERATED·CODEX 여야 한다`);
     }
+    const itemAsset = ITEM_ASSET_BY_ID.get(id);
+    if (itemAsset && (r.asset !== itemAsset || r.promptPath !== `docs/assets/prompts/${itemAsset.split('/').pop()!.replace(/\.webp$/, '.md')}` || sc?.checkedBy !== 'Kenny(총괄 위임 2026-11-30)')) {
+      throw new Error(`fixture: 품목 사진 ${id} 의 파일·프롬프트·총괄 판정이 공개 기록과 다르다`);
+    }
     for (const k of RELEASE_ADDED_KEYS) delete r[k];
     Object.assign(r, { source: null, license: null, author: null, sourceUrl: null, downloadedAt: null, modified: false, status: 'SLOT' });
   }
-  if (out.filter((r) => released.has(String(r.id))).length !== PHOTOS_RELEASED.length) throw new Error('fixture: 공개 사진 행 수가 PHOTOS_RELEASED 와 다르다');
+  const ids = out.filter((r) => released.has(String(r.id))).map((r) => String(r.id));
+  if (ids.length !== ALL_PHOTOS_RELEASED.length || new Set(ids).size !== ALL_PHOTOS_RELEASED.length) throw new Error('fixture: 공개 사진 id·행 수가 ALL_PHOTOS_RELEASED 와 다르다');
   return out as unknown as T[];
 }
 /** 디스크 시드 그대로 + 사진만 공개 전(전부 SLOT) — 「실시드 사진 전부 SLOT」 전제·사진 공개 전 기준선 시험용. */

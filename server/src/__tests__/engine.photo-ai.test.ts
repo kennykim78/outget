@@ -23,6 +23,7 @@ import {
   type PhotoRec,
 } from '../engine/index.js';
 import { readSeedDirRaw } from '../seed/read.js';
+import { photosBeforeRelease } from './fixtures/prerender-seed.js';
 import { validateSeed } from '../seed/validate.js';
 import type { RawSeed, Rec } from '../seed/common.js';
 
@@ -35,6 +36,8 @@ const mjs = (await import(pathToFileURL(join(ROOT, 'scripts', 'lib', 'seed-expos
 };
 
 const BASE_SEED = readSeedDirRaw(join(ROOT, 'server', 'seed')).raw;
+// SLOT·빈 칸 감소 시험의 공개 전 조건을 메모리에서 보존한다.
+BASE_SEED.photos = photosBeforeRelease(BASE_SEED.photos ?? []);
 const NOW = '2026-11-30';
 
 const AI = {

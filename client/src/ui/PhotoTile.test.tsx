@@ -88,9 +88,39 @@ describe('PhotoTile(359 T14)', () => {
     ['없음', undefined],
     ['실사', REAL],
     ['생성', AI],
+    ['품목 생성', { ...AI, asset: '/assets/items/test-ai.webp' }],
+    ['품목 실사', { ...REAL, asset: '/assets/items/test-real.webp' }],
   ] as const)('프리렌더 photoTile 과 마크업 바이트 동일(%s) — 슬롯 5종', (_n, photo) => {
     for (const slot of ['ws-starter-photo', 'ws-explain-photo', 'ws-now-photo', 'ws-spec-sec-photo', 'ws-supply-photo']) {
       expect({ slot, html: reactHtml(photo, slot) }).toEqual({ slot, html: domHtml(serverTile(photo, slot)) });
+    }
+  });
+
+  it.each([
+    ['/assets/items/test.webp', true, 'AI 생성 · 용품 예시 그림'],
+    ['/assets/photos/test.webp', true, 'AI 생성 이미지'],
+    ['/assets/items-other/test.webp', true, 'AI 생성 이미지'],
+    ['/assets/items/test.webp', false, null],
+  ])('품목 예시 표기는 생성 이미지와 정확한 경로 접두사에만 적용(%s, %s)', (asset, aiGenerated, notice) => {
+    const photo: PublicPhoto = { photoId: 'ph-test', asset, ...(aiGenerated ? { aiGenerated: true } : {}) };
+    for (const html of [reactHtml(photo, 'ws-now-photo'), serverTile(photo, 'ws-now-photo')]) {
+      const el = document.createElement('div');
+      el.innerHTML = html;
+      const notes = el.querySelectorAll('.ws-photo-notice');
+      expect(notes).toHaveLength(notice === null ? 0 : 1);
+      expect(notes[0]?.textContent ?? null).toBe(notice);
+      if (notice !== null) {
+        expect(notes[0].className).toBe('ws-photo-notice ws-t-meta');
+        expect(notes[0]).toHaveAttribute('aria-hidden', 'true');
+      }
+    }
+  });
+
+  it('피드 96px 썸네일(ws-feed-photo)은 품목 그림도 짧은 AI 표기 — 말줄임 방지, 스캐너 피드 구조와 같다', () => {
+    const photo: PublicPhoto = { photoId: 'ph-test', asset: '/assets/items/test.webp', aiGenerated: true };
+    for (const html of [reactHtml(photo, 'ws-feed-photo'), domHtml(serverTile(photo, 'ws-feed-photo'))]) {
+      expect(html).toContain('>AI 생성 이미지</span>');
+      expect(html).not.toContain('용품 예시 그림');
     }
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSeedDirRaw } from '../seed/read.js';
-import { unsignRaw } from './fixtures/prerender-seed.js';
+import { unsignRaw, photosBeforeRelease } from './fixtures/prerender-seed.js';
 import { validateSeed, type ValidateResult } from '../seed/validate.js';
 import { CARE_FACT_KEYS, CARE_FACT_KEYS_SOURCE } from '../seed/validate-promotion.js';
 import type { RawSeed, Rec, SeedKey } from '../seed/common.js';
@@ -55,7 +55,9 @@ function verifiedCare(): Required<RawSeed> {
 describe('seed:validate — 승격 무결성(R7 A3)', () => {
   it('실시드: errors 0 · warnings 19(서명 전 20) · V06/V07 0건(R7-B: cp-hamster-dwarf VERIFIED — facts·careNotes 3 통과, Taxon VERIFIED 0; BE90 사료 caution 2문장 L03 +1; BE92 골든 초안 편집 −3; 기니피그 S3 W-RULESCOPED +6; S7 기니피그 Taxon note L03 +1 · S8 playpen floorType W-RULESCOPED +1 · S9 기니피그 요구사항 W-RULESCOPED −6 · cage caution(Kenny 확정 2문장) L03 +1 · 저빌(126) Taxon note L03 +1 · 2026-11-15 UNIT_RE 「곳」 추가로 드워프 hideout why L03 −1 — seed.validate.test baseline 참고)', () => {
     // 2026-11-16 서명 후 디스크: 골든 노출로 W-EXPOSURE-ZERO 1 해소 → 18. 308: budget-tips 5행 W-TIP-CAT +1 → 19.
-    const res = run(disk());
+    const baseline = disk();
+    baseline.photos = photosBeforeRelease(baseline.photos);
+    const res = run(baseline);
     expect(res.errors).toEqual([]);
     expect(res.warnings).toHaveLength(56); // 393 −1. 356 6종 활성화 → 59(seed.validate.test byRule). 이전: 315 총괄 11/22: W-TIP-SC 5 · W-TIP-VET 1 · 354 I07 1(빈 사진 칸 수) // 368: 앵무 저울 2행 caution 이 1문장이 돼 L03 −2.
     expect(res.warnings.filter((i) => i.rule === 'W-EXPOSURE-ZERO')).toEqual([]);
