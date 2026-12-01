@@ -4504,6 +4504,80 @@ for (const slot of ['photos', 'homeScenes']) {
   }
 }
 const spNoNotice = (html) => html.replace(/<span class="ws-photo-notice[^>]*>[^<]*<\/span>/g, '');
+// 416 c2: 중첩 틀의 문구와 표시되지 않는 고지는 해당 사진의 고지가 아니다.
+const spWrapNotice = (html, tag) => html.replace(/(<span class="ws-photo-notice[^>]*>[\s\S]*?<\/span>)/, `<${tag}>$1</${tag.split(' ')[0]}>`);
+for (const [label, body] of [
+  ['중첩 틀 문구 재사용', spImg('ph-08').replace('AI 생성 이미지', spImg('ph-03'))],
+  ['고지 hidden', spImg('ph-08').replace('aria-hidden="true"', 'hidden aria-hidden="true"')],
+  ['고지 hidden=false', spImg('ph-08').replace('aria-hidden="true"', 'hidden="false" aria-hidden="true"')],
+  ['고지 조상 hidden', spWrapNotice(spImg('ph-08'), 'span hidden')],
+  ['사진 틀 hidden', spImg('ph-08').replace('<span ', '<span hidden ')],
+  ['고지 template', spWrapNotice(spImg('ph-08'), 'template')],
+  ['사진 틀 밖 template', `<template>${spImg('ph-08')}</template>`],
+]) {
+  test(`C6-IMG-SPECIES 416 notice: ${label}`, async () => {
+    const res = await spScan({ 'hamster-golden': [body] });
+    expectSp(res, /고지/, label);
+    const notices = spOf(res).filter((f) => /고지/.test(f.message));
+    assert.equal(notices.length, 1, `${label}: 바깥 사진만 실패`);
+    assert.match(notices[0].message, /ph-08/);
+  });
+}
+for (const [label, body] of [
+  ['중첩 틀 독립 고지', spImg('ph-08').replace('AI 생성 이미지', `AI 생성 이미지${spImg('ph-03')}`)],
+  ['숨긴 형제 요소', spWrapNotice(spImg('ph-08'), 'span').replace('<img ', '<span hidden>숨김</span><img hidden ')],
+  ['template 형제 요소', spImg('ph-08').replace('<img ', '<template>비표시</template><img ')],
+]) {
+  test(`C6-IMG-SPECIES 416 clean: ${label}`, async () => {
+    expectClean(await spScan({ 'hamster-golden': [body] }));
+  });
+}
+
+let spRenderedTiles;
+const SP_RENDER_SLOTS = ['ws-starter-photo', 'ws-explain-photo', 'ws-now-photo', 'ws-spec-sec-photo', 'ws-supply-photo', 'ws-feed-photo'];
+for (const slot of SP_RENDER_SLOTS) {
+  for (const real of [false, true]) {
+    for (const dir of ['photos', 'items']) {
+      test(`C6-IMG-SPECIES 416 photoTile: ${slot} ${real ? '실사' : 'AI'} ${dir}`, async () => {
+        if (!spRenderedTiles) {
+          // 실제 함수 선언과 순수 의존성을 메모리에서 변환한다(빌드·prerender·임시 모듈 없음).
+          const { default: ts } = await import('typescript');
+          const { runInNewContext } = await import('node:vm');
+          const read = (file) => readFileSync(join(REPO_ROOT, 'server/src/prerender', file), 'utf8');
+          const compile = (source, bindings = {}) => {
+            const exports = {};
+            runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, ...bindings });
+            return exports;
+          };
+          const html = compile(read('html.ts'));
+          const copySource = ts.createSourceFile('copy.ts', read('copy.ts'), ts.ScriptTarget.Latest, true);
+          // 사진 문구와 관계없는 다른 모듈의 재내보내기는 적재하지 않는다.
+          const copy = compile(copySource.statements.filter((s) => !ts.isExportDeclaration(s) || !s.moduleSpecifier)
+            .map((s) => s.getText(copySource)).join('\n'));
+          const common = ts.createSourceFile('common.ts', read('pages/common.ts'), ts.ScriptTarget.Latest, true);
+          const declaration = common.statements.find((s) => ts.isFunctionDeclaration(s) && s.name?.text === 'photoTile');
+          assert.ok(declaration, '실제 photoTile 선언');
+          const { photoTile } = compile(declaration.getText(common), { a: html.escapeAttr, h: html.escapeHtml, photoNoticeForAsset: copy.photoNoticeForAsset });
+          spRenderedTiles = SP_RENDER_SLOTS.flatMap(slot => [false, true].flatMap(real => ['photos', 'items'].map(dir => {
+              const photo = { photoId: 'ph-hamster-golden-cage', asset: '/assets/' + dir + '/cage.webp' };
+              if (!real) photo.aiGenerated = true;
+              return [slot, real, dir, photoTile(photo, slot)];
+          })));
+        }
+        const body = spRenderedTiles.find((r) => r[0] === slot && r[1] === real && r[2] === dir)[3];
+        const asset = `/assets/${dir}/cage.webp`;
+        const res = await spWireScan(2, ({ row, q }) => {
+          if (real) {
+            spRealPhoto(row);
+            q.photo = { photoId: row.id, asset: row.asset };
+          }
+        }, asset, body);
+        expectClean(res);
+        assert.deepEqual(res.json.findings.filter((f) => f.rule.startsWith('C6-') && f.severity === 'FAIL'), []);
+      });
+    }
+  }
+}
 for (const [label, body] of [
   ['고지 삭제', spNoNotice(spImg('ph-08'))],
   ['쪽당 하나', spImg('ph-08') + spNoNotice(spImg('ph-03'))],

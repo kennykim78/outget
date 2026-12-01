@@ -839,13 +839,21 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
       for (const f of frames) if (f.index < i && i < f.end && (!best || f.index > best.index)) best = f;
       return best;
     };
+    // hidden 은 값과 무관한 불리언 속성. 빈 요소는 뒤의 고지를 감싸지 않는다.
+    const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+    const hiddenRanges = all.filter((t) => !voidTags.has(t.name) && (t.name === 'template' || Object.hasOwn(t.attrs, 'hidden')))
+      .map((t) => ({ ...t, end: endOf(t) }));
+    const hiddenAt = (i, frame) => hiddenRanges.some((t) => t.index <= i && i < t.end && (t.name === 'template' || t.index >= frame.index));
+    const noticeText = textNodes(masked);
     for (const t of all) {
       const frame = frameAt(t.index);
       if (!frame) continue;
       if (t.name === 'img') frame.images.push(t);
-      if (t.name === 'span' && hasClass(t, 'ws-photo-notice')) {
-        const start = masked.indexOf('>', t.index) + 1;
-        frame.notices.push(decodeEntities(masked.slice(start, endOf(t)).replace(/<[^>]*>/g, '')).trim());
+      if (t.name === 'span' && hasClass(t, 'ws-photo-notice') && !hiddenAt(t.index, frame)) {
+        const end = endOf(t);
+        // 안쪽 사진 틀의 텍스트는 그 틀의 고지에만 속한다.
+        frame.notices.push(noticeText.filter((n) => t.index < n.index && n.index < end && frameAt(n.index) === frame && !hiddenAt(n.index, frame))
+          .map((n) => n.text).join('').trim());
       }
     }
     const checkNotice = (id, t) => {
