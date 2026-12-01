@@ -90,7 +90,7 @@ export const HOME_VETS_MAX = 20;
 
 /**
  * 홈 ws-data vets: 목록 노출 병원(isVetListed — /vet 과 같은 PublicVet 투영) 중 지역 → 이름 → id 순 최대 HOME_VETS_MAX.
- *   클라이언트가 병원 존재 여부를 알 수 있게(HTML 본문에는 그리지 않는다).
+ *   전체 공개 병원의 진료 타입 집계는 homeTypes 의 homeVetListed 로 따로 전달한다.
  */
 function homeVets(m: SiteModel): SiteModel['vets'] {
   return sortVets(m.vets).slice(0, HOME_VETS_MAX);
@@ -103,13 +103,19 @@ function homeVets(m: SiteModel): SiteModel['vets'] {
  *   286 U3c·U3d: 대표 타입(시드 순 첫 노출 타입, D11 ①)에만 homeExplain(엔진 homeAExplainOf — 시드 값 그대로). 요구사항은 여전히 싣지 않는다
  *   (홈 문서에 부분 요구사항이 실리면 layerLinks·L2·L8 의 판정이 바뀐다).
  */
-function homeTypes(m: SiteModel): WsPageData['data']['types'] {
+export function homeTypes(m: {
+  types: readonly Pick<TypeModel, 'pub' | 'requirements' | 'bundles' | 'homeScenes'>[];
+  vets: SiteModel['vets'];
+}): WsPageData['data']['types'] {
+  // L-4: 목록 상한을 적용하기 전의 공개 병원만 집계한다(비공개 시드 행은 projectSite 에서 제외됨).
+  const treated = new Set(m.vets.flatMap((v) => (Array.isArray(v.treats) ? v.treats : [])));
   return m.types.map((t, i) => {
     const r = t.requirements.find((x) => x.item.specSchema.fields.length > 0);
     const explain = i === 0 ? homeAExplainOf(t.requirements.map((x) => x.pub)) : null;
     // 286 U3b: /{slug}/setup 이 있는 타입(routes.ts 와 같은 조건 — 노출 구성안 1개 이상)만 setupAvailable.
     return {
       ...t.pub,
+      ...(treated.has(t.pub.id) ? { homeVetListed: true as const } : {}),
       ...(r ? { specCheckItemId: r.item.id } : {}),
       ...(t.bundles.length > 0 ? { setupAvailable: true as const } : {}),
       ...(explain ? { homeExplain: explain } : {}),

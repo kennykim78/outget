@@ -44,18 +44,19 @@ export function homeAExplainOf(reqs: readonly PublicRequirement[]): HomeAExplain
 
 export interface HomeAVetRow {
   group: AnimalGroup;
-  /** 이 그룹 노출 타입 중 노출 병원(ws-data vets) 1곳 이상이 진료 대상(treats)으로 둔 것 — 타입 시드 순. */
+  /** 이 그룹 노출 타입 중 전체 공개 병원 1곳 이상이 진료 대상(treats)으로 둔 것 — 타입 시드 순. */
   types: PublicAnimalType[];
 }
 
 /**
  * 병원 분할(U3e) 진료 행 — 그룹(ANIMAL_GROUPS 순)마다 「노출 병원이 진료하는 노출 타입」. 진료 타입이 노출 타입이 아니면 세지 않는다.
+ *   homeVetListed 는 목록 상한 적용 전의 전체 공개 병원 요약. 요약 없는 기존 문서는 ws-data vets 로 집계한다.
  *   병원 이름·주소·위치는 쓰지 않는다(집계만, 불변식 ⑧). 결과가 []면 호출부가 「확인된 병원이 아직 없어요」.
  */
 export function homeAVetRows(types: readonly PublicAnimalType[], vets: readonly Pick<PublicVet, 'treats'>[]): HomeAVetRow[] {
   const treated = new Set<string>(vets.flatMap((v) => (Array.isArray(v.treats) ? v.treats : [])));
   return ANIMAL_GROUPS.flatMap((group) => {
-    const ts = types.filter((t) => t.group === group && treated.has(t.id));
+    const ts = types.filter((t) => t.group === group && (t.homeVetListed === true || treated.has(t.id)));
     return ts.length > 0 ? [{ group, types: ts }] : [];
   });
 }
