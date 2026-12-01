@@ -9,6 +9,7 @@ import { WS_WIRE_VERSION, decodeWsPage } from '../engine/ws-wire.js';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
 import { BASELINE_FILE, baseOptions, hashFiles } from './fixtures/affiliate/baseline.js';
 import type { BaselineFile } from './fixtures/affiliate/gen-baseline.js';
+import { withoutHomeVetListedFiles } from './fixtures/home-vet-baseline.js';
 import { FIXTURE_AS_OF, SECOND, V, labelEnums, patch, promotedTwo, realSeed, unsignedRealSeed, withoutWhyShort } from './fixtures/prerender-seed.js';
 
 const WS_RE = /<script id="ws-data" type="application\/json">([\s\S]*?)<\/script>/;
@@ -53,7 +54,8 @@ describe('값 없음 — 키 부재(실시드에서 whyShort 만 뺀 승격 픽�
   });
   it('기준선(off-baseline promotedTwo) = 실시드 whyShort 그대로 빌드, whyShort 만 빼면 카탈로그는 whyShort 키만 다르다', () => {
     const baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as BaselineFile;
-    expect(hashFiles(REAL)).toEqual(baseline.cases.promotedTwo);
+    // 홈 세 문서의 homeVetListed 추가분만 제외하고 보존 기준선 전체를 비교한다.
+    expect(hashFiles({ ...REAL, files: withoutHomeVetListedFiles(REAL.files) })).toEqual(baseline.cases.promotedTwo);
     expect(OFF.catalogFile).not.toBe(REAL.catalogFile);
     const drop = (x: unknown): unknown =>
       Array.isArray(x) ? x.map(drop) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x as Rec).filter(([k]) => k !== 'whyShort').map(([k, v]) => [k, drop(v)])) : x;
@@ -141,7 +143,7 @@ describe('값 있음 — 있는 행만 키, 이유 줄 = whyShort', () => {
 
   it('승격 픽스처 기준선 변화(콘텐츠 단계에 기준선 재생성이 필요하다는 사실 고정): 카탈로그 해시·골든 타입 페이지가 바뀐다', () => {
     const baseline = (JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as BaselineFile).cases.promotedTwo;
-    const now = hashFiles(ON);
+    const now = hashFiles({ ...ON, files: withoutHomeVetListedFiles(ON.files) });
     const changed = Object.keys({ ...baseline, ...now }).filter((k) => baseline[k] !== now[k]);
     expect(changed.length).toBeGreaterThan(0);
     expect(ON.catalogFile).not.toBe(OFF.catalogFile);

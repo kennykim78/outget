@@ -33,6 +33,7 @@ import { FIXTURE_AS_OF, SECOND, promotedTwo } from './fixtures/prerender-seed.js
 import { BASELINE_CASES, BASELINE_FILE, baseOptions, hashFiles, sha256 } from './fixtures/affiliate/baseline.js';
 import { buildKeywords, fakeLinkMap } from './fixtures/affiliate/fake-map.js';
 import { BASELINE_V1_FILE, diffBaselines, type BaselineFile } from './fixtures/affiliate/gen-baseline.js';
+import { HOME_DOCUMENT_FILES, withoutHomeVetListed, withoutHomeVetListedFiles, withoutHomeVetListedHtml } from './fixtures/home-vet-baseline.js';
 
 const WS_RE = /<script id="ws-data" type="application\/json">([\s\S]*?)<\/script>/;
 /** 상인 a(쿠팡 www·link, 네이버 쇼핑) — 원문 순서. */
@@ -50,7 +51,6 @@ const NOTE_RE = new RegExp(
 const AFF_REL = ' rel="sponsored nofollow noopener noreferrer"';
 
 const HOME_DOCUMENT_PATHS = ['/', '/pick', '/save'];
-const HOME_DOCUMENT_FILES = ['index.html', 'pick/index.html', 'save/index.html'];
 
 type Rec = Record<string, unknown>;
 
@@ -336,19 +336,6 @@ function checkBaseline(file: string, name: string, now: Record<string, string>):
   expect(now).toEqual(baseline.cases[name]);
 }
 
-/** L-4 이전 바이트 복원: 홈을 그리는 세 문서의 true 요약 키만 삭제한다. 그 밖 필드·값·키 순서는 그대로 검사한다. */
-function withoutHomeVetListed(json: string): string {
-  const wire = JSON.parse(json) as { data: { types: Rec[] } };
-  let removed = false;
-  for (const type of wire.data.types) {
-    if (!Object.prototype.hasOwnProperty.call(type, 'homeVetListed')) continue;
-    expect(type.homeVetListed).toBe(true);
-    delete type.homeVetListed;
-    removed = true;
-  }
-  return removed ? jsonForScript(wire) : json;
-}
-
 function checkHomeOnlyDifference(name: string, current: Record<string, string>, previous: Record<string, string>): void {
   expect(Object.keys(current).filter((f) => current[f] !== previous[f])).toEqual(name === 'promotedTwo' ? HOME_DOCUMENT_FILES : []);
 }
@@ -356,15 +343,39 @@ function checkHomeOnlyDifference(name: string, current: Record<string, string>, 
 describe('T-③b 꺼짐 빌드 — homeVetListed 추가분만 제거하면 보존 기준선 sha256과 동일', () => {
   it.each(BASELINE_CASES.map((c) => [c.name] as const))('%s', (name) => {
     const build = OFF.get(name) as SiteBuild;
-    const files = new Map(build.files);
-    for (const file of HOME_DOCUMENT_FILES) {
-      files.set(file, (files.get(file) as string).replace(WS_RE, (_m, json: string) =>
-        `<script id="ws-data" type="application/json">${withoutHomeVetListed(json)}</script>`,
-      ));
-    }
+    const files = withoutHomeVetListedFiles(build.files);
     const previous = hashFiles({ ...build, files });
     checkHomeOnlyDifference(name, hashFiles(build), previous);
     checkBaseline(BASELINE_FILE, name, previous);
+  });
+});
+
+describe('homeVetListed 공용 기준선 복원 범위', () => {
+  const html = '<p>homeVetListed</p><script id="ws-data" type="application/json">{"v":2,"data":{"types":[{"id":"fixture","homeVetListed":true,"nested":{"homeVetListed":true}}],"homeVetListed":true}}</script>';
+  const previous = html.replace('"id":"fixture","homeVetListed":true', '"id":"fixture"');
+
+  it.each(['index.html', 'pick/index.html', 'save/index.html'])('%s: types 직속 키만 제거하고 나머지 바이트를 보존한다', (file) => {
+    expect(withoutHomeVetListedHtml(file, html)).toBe(previous);
+  });
+
+  it.each(['hamster/index.html', 'vet/index.html', 'nested/pick/index.html', 'data/catalog.json'])('%s: 홈 문서 밖의 같은 키도 그대로 보존한다', (file) => {
+    expect(withoutHomeVetListedHtml(file, html)).toBe(html);
+  });
+
+  it('키가 없으면 JSON 공백·개행도 그대로 보존한다', () => {
+    const json = '{\r\n  "data": { "types": [{ "id": "fixture" }] }\r\n}';
+    expect(withoutHomeVetListed(json)).toBe(json);
+  });
+
+  it.each([false, null, 1, 'true'])('true가 아닌 값 %s는 제거하지 않고 실패한다', (value) => {
+    expect(() => withoutHomeVetListed(JSON.stringify({ data: { types: [{ homeVetListed: value }] } }))).toThrow();
+  });
+
+  it('파일 목록·순서와 입력 Map을 보존한다', () => {
+    const files = new Map([['index.html', html], ['hamster/index.html', html]]);
+    const restored = withoutHomeVetListedFiles(files);
+    expect([...restored]).toEqual([['index.html', previous], ['hamster/index.html', html]]);
+    expect([...files]).toEqual([['index.html', html], ['hamster/index.html', html]]);
   });
 });
 
