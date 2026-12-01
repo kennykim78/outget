@@ -54,6 +54,22 @@ describe('generator: displayName + item.name + ≤2 conditions (recommended firs
     ).toBe('기본동물 상자 망형');
   });
 
+  it.each(Object.getOwnPropertyNames(Object.prototype))('skips an absent own enum label for %s', (value) => {
+    const r = resolved('litter');
+    const field = {
+      key: 'material', label: '재질', type: 'enum' as const, options: [value], optionLabels: {} as Record<string, string>,
+    };
+    const input: ResolvedRequirement = {
+      ...r,
+      item: { ...r.item, specSchema: { fields: [field] } },
+      recommendedSpec: { rules: [{ key: 'material', op: 'eq', value, reason: 'x' }] },
+      minSpec: { rules: [] },
+    };
+    expect(buildSearchKeyword(animal, input)).toBe('기본동물 깔개');
+    field.optionLabels = JSON.parse(JSON.stringify({ [value]: '표기' }));
+    expect(buildSearchKeyword(animal, input)).toBe('기본동물 깔개 표기');
+  });
+
   it('number eq uses unit; unit-less label gives bare number', () => {
     const r = resolved('gadget');
     const withField: ResolvedRequirement = {

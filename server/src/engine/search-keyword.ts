@@ -24,8 +24,9 @@ function conditionToken(field: SpecField | undefined, rule: SpecRule): string | 
     if (op === 'eq') v = value;
     else if (op === 'in' && Array.isArray(value) && value.length === 1) v = value[0];
     if (typeof v !== 'string') return null;
-    const label = field.optionLabels?.[v];
-    return label && label.trim() ? label.trim() : null;
+    const labels = field.optionLabels;
+    const label = labels && Object.prototype.hasOwnProperty.call(labels, v) ? labels[v] : undefined;
+    return typeof label === 'string' && label.trim() ? label.trim() : null;
   }
   if (op === 'eq' && value === true) return splitLabel(field.label).base.trim() || null;
   return null;

@@ -4458,7 +4458,9 @@ const spSeed = (extra = noop) => (d) => {
 };
 const SP_PAGES = { budgie: 'parrot/budgie/index.html', 'lovebird-peach': 'parrot/lovebird-peach/index.html', 'hamster-dwarf': 'hamster/dwarf/index.html', 'hamster-golden': 'hamster/golden/index.html' };
 const SP_GI = new Set(['budgie', 'lovebird-peach']);
-const spImg = (id, asset = `/assets/photos/${id}.webp`) => `<img class="ws-photo ws-spec-sec-photo" src="${asset}" alt="" loading="lazy" decoding="async" data-ws-photo="${id}">`;
+// common.ts photoTile / PhotoTile.tsx: AI 사진마다 틀 안에 고지 하나(피드는 짧은 문구).
+const spImg = (id, asset = `/assets/photos/${id}.webp`, slot = 'ws-spec-sec-photo') =>
+  `<span class="ws-photo-frame ${slot}"><img class="ws-photo" src="${asset}" alt="" loading="lazy" decoding="async" data-ws-photo="${id}"><span class="ws-photo-notice ws-t-meta" aria-hidden="true">${asset.startsWith('/assets/items/') && slot !== 'ws-feed-photo' ? 'AI 생성 · 용품 예시 그림' : 'AI 생성 이미지'}</span></span>`;
 const spData = (ws = {}) => ({ types: [], requirements: [], products: [], bundles: [], vets: [], testimonials: [], ...ws });
 /** 타입 페이지 하나 — body 는 main 안 마크업, ws 는 ws-data data 덮어쓰기(types·requirements). */
 const spPage = (typeId, body = '', ws = {}) =>
@@ -4487,8 +4489,136 @@ function expectSp(res, re, label) {
 const typePhotos = (id, photos) => ({ id, slug: 'x', displayName: 'x', photos });
 const pp = (photoId) => ({ photoId, asset: `/assets/photos/${photoId}.webp`, aiGenerated: true });
 
+// 415 검토 재현: 검사기 수정 전에 이름 필터로 실패를 확인한다.
+for (const slot of ['photos', 'homeScenes']) {
+  for (const [label, value] of [
+    ['photoId 삭제', { asset: '/assets/photos/ph-08.webp' }],
+    ['photoId 숫자', { ...pp('ph-08'), photoId: 7 }],
+    ['asset 삭제', { photoId: 'ph-08', aiGenerated: true }],
+    ['null', null], ['문자열', '/assets/photos/ph-08.webp'],
+  ]) {
+    test(`C6-IMG-SPECIES 415 shape ${slot}: ${label}`, async () => {
+      const key = slot === 'photos' ? 'spec' : 'startSpecCheck';
+      expectSp(await spScan({ 'hamster-golden': ['', { types: [{ id: 'hamster-golden', [slot]: { [key]: value } }] }] }), /형식/, label);
+    });
+  }
+}
+const spNoNotice = (html) => html.replace(/<span class="ws-photo-notice[^>]*>[^<]*<\/span>/g, '');
+// 416 c2: 중첩 틀의 문구와 표시되지 않는 고지는 해당 사진의 고지가 아니다.
+const spWrapNotice = (html, tag) => html.replace(/(<span class="ws-photo-notice[^>]*>[\s\S]*?<\/span>)/, `<${tag}>$1</${tag.split(' ')[0]}>`);
+for (const [label, body] of [
+  ['중첩 틀 문구 재사용', spImg('ph-08').replace('AI 생성 이미지', spImg('ph-03'))],
+  ['고지 hidden', spImg('ph-08').replace('aria-hidden="true"', 'hidden aria-hidden="true"')],
+  ['고지 hidden=false', spImg('ph-08').replace('aria-hidden="true"', 'hidden="false" aria-hidden="true"')],
+  ['고지 조상 hidden', spWrapNotice(spImg('ph-08'), 'span hidden')],
+  ['사진 틀 hidden', spImg('ph-08').replace('<span ', '<span hidden ')],
+  ['고지 template', spWrapNotice(spImg('ph-08'), 'template')],
+  ['사진 틀 밖 template', `<template>${spImg('ph-08')}</template>`],
+]) {
+  test(`C6-IMG-SPECIES 416 notice: ${label}`, async () => {
+    const res = await spScan({ 'hamster-golden': [body] });
+    expectSp(res, /고지/, label);
+    const notices = spOf(res).filter((f) => /고지/.test(f.message));
+    assert.equal(notices.length, 1, `${label}: 바깥 사진만 실패`);
+    assert.match(notices[0].message, /ph-08/);
+  });
+}
+for (const [label, body] of [
+  ['중첩 틀 독립 고지', spImg('ph-08').replace('AI 생성 이미지', `AI 생성 이미지${spImg('ph-03')}`)],
+  ['숨긴 형제 요소', spWrapNotice(spImg('ph-08'), 'span').replace('<img ', '<span hidden>숨김</span><img hidden ')],
+  ['template 형제 요소', spImg('ph-08').replace('<img ', '<template>비표시</template><img ')],
+]) {
+  test(`C6-IMG-SPECIES 416 clean: ${label}`, async () => {
+    expectClean(await spScan({ 'hamster-golden': [body] }));
+  });
+}
+
+let spRenderedTiles;
+const SP_RENDER_SLOTS = ['ws-starter-photo', 'ws-explain-photo', 'ws-now-photo', 'ws-spec-sec-photo', 'ws-supply-photo', 'ws-feed-photo'];
+for (const slot of SP_RENDER_SLOTS) {
+  for (const real of [false, true]) {
+    for (const dir of ['photos', 'items']) {
+      test(`C6-IMG-SPECIES 416 photoTile: ${slot} ${real ? '실사' : 'AI'} ${dir}`, async () => {
+        if (!spRenderedTiles) {
+          // 실제 함수 선언과 순수 의존성을 메모리에서 변환한다(빌드·prerender·임시 모듈 없음).
+          const { default: ts } = await import('typescript');
+          const { runInNewContext } = await import('node:vm');
+          const read = (file) => readFileSync(join(REPO_ROOT, 'server/src/prerender', file), 'utf8');
+          const compile = (source, bindings = {}) => {
+            const exports = {};
+            runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, ...bindings });
+            return exports;
+          };
+          const html = compile(read('html.ts'));
+          const copySource = ts.createSourceFile('copy.ts', read('copy.ts'), ts.ScriptTarget.Latest, true);
+          // 사진 문구와 관계없는 다른 모듈의 재내보내기는 적재하지 않는다.
+          const copy = compile(copySource.statements.filter((s) => !ts.isExportDeclaration(s) || !s.moduleSpecifier)
+            .map((s) => s.getText(copySource)).join('\n'));
+          const common = ts.createSourceFile('common.ts', read('pages/common.ts'), ts.ScriptTarget.Latest, true);
+          const declaration = common.statements.find((s) => ts.isFunctionDeclaration(s) && s.name?.text === 'photoTile');
+          assert.ok(declaration, '실제 photoTile 선언');
+          const { photoTile } = compile(declaration.getText(common), { a: html.escapeAttr, h: html.escapeHtml, photoNoticeForAsset: copy.photoNoticeForAsset });
+          spRenderedTiles = SP_RENDER_SLOTS.flatMap(slot => [false, true].flatMap(real => ['photos', 'items'].map(dir => {
+              const photo = { photoId: 'ph-hamster-golden-cage', asset: '/assets/' + dir + '/cage.webp' };
+              if (!real) photo.aiGenerated = true;
+              return [slot, real, dir, photoTile(photo, slot)];
+          })));
+        }
+        const body = spRenderedTiles.find((r) => r[0] === slot && r[1] === real && r[2] === dir)[3];
+        const asset = `/assets/${dir}/cage.webp`;
+        const res = await spWireScan(2, ({ row, q }) => {
+          if (real) {
+            spRealPhoto(row);
+            q.photo = { photoId: row.id, asset: row.asset };
+          }
+        }, asset, body);
+        expectClean(res);
+        assert.deepEqual(res.json.findings.filter((f) => f.rule.startsWith('C6-') && f.severity === 'FAIL'), []);
+      });
+    }
+  }
+}
+for (const [label, body] of [
+  ['고지 삭제', spNoNotice(spImg('ph-08'))],
+  ['쪽당 하나', spImg('ph-08') + spNoNotice(spImg('ph-03'))],
+  ['틀 밖 고지', spNoNotice(spImg('ph-08')) + '<span class="ws-photo-notice">AI 생성 이미지</span>'],
+  ['다른 문구', spImg('ph-08').replace('AI 생성 이미지', '예시 그림')],
+  ['주석 속 고지', spNoNotice(spImg('ph-08')) + '<!-- <span class="ws-photo-notice">AI 생성 이미지</span> -->'],
+  ['사진 표지 삭제', spNoNotice(spImg('ph-08')).replace(' data-ws-photo="ph-08"', '')],
+]) {
+  test(`C6-IMG-SPECIES 415 notice: ${label}`, async () => {
+    expectSp(await spScan({ 'hamster-golden': [body] }), /고지/, label);
+  });
+}
+for (const suffix of ['?x=1', '#fragment']) {
+  test(`C6-IMG-SPECIES 415 src: ${suffix}`, async () => {
+    expectSp(await spScan({ 'lovebird-peach': [`<img src="/assets/photos/ph-budgie-spec.webp${suffix}" alt="">`] }), /범위 animalTypeId/, suffix);
+  });
+}
+for (const tag of ['img', 'source']) {
+  test(`C6-IMG-SPECIES 415 srcset: ${tag}`, async () => {
+    expectSp(await spScan({ 'lovebird-peach': [`<${tag} srcset="/assets/photos/ph-budgie-spec.webp?x=1 1x, /assets/photos/ph-budgie-spec.webp#x 2x">`] }), /범위 animalTypeId/, tag);
+  });
+}
+test('C6-IMG-SPECIES 415 JSON-LD: 다른 종 사진 경로', async () => {
+  expectSp(await spScan({ 'lovebird-peach': ['<script type="application/ld+json">{"image":"/assets/photos/ph-budgie-spec.webp?x=1"}</script>'] }), /범위 animalTypeId/, 'JSON-LD');
+});
+test('C6-IMG-SPECIES 415 JSON-LD: ws-data id는 객체 검증 유지', async () => {
+  const res = scan(await makeRoot({ source: spFiles, seed: spSeed(), manifest: spManifest, output: (o) => {
+    spOut({ 'hamster-golden': ['', { types: [typePhotos('hamster-golden', { spec: { asset: '/assets/photos/ph-08.webp' } })] }] })(o);
+    const file = SP_PAGES['hamster-golden'];
+    o[file] = o[file].replace('<script id="ws-data" type="application/json">', '<script id="ws-data" type="application/ld+json">');
+  } }));
+  expectSp(res, /형식/, 'ws-data');
+});
+test('C6-IMG-SPECIES 415 depth: 40 초과 photoId', async () => {
+  let deep = pp('ph-budgie-spec');
+  for (let i = 0; i < 45; i++) deep = { nested: deep };
+  expectSp(await spScan({ 'lovebird-peach': ['', { types: [{ id: 'lovebird-peach', extra: deep }] }] }), /범위 animalTypeId/, 'depth');
+});
+
 // 압축 photo 는 합성 HTML 로만 시험한다(build/prerender 없음).
-async function spWireScan(v, mutate = noop, asset = '/assets/items/cage.webp') {
+async function spWireScan(v, mutate = noop, asset = '/assets/items/cage.webp', body = '') {
   const id = 'ph-hamster-golden-cage';
   const q = { animalTypeId: 'hamster-golden', supplyItemId: 'cage', searchKeyword: '케이지', sourceRefs: [], photo: asset.slice(8, -5) };
   if (v === 3) q.aff = { COUPANG: 'FAKE0001' };
@@ -4501,12 +4631,53 @@ async function spWireScan(v, mutate = noop, asset = '/assets/items/cage.webp') {
     seed: spSeed((s) => { s['photos.json'].push(row); }),
     output: (o) => {
       spOut()(o);
-      o[SP_PAGES['hamster-golden']] = spPage('hamster-golden').replace(/(<script id="ws-data" type="application\/json">)[\s\S]*?(<\/script>)/,
+      o[SP_PAGES['hamster-golden']] = spPage('hamster-golden', body).replace(/(<script id="ws-data" type="application\/json">)[\s\S]*?(<\/script>)/,
         (_all, start, end) => start + JSON.stringify(d) + end);
     },
     manifest: spManifest,
   }));
 }
+for (const slot of ['ws-spec-sec-photo', 'ws-feed-photo']) {
+  test(`C6-IMG-SPECIES 415 clean: 품목 고지 ${slot}`, async () => {
+    const body = spImg('ph-hamster-golden-cage', '/assets/items/cage.webp', slot);
+    const res = await spWireScan(2, noop, '/assets/items/cage.webp', body);
+    expectClean(res);
+  });
+}
+test('C6-IMG-SPECIES 415 clean: 실사 고지 없음', async () => {
+  const body = '<img class="ws-photo ws-spec-sec-photo" src="/assets/photos/ph-budgie-spec.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-budgie-spec">';
+  expectClean(await spScan({ budgie: [body] }, { seed: (d) => spRealPhoto(d['photos.json'].find((p) => p.id === 'ph-budgie-spec')) }));
+});
+test('C6-IMG-SPECIES 415 clean: 공유 asset은 명시한 photoId로 판정', async () => {
+  expectClean(await spScan({ budgie: [spImg('ph-budgie-spec')] }, {
+    seed: (d) => d['photos.json'].push(SP_PHOTO('ph-other-spec', {
+      asset: '/assets/photos/ph-budgie-spec.webp', promptPath: 'docs/assets/prompts/ph-budgie-spec.md',
+      scope: { use: 'spec', animalTypeId: 'hamster-golden' },
+    })),
+  }));
+});
+test('C6-IMG-SPECIES 415 clean: src 쿼리·조각 + 로컬 srcset', async () => {
+  const body = spImg('ph-08').replace('src="/assets/photos/ph-08.webp"', 'src="/assets/photos/ph-08.webp?x=1#x" srcset="/assets/photos/ph-08.webp?x=1 1x, /assets/photos/ph-08.webp#x 2x"');
+  expectClean(await spScan({ 'hamster-golden': [body] }));
+});
+test('C6-IMG-SPECIES 415 clean: JSON-LD 자기 종·비사진 경로', async () => {
+  expectClean(await spScan({ budgie: ['<script type="application/ld+json">{"image":["/assets/photos/ph-budgie-spec.webp#x","/assets/icon.svg"]}</script>'] }));
+});
+test('C6-IMG-SPECIES 415 clean: 깊은 정상 객체·사진 없는 타입', async () => {
+  let deep = pp('ph-budgie-spec');
+  for (let i = 0; i < 60; i++) deep = { nested: deep };
+  expectClean(await spScan({ budgie: ['', { types: [{ id: 'budgie', extra: deep }, { id: 'hamster-golden' }] }] }));
+});
+test('C6-IMG-SPECIES 415 parity: 고지 문구 정본', () => {
+  const copy = readFileSync(join(REPO_ROOT, 'server/src/prerender/copy.ts'), 'utf8');
+  const rule = readFileSync(join(REPO_ROOT, 'scripts/lib/rules-output.mjs'), 'utf8');
+  for (const key of ['aiGenerated', 'aiGeneratedItem']) {
+    const text = new RegExp(`${key}: '([^']+)'`).exec(copy)?.[1];
+    assert.ok(text, key);
+    assert.ok(rule.includes(`'${text}'`), `${key} 검사기 문구 불일치`);
+    assert.ok(spImg('ph-08', key === 'aiGeneratedItem' ? '/assets/items/cage.webp' : undefined).includes(text));
+  }
+});
 for (const v of [2, 3]) {
   for (const asset of ['/assets/items/cage.webp', '/assets/photos/golden-cage.webp', '/assets/items/cage--cp-syrian.webp']) {
     test(`C6-IMG-SPECIES wire-photo v${v}: 정상 ${asset} → C3/C6 FAIL 0`, async () => {
@@ -4567,7 +4738,6 @@ for (const v of [1, 2, 3]) {
   for (const [label, mutate] of [
     ['키 없음', (q) => { delete q.photo; }],
     ['정상 객체', (q) => { q.photo = objectPhoto; }],
-    ['aiGenerated 생략', (q) => { q.photo = { photoId: objectPhoto.photoId, asset: objectPhoto.asset }; }],
     ['추가 필드', (q) => { q.photo = { ...objectPhoto, extra: true }; }],
   ]) {
     test(`C6-IMG-SPECIES wire-photo shape v${v}: ${label} → C3/C6 FAIL 0`, async () => {
@@ -4577,6 +4747,51 @@ for (const v of [1, 2, 3]) {
       assert.deepEqual(res.json.findings.filter((f) => f.rule === 'C3-OUT-SRC' && f.severity === 'FAIL'), []);
     });
   }
+}
+
+// 시드 사용권과 공개 플래그의 의미 일치(형식 검증과 별개). 실사도 id·asset·범위는 그대로 유지한다.
+function spRealPhoto(row) {
+  Object.assign(row, { source: 'WIKIMEDIA', license: 'CC0', sourceUrl: j(HTTPS, 'commons.wikimedia.org/wiki/File:p.jpg'), downloadedAt: '2026-09-30' });
+  for (const k of ['generatedAt', 'promptPath', 'speciesCheck']) delete row[k];
+}
+for (const v of [1, 2, 3]) {
+  for (const slot of ['requirement', 'type', 'home', 'other']) {
+    for (const [label, real, flag, bad] of [
+      ['AI 누락', false, undefined, true],
+      ['실사 오표기', true, true, true],
+      ['정상 AI', false, true, false],
+      ['정상 실사', true, undefined, false],
+    ]) {
+      test(`C6-IMG-SPECIES ai-flag v${v} ${slot}: ${label}`, async () => {
+        const res = await spWireScan(v, ({ d, q, row }) => {
+          if (v === 1) { delete d.sources; delete q.sourceRefs; }
+          // 공유 프로필 사진: id 를 종으로 추론하지 않고 시드 행의 license 를 확인해야 한다.
+          row.id = 'ph-cp-syrian-flag';
+          row.scope = { use: slot === 'type' ? 'spec' : 'item', careProfileId: 'cp-syrian', supplyItemId: 'cage' };
+          if (slot === 'home') { row.id = 'ph-12'; delete row.scope; }
+          if (real) spRealPhoto(row);
+          const photo = { photoId: row.id, asset: row.asset };
+          if (flag !== undefined) photo.aiGenerated = flag;
+          delete q.photo;
+          if (slot === 'requirement') q.photo = photo;
+          if (slot === 'type') d.data.types = [typePhotos('hamster-golden', { spec: photo })];
+          if (slot === 'home') d.data.types = [{ id: 'hamster-golden', homeScenes: { explainNeed: photo } }];
+          if (slot === 'other') d.data.extraPhoto = photo;
+        });
+        assert.ok(res.json, res.stderr);
+        assert.deepEqual(res.json.findings.filter((f) => f.rule === 'C3-OUT-SRC' && f.severity === 'FAIL'), []);
+        if (bad) expectSp(res, /aiGenerated/, label);
+        else assert.deepEqual(res.json.findings.filter((f) => f.rule.startsWith('C6-') && f.severity === 'FAIL'), []);
+      });
+    }
+  }
+}
+for (const v of [2, 3]) {
+  test(`C6-IMG-SPECIES ai-flag compact v${v}: AI 정상·실사 압축 오표기`, async () => {
+    const ok = await spWireScan(v);
+    assert.deepEqual(spOf(ok), []);
+    expectSp(await spWireScan(v, ({ row }) => { spRealPhoto(row); }), /aiGenerated/, '실사 압축');
+  });
 }
 
 test('C6-IMG-SPECIES clean: 골든에 장면 ph-08(마크업·ws-data) · budgie 에 자기 종 행 · 공유 프로필 품목 행 → exit 0', async () => {

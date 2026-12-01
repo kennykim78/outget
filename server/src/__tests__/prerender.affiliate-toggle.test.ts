@@ -6,7 +6,7 @@
 //         (2) 정규화 후 모든 파일 바이트 동일: 고지 요소 제거, 쿠팡 a 는 지우지 않고 제자리에서 href·rel·aria-describedby 만 자리표시로 바꾼다
 //             (위치·개수·라벨·class·target·그 밖 속성이 바이트 비교에 남는다), ws-data 는 parse → aff 삭제·v3→v2 → 재직렬화.
 //         (3) 라우트 동일 + 페이지별 requirements·products·types·bundles id 순서 동일. 빈 맵은 정규화 없이 바이트 동일.
-//   T-③b: off 빌드 파일별 sha256 = fixtures/affiliate/off-baseline.sha256.json. 최초 기준선은 제휴 이전 코드로 생성했다.
+//   T-③b: 홈을 그리는 /·/pick·/save ws-data 의 homeVetListed 만 제거한 off 빌드 sha256 = 보존된 off-baseline.sha256.json(기준선 덮어쓰기 없음).
 //         388 D3에서 42파일은 25cafa6+overlay(제휴 코드 포함 리비전)로 갱신했고, 갱신 전과의 연속성은 prerender.baseline-continuity-388.test.ts가 본다.
 //   T-③b-v1(273 Codex·QA D8): wsDataWire:1 off 빌드 ws-data JSON sha256 = off-baseline-v1.sha256.json(HEAD c03f3d2 코드로 생성) + ws-data 밖 HTML = v2 빌드.
 //   + 고지 위치·문구 원문·rel, 고지 없는 화면, ws-data 크기.
@@ -21,16 +21,19 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { WS_WIRE_VERSION, WS_WIRE_VERSION_AFF, decodeWsPage } from '../engine/ws-wire.js';
+import { homeAVetRows } from '../engine/home-a.js';
 import { COPY } from '../prerender/copy.js';
 import { WS_DATA_MAX_BYTES, WS_DATA_WARN_BYTES } from '../prerender/cli.js';
 import { jsonForScript } from '../prerender/html.js';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
 import { projectSite, type RequirementModel } from '../prerender/project.js';
 import { layerL4 } from '../prerender/pages/type.js';
-import { FIXTURE_AS_OF, promotedTwo } from './fixtures/prerender-seed.js';
+import { HOME_VETS_MAX, homeTypes } from '../prerender/pages/misc.js';
+import { FIXTURE_AS_OF, SECOND, promotedTwo } from './fixtures/prerender-seed.js';
 import { BASELINE_CASES, BASELINE_FILE, baseOptions, hashFiles, sha256 } from './fixtures/affiliate/baseline.js';
 import { buildKeywords, fakeLinkMap } from './fixtures/affiliate/fake-map.js';
 import { BASELINE_V1_FILE, diffBaselines, type BaselineFile } from './fixtures/affiliate/gen-baseline.js';
+import { HOME_DOCUMENT_FILES, withoutHomeVetListed, withoutHomeVetListedFiles, withoutHomeVetListedHtml } from './fixtures/home-vet-baseline.js';
 
 const WS_RE = /<script id="ws-data" type="application\/json">([\s\S]*?)<\/script>/;
 /** 상인 a(쿠팡 www·link, 네이버 쇼핑) — 원문 순서. */
@@ -46,6 +49,8 @@ const NOTE_RE = new RegExp(
   'g',
 );
 const AFF_REL = ' rel="sponsored nofollow noopener noreferrer"';
+
+const HOME_DOCUMENT_PATHS = ['/', '/pick', '/save'];
 
 type Rec = Record<string, unknown>;
 
@@ -134,6 +139,87 @@ const PAIRS: Pair[] = BASELINE_CASES.flatMap((c) => {
   });
 });
 const FULL = PAIRS.filter((p) => p.variant === '전체');
+
+describe('L-4 homeVetListed 공개 범위', () => {
+  it.each([1, 2] as const)('wire v%s: 홈·/pick·/save에서 21번째 병원만 진료하는 동물을 유지한다', (wsDataWire) => {
+    const seed = promotedTwo();
+    const verified = seed.vetClinics.find((v) => v.verification.status === 'VERIFIED')!;
+    expect(verified).toBeDefined();
+    seed.vetClinics = Array.from({ length: HOME_VETS_MAX + 1 }, (_, i) => ({
+      ...verified,
+      id: `fixture-vet-${String(i).padStart(2, '0')}`,
+      name: `fixture-vet-${String(i).padStart(2, '0')}`,
+      treats: [i === HOME_VETS_MAX ? SECOND.typeId : 'hamster-golden'],
+    }));
+    const build = buildSite(seed, { ...baseOptions(FIXTURE_AS_OF), wsDataWire });
+    for (const p of build.pages.filter((p) => HOME_DOCUMENT_PATHS.includes(p.route.path))) {
+      expect(p.wsDataBytes, p.route.path).toBeLessThanOrEqual(WS_DATA_MAX_BYTES);
+      console.log(`[415] 21 vets v${wsDataWire} ${p.route.path}: document ${Buffer.byteLength(p.html, 'utf8')}B, ws-data ${p.wsDataBytes}B`);
+    }
+    const expected = ['hamster-golden', SECOND.typeId].sort();
+    const home = build.pages.find((p) => p.route.path === '/')!;
+    const vetSection = (html: string) => /<section[^>]*data-ws-section="vet-split"[\s\S]*?<\/section>/.exec(html)?.[0];
+    expect(vetSection(home.html)).toContain(home.data.data.types.find((t) => t.id === SECOND.typeId)!.displayName);
+    for (const path of HOME_DOCUMENT_PATHS) {
+      const page = build.pages.find((p) => p.route.path === path)!;
+      expect(page, path).toBeDefined();
+      const decoded = decodeWsPage(JSON.parse(WS_RE.exec(page.html)![1]));
+      expect(decoded, path).not.toBeNull();
+      const data = decoded!.data;
+      expect(data.vets, path).toHaveLength(HOME_VETS_MAX);
+      expect(data.vets.flatMap((v) => v.treats), path).not.toContain(SECOND.typeId);
+      // 닫기는 URL만 /로 바꾸므로, 이 문서의 디코딩 데이터로 홈을 계속 그린다.
+      expect(homeAVetRows(data.types, data.vets).flatMap((row) => row.types.map((t) => t.id)).sort(), path).toEqual(expected);
+      expect(data.types.filter((t) => t.homeVetListed === true).map((t) => t.id).sort(), path).toEqual(expected);
+      expect(vetSection(page.html), path).toBe(vetSection(home.html));
+    }
+  });
+
+  it('기준선 입력 템플릿은 보존된 SHA-256과 같다', () => {
+    for (const file of [BASELINE_FILE, BASELINE_V1_FILE]) {
+      const baseline = JSON.parse(readFileSync(file, 'utf8')) as BaselineFile;
+      expect(sha256(baseOptions(FIXTURE_AS_OF).template)).toBe(baseline.templateSha256);
+    }
+  });
+
+  it.each(['REPORTED', 'BLINDED'] as const)('%s 병원만 진료하는 공개 타입에는 키가 없다', (status) => {
+    const seed = promotedTwo();
+    const verified = seed.vetClinics.find((v) => v.verification.status === 'VERIFIED')!;
+    expect(verified).toBeDefined();
+    seed.vetClinics = [
+      { ...verified, treats: ['hamster-golden'] },
+      { ...verified, id: 'fixture-private-vet', treats: [SECOND.typeId], verification: { ...verified.verification, status } },
+    ];
+    const model = projectSite(seed, FIXTURE_AS_OF);
+    expect(model.vets.map((v) => v.id)).toEqual([verified.id]);
+    const types = homeTypes(model);
+    expect(types.find((t) => t.id === 'hamster-golden')).toHaveProperty('homeVetListed', true);
+    const hiddenOnly = types.find((t) => t.id === SECOND.typeId);
+    expect(hiddenOnly).toBeDefined();
+    expect(hiddenOnly).not.toHaveProperty('homeVetListed');
+  });
+
+  it('홈을 그리는 /·/pick·/save에는 키가 있고 그 밖의 모든 문서에는 키가 없다', () => {
+    for (const { name, off, on } of PAIRS) {
+      for (const build of [off, on]) {
+        for (const path of HOME_DOCUMENT_PATHS) {
+          const home = build.pages.find((p) => p.route.path === path)!;
+          expect(home, path).toBeDefined();
+          if (name === 'promotedTwo') {
+            expect(home.data.data.types.some((t) => t.homeVetListed === true), path).toBe(true);
+            expect(WS_RE.exec(home.html)?.[1], path).toContain('"homeVetListed":true');
+          }
+        }
+        const otherPages = build.pages.filter((p) => !HOME_DOCUMENT_PATHS.includes(p.route.path));
+        expect(otherPages.length).toBeGreaterThan(0);
+        for (const p of otherPages) {
+          expect(JSON.stringify(p.data), `${name} ${p.route.path}`).not.toContain('"homeVetListed"');
+          expect(WS_RE.exec(p.html)?.[1], `${name} ${p.route.path}`).not.toContain('"homeVetListed"');
+        }
+      }
+    }
+  });
+});
 
 const ids = (b: SiteBuild) =>
   b.pages.map((p) => ({
@@ -250,9 +336,46 @@ function checkBaseline(file: string, name: string, now: Record<string, string>):
   expect(now).toEqual(baseline.cases[name]);
 }
 
-describe('T-③b 꺼짐 빌드 = 기준선 sha256(최초 제휴 이전 코드; 388 D3 42파일은 25cafa6+overlay·제휴 코드 포함 리비전으로 갱신, 연속성은 prerender.baseline-continuity-388.test.ts)', () => {
+function checkHomeOnlyDifference(name: string, current: Record<string, string>, previous: Record<string, string>): void {
+  expect(Object.keys(current).filter((f) => current[f] !== previous[f])).toEqual(name === 'promotedTwo' ? HOME_DOCUMENT_FILES : []);
+}
+
+describe('T-③b 꺼짐 빌드 — homeVetListed 추가분만 제거하면 보존 기준선 sha256과 동일', () => {
   it.each(BASELINE_CASES.map((c) => [c.name] as const))('%s', (name) => {
-    checkBaseline(BASELINE_FILE, name, hashFiles(OFF.get(name) as SiteBuild));
+    const build = OFF.get(name) as SiteBuild;
+    const files = withoutHomeVetListedFiles(build.files);
+    const previous = hashFiles({ ...build, files });
+    checkHomeOnlyDifference(name, hashFiles(build), previous);
+    checkBaseline(BASELINE_FILE, name, previous);
+  });
+});
+
+describe('homeVetListed 공용 기준선 복원 범위', () => {
+  const html = '<p>homeVetListed</p><script id="ws-data" type="application/json">{"v":2,"data":{"types":[{"id":"fixture","homeVetListed":true,"nested":{"homeVetListed":true}}],"homeVetListed":true}}</script>';
+  const previous = html.replace('"id":"fixture","homeVetListed":true', '"id":"fixture"');
+
+  it.each(['index.html', 'pick/index.html', 'save/index.html'])('%s: types 직속 키만 제거하고 나머지 바이트를 보존한다', (file) => {
+    expect(withoutHomeVetListedHtml(file, html)).toBe(previous);
+  });
+
+  it.each(['hamster/index.html', 'vet/index.html', 'nested/pick/index.html', 'data/catalog.json'])('%s: 홈 문서 밖의 같은 키도 그대로 보존한다', (file) => {
+    expect(withoutHomeVetListedHtml(file, html)).toBe(html);
+  });
+
+  it('키가 없으면 JSON 공백·개행도 그대로 보존한다', () => {
+    const json = '{\r\n  "data": { "types": [{ "id": "fixture" }] }\r\n}';
+    expect(withoutHomeVetListed(json)).toBe(json);
+  });
+
+  it.each([false, null, 1, 'true'])('true가 아닌 값 %s는 제거하지 않고 실패한다', (value) => {
+    expect(() => withoutHomeVetListed(JSON.stringify({ data: { types: [{ homeVetListed: value }] } }))).toThrow();
+  });
+
+  it('파일 목록·순서와 입력 Map을 보존한다', () => {
+    const files = new Map([['index.html', html], ['hamster/index.html', html]]);
+    const restored = withoutHomeVetListedFiles(files);
+    expect([...restored]).toEqual([['index.html', previous], ['hamster/index.html', html]]);
+    expect([...files]).toEqual([['index.html', html], ['hamster/index.html', html]]);
   });
 });
 
@@ -264,8 +387,13 @@ describe('273 T-③b-v1 wsDataWire:1 꺼짐 빌드 — ws-data JSON = HEAD c03f3
     const now = Object.fromEntries(
       [...v1.files.keys()].sort().filter((k) => k.endsWith('.html')).map((k) => [k, sha256(WS_RE.exec(v1.files.get(k) as string)?.[1] ?? '')]),
     );
+    const previous = { ...now };
+    for (const file of HOME_DOCUMENT_FILES) {
+      previous[file] = sha256(withoutHomeVetListed(WS_RE.exec(v1.files.get(file) as string)?.[1] ?? ''));
+    }
+    checkHomeOnlyDifference(name, now, previous);
     for (const [f, c] of v1.files) expect(c.replace(WS_RE, ''), f).toBe((v2.files.get(f) as string).replace(WS_RE, ''));
-    checkBaseline(BASELINE_V1_FILE, name, now);
+    checkBaseline(BASELINE_V1_FILE, name, previous);
   });
 });
 
