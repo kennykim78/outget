@@ -432,6 +432,23 @@ for (const [sig, code] of [['SIGTERM', 143], ['SIGHUP', 129], ['SIGINT', 130]]) 
   });
 }
 
+test('외부 네트워크 medieat-edge 가 없으면 배포·rollback 은 app 을 멈추지 않고 거부', () => {
+  const h = migratedTwo();
+  writeFileSync(join(h.root, 'compose.yaml'), 'name: withsmall\nnetworks:\n  medieat-edge:\n    external: true\n');
+  writeFileSync(join(h.fake, 'nonet'), '');
+  const before = calls(h).length;
+  for (const args of [['deploy', T3], ['rollback']]) {
+    const r = deploy(h, args);
+    assert.equal(r.status, 1, out(r));
+    assert.match(out(r), /medieat-edge 없음/);
+  }
+  assert.doesNotMatch(calls(h).slice(before), /^(compose|pull)/m);
+  assert.equal(stopped(h), false);
+  rmSync(join(h.fake, 'nonet'));
+  const ok = deploy(h, ['deploy', T3]);
+  assert.equal(ok.status, 0, out(ok));
+});
+
 test('previous 없으면 rollback 거부', () => {
   const h = host();
   try {

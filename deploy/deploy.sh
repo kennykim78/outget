@@ -101,6 +101,10 @@ preflight() {
   done
   [ -f "$ROOT/compose.yaml" ] || fail "compose.yaml 없음"
   [ -f "$ROOT/Caddyfile" ] || fail "Caddyfile 없음"
+  # compose 가 외부 네트워크를 요구하면 app 을 멈추기 전에 존재를 본다 — 없으면 새 기동·자동 롤백이 같이 실패한다.
+  if grep -v '^[[:space:]]*#' "$ROOT/compose.yaml" | grep -q 'medieat-edge'; then
+    "$DOCKER" network inspect medieat-edge >/dev/null 2>&1 || fail "docker 네트워크 medieat-edge 없음 — app 은 그대로(docker network create medieat-edge)"
+  fi
   mkdir -p "$STATE"
 }
 
