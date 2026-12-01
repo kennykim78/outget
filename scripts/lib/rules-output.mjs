@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { lineIndex, relPosix, stripBom, walk } from './files.mjs';
-import { maskNonMarkup, scripts, tags, textNodes } from './html.mjs';
+import { decodeEntities, maskNonMarkup, scripts, tags, textNodes } from './html.mjs';
 import { lintText } from './normalize.mjs';
 import { jsonErrorWhere, safeLabel } from './rules-source.mjs';
 import {
@@ -819,6 +819,56 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
     // ① 마크업 — animalTypes#X 요소 범위(같은 이름 열고 닫기 짝 세기)
     const masked = maskNonMarkup(html);
     const all = tags(html);
+    const hasClass = (t, cls) => (t.attrs.class ?? '').split(/\s+/).includes(cls);
+    const endOf = (t) => {
+      const re = new RegExp(`<(/?)${t.name}\\b[^>]*>`, 'gi');
+      re.lastIndex = t.index + 1;
+      let depth = 1;
+      let m;
+      while ((m = re.exec(masked)) !== null) {
+        depth += m[1] ? -1 : 1;
+        if (depth === 0) return m.index;
+      }
+      return masked.length;
+    };
+    // common.ts photoTile / PhotoTile.tsx: 사진마다 가장 가까운 틀 안에 고지 하나.
+    const frames = all.filter((t) => t.name === 'span' && hasClass(t, 'ws-photo-frame'))
+      .map((t) => ({ ...t, end: endOf(t), images: [], notices: [] }));
+    const frameAt = (i) => {
+      let best = null;
+      for (const f of frames) if (f.index < i && i < f.end && (!best || f.index > best.index)) best = f;
+      return best;
+    };
+    for (const t of all) {
+      const frame = frameAt(t.index);
+      if (!frame) continue;
+      if (t.name === 'img') frame.images.push(t);
+      if (t.name === 'span' && hasClass(t, 'ws-photo-notice')) {
+        const start = masked.indexOf('>', t.index) + 1;
+        frame.notices.push(decodeEntities(masked.slice(start, endOf(t)).replace(/<[^>]*>/g, '')).trim());
+      }
+    }
+    const checkNotice = (id, t) => {
+      const p = rowsById.get(id);
+      if (p?.license !== 'AI_GENERATED') return;
+      const frame = frameAt(t.index);
+      // copy.ts photoNoticeForAsset: 피드 슬롯은 품목 사진도 짧은 문구.
+      const notice = p.asset?.startsWith('/assets/items/') && !hasClass(frame ?? { attrs: {} }, 'ws-feed-photo')
+        ? 'AI 생성 · 용품 예시 그림' : 'AI 생성 이미지';
+      if (!frame || frame.images.length !== 1 || frame.notices.length !== 1 || frame.notices[0] !== notice) {
+        fail(lineOf(t.index), `사진 ${L(id)}: 사진별 AI 고지 누락·불일치(기대 ${notice})`);
+      }
+    };
+    const photoPath = (value) => decodePath(value.trim().split(/[?#]/, 1)[0]);
+    const assetRef = (value, types, line, where, t = null) => {
+      const asset = photoPath(value);
+      const ids = idsByAsset.get(asset);
+      if (ids) for (const id of ids) {
+        judge(id, types, null, undefined, line, where);
+        if (t) checkNotice(id, t);
+      }
+      else if (/^\/assets\/(?:photos|items)\//.test(asset)) fail(line, `${where}: 시드에 없는 사진 파일 ${L(asset)}`);
+    };
     const typeRanges = [];
     for (const t of all) {
       const v = t.attrs['data-ws-id'];
@@ -844,22 +894,26 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
     };
     for (const t of all) {
       const id = t.attrs['data-ws-photo'];
-      const src = typeof t.attrs.src === 'string' ? t.attrs.src.trim() : undefined;
+      const src = typeof t.attrs.src === 'string' ? photoPath(t.attrs.src) : undefined;
       const line = lineOf(t.index);
       const types = ctxOf(ownAt(t.index));
       if (typeof id === 'string') {
         judge(id, types, null, src, line, `<${L(t.name)} data-ws-photo>`);
-        continue;
+        if (t.name === 'img') checkNotice(id, t);
       }
-      if (src === undefined) continue;
-      const ids = idsByAsset.get(src);
-      if (ids) for (const x of ids) judge(x, types, null, undefined, line, `<${L(t.name)} src>`);
-      else if (src.startsWith('/assets/photos/')) fail(line, `<${L(t.name)} src>: 시드에 없는 사진 파일 ${L(src)}`);
+      // 여러 종이 같은 asset을 공유할 수 있다. 명시한 id는 위에서 asset까지 대조했으므로 역매핑하지 않는다.
+      if (src !== undefined && typeof id !== 'string') assetRef(t.attrs.src, types, line, `<${L(t.name)} src>`, t);
+      if ((t.name === 'img' || t.name === 'source') && typeof t.attrs.srcset === 'string') {
+        for (const candidate of t.attrs.srcset.split(',')) {
+          assetRef(candidate.trim().split(/\s+/)[0], types, line, `<${L(t.name)} srcset>`, t);
+        }
+      }
     }
 
     // ① ws-data
     for (const sc of scripts(html)) {
-      if (sc.attrs.id !== 'ws-data') continue;
+      const isLd = (sc.attrs.type ?? '').trim().toLowerCase() === 'application/ld+json';
+      if (sc.attrs.id !== 'ws-data' && !isLd) continue;
       let d;
       try {
         d = JSON.parse(sc.body);
@@ -867,10 +921,20 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         continue; // 파싱 실패는 C8-OUT-SAFE
       }
       const line = lineOf(sc.index);
+      if (isLd && sc.attrs.id !== 'ws-data') {
+        // JSON-LD 는 화면 사진이 아니므로 고지는 세지 않고 로컬 사진의 사용권·종 범위만 판정.
+        const stack = [d];
+        while (stack.length) {
+          const v = stack.pop();
+          if (typeof v === 'string') assetRef(v, rTypes, line, 'JSON-LD 사진 경로');
+          else if (v && typeof v === 'object') for (const x of Object.values(v)) stack.push(x);
+        }
+        continue;
+      }
       const data = isObj(d) && isObj(d.data) ? d.data : {};
       const done = new Set();
       const ref = (o, types, slot, where) => {
-        if (!isObj(o)) return;
+        if (!isPublicPhoto(o)) return fail(line, `${where}: 사진 객체 형식 위반`);
         done.add(o);
         if (typeof o.photoId === 'string') {
           judge(o.photoId, types, slot, o.asset, line, where);
@@ -891,18 +955,19 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         const photo = requirementPhoto(q, d.v);
         const where = `ws-data requirements[${i}].photo`;
         if (photo === null) fail(line, `${where}: 형식 위반`);
-        ref(photo, ctxOf(typeof q.animalTypeId === 'string' ? q.animalTypeId : null), { kind: 'item', item: q.supplyItemId }, where);
+        if (photo !== undefined && photo !== null) ref(photo, ctxOf(typeof q.animalTypeId === 'string' ? q.animalTypeId : null), { kind: 'item', item: q.supplyItemId }, where);
       }
       // 그 밖 위치의 photoId(라우트 문맥)
-      const walkJ = (v, depth) => {
-        if (depth > 40) return;
-        if (Array.isArray(v)) for (const x of v) walkJ(x, depth + 1);
-        else if (isObj(v)) {
+      const stack = [d];
+      while (stack.length) {
+        const v = stack.pop();
+        if (Array.isArray(v)) {
+          for (const x of v) stack.push(x);
+        } else if (isObj(v)) {
           if (!done.has(v) && typeof v.photoId === 'string') ref(v, rTypes, null, 'ws-data photoId');
-          for (const x of Object.values(v)) walkJ(x, depth + 1);
+          for (const x of Object.values(v)) stack.push(x);
         }
-      };
-      walkJ(d, 0);
+      }
     }
 
     // ④ 보조 잠금 — 원문 문자열. /credits 는 저작자 표시 목록(data-ws-id="photos#id")이라 제외 — 그 목록은 C6-IMG 가 본다.
