@@ -14,7 +14,8 @@ import { DWARF_PREVIEW_AS_OF, FIXTURE_AS_OF, dwarfPreview, promotedTwo, realSeed
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const BASELINE_FILE = join(here, 'off-baseline.sha256.json');
-export const TEMPLATE = readFileSync(join(here, '..', '..', '..', '..', '..', 'client', 'index.html'), 'utf8');
+// 보존 기준선은 LF 입력이다. CRLF 작업 트리에서도 모든 소비자가 같은 템플릿을 사용한다.
+export const TEMPLATE = readFileSync(join(here, '..', '..', '..', '..', '..', 'client', 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 export const REAL_AS_OF = '2026-11-22'; // 팁 checkedAt(2026-11-22) 이상 · 실서명일 이상(옛 값 2026-11-02) — 디스크 verifiedAt 2026-11-16 이 노출 기준일보다 미래가 되지 않게
 
 export interface BaselineCase {

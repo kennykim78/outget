@@ -286,12 +286,12 @@ function homeExplain(data: WsPageData['data']): string[] {
 
 /** 홈 A — 히어로 · 시작 카드 · 설명 섹션(U3c~e) · 하단 CTA. */
 export function renderHome(m: SiteModel, ctx: PageContext): RenderedPage {
-  return page(ctx, { title: COPY.site.homeTitle, description: COPY.site.description, crumbs: [HOME], ...homeParts(m, true) });
+  return page(ctx, { title: COPY.site.homeTitle, description: COPY.site.description, crumbs: [HOME], ...homeParts(m) });
 }
 
 /**
  * /save(R5 C-R5-6, D11) — 부모 = 홈 A(저장 타입은 클라이언트만 앎) + L8 정적 본문. noindex(라우트 indexable false).
- *   ws-data 는 홈 부모 화면을 공유하되 홈 전용 homeVetListed 는 제외한다. 입력 폼은 하이드레이션 후(JS 필요).
+ *   ws-data 는 홈 부모 화면과 homeVetListed 집계를 공유한다(닫기는 URL만 /로 변경). 입력 폼은 하이드레이션 후(JS 필요).
  */
 export function renderSave(m: SiteModel, ctx: PageContext): RenderedPage {
   const aside = [
@@ -327,9 +327,9 @@ export const PICK_BAR_ARROW =
  *   후기 섹션 없음(D6: 홈 후기 비노출, ws-data testimonials 도 싣지 않는다 — 노출 경로 0 일치). 저장 타입("이어서")은 클라이언트만 알므로 정적 0.
  *   U3b(시작 카드)·U3c~e(설명 섹션 homeExplain) 는 히어로와 하단 CTA 사이.
  */
-function homeParts(m: SiteModel, includeVetSummary = false): { main: string[]; mainClass: string; data: WsPageData['data'] } {
+function homeParts(m: SiteModel): { main: string[]; mainClass: string; data: WsPageData['data'] } {
   const vets = homeVets(m);
-  const types = homeTypes(m, includeVetSummary);
+  const types = homeTypes(m);
   const data: WsPageData['data'] = { ...emptyData(), types, vets };
   return {
     main: [
