@@ -34,7 +34,7 @@ const TYPE_KINDS = new Set(['TYPE', 'SETUP', 'TIPS']);
 const WS_DATA_KEYS = { types: 'animalTypes', products: 'curatedProducts', bundles: 'setupBundles', vets: 'vetClinics', testimonials: 'testimonials' };
 const JSON_TEXT_SKIP = /^(id|slug|href|url|sourceUrl|path|catalogUrl|imageAsset|reviewerImage|seedDigest|file|item|@context|@type|@id|kind|provider|reviewerType|priority|orderHint|category|tier|verdict|reasonCodes|situation|linkedAction|group|imageLicense)$|Id$|Ids$|At$/;
 const TEXT_ATTRS = ['title', 'alt', 'aria-label', 'aria-description', 'placeholder'];
-const isExternal = (u) => /^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('//') || u.startsWith('\\');
+const isExternal = (u) => /^[a-z][a-z0-9+.-]*:/i.test(u) || u.replace(/\\/g, '/').startsWith('//') || u.startsWith('\\');
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 // 233(QA231): 진단 메시지에 넣는 산출물·manifest 값은 모두 safeLabel(비밀 형태면 ‹가림 N자›, 120자 초과면 ‹생략 N자›) — 파일·줄·규칙 id 는 그대로.
 const L = safeLabel;
@@ -974,8 +974,18 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         const key = keys.find((v) => /^(?:og:image(?::(?:url|secure_url))?|twitter:image(?::src)?|image|thumbnailurl|contenturl)$/.test(v));
         if (key) assetRef(t.attrs.content, types, line, `<meta ${key}>`);
       }
-      if (t.name === 'link' && (t.attrs.rel ?? '').toLowerCase().split(/\s+/).includes('image_src') && typeof t.attrs.href === 'string') {
-        assetRef(t.attrs.href, types, line, '<link image_src>');
+      if (t.name === 'link') {
+        const rels = (t.attrs.rel ?? '').toLowerCase().split(/\s+/);
+        const imagePreload = rels.includes('preload') && (t.attrs.as ?? '').trim().toLowerCase() === 'image';
+        if ((rels.includes('image_src') || imagePreload) && typeof t.attrs.href === 'string') {
+          assetRef(t.attrs.href, types, line, imagePreload ? '<link preload href>' : '<link image_src>');
+        }
+        // preload는 화면 사진이 아니므로 고지는 요구하지 않고 모든 후보의 사용권·범위를 검사한다.
+        if (imagePreload && typeof t.attrs.imagesrcset === 'string') {
+          for (const candidate of t.attrs.imagesrcset.split(',')) {
+            assetRef(candidate.trim().split(/\s+/)[0], types, line, '<link preload imagesrcset>');
+          }
+        }
       }
     }
 
@@ -1245,6 +1255,12 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
       }
       if (t.name === 'link' && a.href !== undefined && isExternal(a.href.trim()) && (a.rel ?? '').toLowerCase().trim() !== 'canonical') {
         add('C8-OUT-SAFE', 'FAIL', rel, line, `외부 <link href>: ${L(a.href)}`);
+      }
+      if (t.name === 'base' && a.href !== undefined && isExternal(a.href.trim())) {
+        add('C8-OUT-SAFE', 'FAIL', rel, line, `외부 <base href>: ${L(a.href)}`);
+      }
+      if (t.name === 'link' && a.imagesrcset !== undefined && a.imagesrcset.split(',').some((u) => isExternal(u.trim().split(/\s+/)[0] ?? ''))) {
+        add('C8-OUT-SAFE', 'FAIL', rel, line, `외부 <link imagesrcset>: ${L(a.imagesrcset)}`);
       }
       if (t.name === 'a' && a.href !== undefined) {
         const href = a.href.trim();
