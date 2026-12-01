@@ -1248,6 +1248,8 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
       const line = lineOf(t.index);
       const a = t.attrs;
       if (['iframe', 'frame', 'frameset', 'object', 'embed'].includes(t.name)) add('C8-OUT-SAFE', 'FAIL', rel, line, `<${L(t.name)}> 금지`);
+      // 중복 속성은 파서와 브라우저의 해석이 갈릴 수 있어(깨진 이름 `=href` 등) 그 자체를 FAIL.
+      if (t.dupAttrs.length) add('C8-OUT-SAFE', 'FAIL', rel, line, `<${L(t.name)}> 중복 속성: ${L(t.dupAttrs.join(','))}`);
       // B3-4(SEC L4): 인라인 이벤트 핸들러 속성(on*=)·모든 속성의 javascript:/vbscript: 값 0 — CSP 'unsafe-inline' 없이 동작해야 한다.
       for (const [k, v] of Object.entries(a)) {
         if (/^on/i.test(k)) add('C8-OUT-SAFE', 'FAIL', rel, line, `<${L(t.name)} ${L(k)}=> 인라인 핸들러`);

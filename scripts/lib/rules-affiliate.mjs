@@ -169,7 +169,7 @@ const INVISIBLE = /[­​-‏⁠﻿]/g;
 const DOT_FORMS = /\\u\{0*2e\}|\\u002e|\\x2e|\\\.|%(?:25)*2e|&#0*46;?|&#x0*2e;?|&period;|\[\.\]|\(\.\)/gi;
 export function normalizeHostText(s) {
   const pre = String(s).normalize('NFKC').replace(INVISIBLE, '');
-  const decoded = percentDecode(decodeJsEscapes(decodeEntities(pre.replace(DOT_FORMS, '.'))));
+  const decoded = percentDecode(decodeJsEscapes(decodeEntities(pre.replace(DOT_FORMS, '.'), { requireSemicolon: true })));
   return decoded.normalize('NFKC').replace(INVISIBLE, '').replace(DOT_FORMS, '.').toLowerCase();
 }
 const AFF_HOST_NEEDLES = ['link.coupang', 'coupa.ng'];

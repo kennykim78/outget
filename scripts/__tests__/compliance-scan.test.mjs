@@ -4593,6 +4593,23 @@ test('417-url-review impact: 제휴 호스트 숫자 엔티티 정규화', async
   const { normalizeHostText } = await import('../lib/rules-affiliate.mjs');
   assert.equal(normalizeHostText('link&#46coupang'), j('link.', 'coupang'));
 });
+test('417-url-review impact: 세미콜론 없는 16진 엔티티 뒤 제휴 호스트를 삼키지 않는다', async () => {
+  const { normalizeHostText } = await import('../lib/rules-affiliate.mjs');
+  const host = j('coupa', '.ng');
+  assert.ok(normalizeHostText(j('&#x41', host)).includes(host));
+  assert.ok(normalizeHostText(j('&#4', '1', host)).includes(host));
+});
+for (const [label, body] of [
+  ['중복 href', `<a href="/privacy" href="${HTTPS}evil.example/">x</a>`],
+  ['= 로 시작하는 깨진 속성', `<a =href="/privacy" href="${HTTPS}evil.example/">x</a>`],
+  ['따옴표 섞인 깨진 속성', `<a x"href="/privacy" href="${HTTPS}evil.example/">x</a>`],
+]) {
+  test(`417-url-review external: C8 ${label} 은 FAIL`, async () => {
+    const res = await spScan({ budgie: [body] });
+    assert.ok(res.json.findings.some((f) => f.rule === 'C8-OUT-SAFE' && /중복 속성/.test(f.message)
+      && f.file === `client/dist/${SP_PAGES.budgie}` && f.line > 0));
+  });
+}
 test('417-url-review clean: prerender 소스 템플릿 속성 정적 대조', async () => {
   // 렌더러를 실행하지 않는다. 동적 값은 빈 슬롯으로 두고 모든 TS 문자열/템플릿의 정적 태그를 대조한다.
   // 실제 생성된 전체 HTML 검증을 대신하지 않는다.

@@ -2,9 +2,11 @@
 
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
 
-export function decodeEntities(s) {
+export function decodeEntities(s, { requireSemicolon = false } = {}) {
   // 숫자는 세미콜론 없이도 최대한 소비한다(&#47assets → /assets, &#x2Fassets → U+02FA + ssets).
   return s.replace(/&(?:(#x[0-9a-f]+|#\d+);?|([a-z]+);)/gi, (m, numeric, named) => {
+    // HTML 이 아닌 원문(소스·맵)을 훑는 쪽은 세미콜론 없는 해석이 뒤 글자를 삼키지 않게 끈다.
+    if (requireSemicolon && numeric && !m.endsWith(';')) return m;
     const e = numeric ?? named;
     if (e[0] === '#') {
       const cp = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
@@ -64,7 +66,10 @@ export function tags(html) {
   const out = [];
   const re = /<([a-zA-Z][\w:-]*)\b([^>]*)>/g;
   let m;
-  while ((m = re.exec(masked)) !== null) out.push({ name: m[1].toLowerCase(), attrs: parseAttrs(html.slice(m.index + 1 + m[1].length, m.index + m[0].length - 1)), index: m.index });
+  while ((m = re.exec(masked)) !== null) {
+    const raw = html.slice(m.index + 1 + m[1].length, m.index + m[0].length - 1);
+    out.push({ name: m[1].toLowerCase(), attrs: parseAttrs(raw), dupAttrs: dupAttrNames(raw), index: m.index });
+  }
   return out;
 }
 
