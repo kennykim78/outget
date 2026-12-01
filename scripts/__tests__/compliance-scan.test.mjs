@@ -4567,7 +4567,6 @@ for (const v of [1, 2, 3]) {
   for (const [label, mutate] of [
     ['키 없음', (q) => { delete q.photo; }],
     ['정상 객체', (q) => { q.photo = objectPhoto; }],
-    ['aiGenerated 생략', (q) => { q.photo = { photoId: objectPhoto.photoId, asset: objectPhoto.asset }; }],
     ['추가 필드', (q) => { q.photo = { ...objectPhoto, extra: true }; }],
   ]) {
     test(`C6-IMG-SPECIES wire-photo shape v${v}: ${label} → C3/C6 FAIL 0`, async () => {
@@ -4577,6 +4576,51 @@ for (const v of [1, 2, 3]) {
       assert.deepEqual(res.json.findings.filter((f) => f.rule === 'C3-OUT-SRC' && f.severity === 'FAIL'), []);
     });
   }
+}
+
+// 시드 사용권과 공개 플래그의 의미 일치(형식 검증과 별개). 실사도 id·asset·범위는 그대로 유지한다.
+function spRealPhoto(row) {
+  Object.assign(row, { source: 'WIKIMEDIA', license: 'CC0', sourceUrl: j(HTTPS, 'commons.wikimedia.org/wiki/File:p.jpg'), downloadedAt: '2026-09-30' });
+  for (const k of ['generatedAt', 'promptPath', 'speciesCheck']) delete row[k];
+}
+for (const v of [1, 2, 3]) {
+  for (const slot of ['requirement', 'type', 'home', 'other']) {
+    for (const [label, real, flag, bad] of [
+      ['AI 누락', false, undefined, true],
+      ['실사 오표기', true, true, true],
+      ['정상 AI', false, true, false],
+      ['정상 실사', true, undefined, false],
+    ]) {
+      test(`C6-IMG-SPECIES ai-flag v${v} ${slot}: ${label}`, async () => {
+        const res = await spWireScan(v, ({ d, q, row }) => {
+          if (v === 1) { delete d.sources; delete q.sourceRefs; }
+          // 공유 프로필 사진: id 를 종으로 추론하지 않고 시드 행의 license 를 확인해야 한다.
+          row.id = 'ph-cp-syrian-flag';
+          row.scope = { use: slot === 'type' ? 'spec' : 'item', careProfileId: 'cp-syrian', supplyItemId: 'cage' };
+          if (slot === 'home') { row.id = 'ph-12'; delete row.scope; }
+          if (real) spRealPhoto(row);
+          const photo = { photoId: row.id, asset: row.asset };
+          if (flag !== undefined) photo.aiGenerated = flag;
+          delete q.photo;
+          if (slot === 'requirement') q.photo = photo;
+          if (slot === 'type') d.data.types = [typePhotos('hamster-golden', { spec: photo })];
+          if (slot === 'home') d.data.types = [{ id: 'hamster-golden', homeScenes: { explainNeed: photo } }];
+          if (slot === 'other') d.data.extraPhoto = photo;
+        });
+        assert.ok(res.json, res.stderr);
+        assert.deepEqual(res.json.findings.filter((f) => f.rule === 'C3-OUT-SRC' && f.severity === 'FAIL'), []);
+        if (bad) expectSp(res, /aiGenerated/, label);
+        else assert.deepEqual(res.json.findings.filter((f) => f.rule.startsWith('C6-') && f.severity === 'FAIL'), []);
+      });
+    }
+  }
+}
+for (const v of [2, 3]) {
+  test(`C6-IMG-SPECIES ai-flag compact v${v}: AI 정상·실사 압축 오표기`, async () => {
+    const ok = await spWireScan(v);
+    assert.deepEqual(spOf(ok), []);
+    expectSp(await spWireScan(v, ({ row }) => { spRealPhoto(row); }), /aiGenerated/, '실사 압축');
+  });
 }
 
 test('C6-IMG-SPECIES clean: 골든에 장면 ph-08(마크업·ws-data) · budgie 에 자기 종 행 · 공유 프로필 품목 행 → exit 0', async () => {

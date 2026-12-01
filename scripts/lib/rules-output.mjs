@@ -727,6 +727,7 @@ function checkGeneralInfo({ root, dist, routes, ex, seed, add }) {
  *      자리: 종 자리(photos.habitat|nowLead|spec) 장면은 TYPE_SCENE_PHOTOS[use] 만, 범위 행은 scope.use 일치.
  *            품목 자리(requirement.photo) 장면은 ITEM_SCENE_PHOTOS[item] 만, 범위 행은 use=item ∧ 같은 supplyItemId.
  *            homeScenes[key] 는 HOME_A_SCENE_PHOTOS[key] 장면만. ws-data asset·img src 는 행 asset 과 같아야 한다.
+ *            ws-data 사진은 시드 license=AI_GENERATED 일 때만 aiGenerated:true 필수, 실사는 키 없음.
  *   ③ 문맥: 라우트 타입 = typeId ∪ layer.typeId · FAMILY 는 slug 가 family/ 로 시작하는 노출 타입 · HOME·PICK·SAVE 는 대표 타입(시드 순 첫 노출).
  *      data-ws-id="animalTypes#X" 요소 안의 사진은 X(홈류는 X 만, 그 밖은 X ∪ 라우트 타입). ws-data types[i] 는 같은 식으로 t.id.
  *   ④ 보조 잠금: HTML 원문 문자열에 사용 불가 id 가 있거나, 라우트 문맥이 장면 비허용인데 장면 id 가 있으면 FAIL(①에서 이미 판정한 id 는 건너뜀).
@@ -871,7 +872,13 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
       const ref = (o, types, slot, where) => {
         if (!isObj(o)) return;
         done.add(o);
-        if (typeof o.photoId === 'string') judge(o.photoId, types, slot, o.asset, line, where);
+        if (typeof o.photoId === 'string') {
+          judge(o.photoId, types, slot, o.asset, line, where);
+          const p = rowsById.get(o.photoId);
+          if (p && (p.license === 'AI_GENERATED' ? o.aiGenerated !== true : Object.hasOwn(o, 'aiGenerated'))) {
+            fail(line, `${where}: 사진 ${L(o.photoId)} aiGenerated ≠ 시드 license ${L(p.license)}(AI_GENERATED 는 true 필수, 실사는 키 없음)`);
+          }
+        }
       };
       for (const [i, t] of (Array.isArray(data.types) ? data.types : []).entries()) {
         if (!isObj(t)) continue;
@@ -891,7 +898,7 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         if (depth > 40) return;
         if (Array.isArray(v)) for (const x of v) walkJ(x, depth + 1);
         else if (isObj(v)) {
-          if (!done.has(v) && typeof v.photoId === 'string') judge(v.photoId, rTypes, null, v.asset, line, 'ws-data photoId');
+          if (!done.has(v) && typeof v.photoId === 'string') ref(v, rTypes, null, 'ws-data photoId');
           for (const x of Object.values(v)) walkJ(x, depth + 1);
         }
       };
