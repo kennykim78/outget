@@ -855,20 +855,26 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
       for (const f of frames) if (f.index < i && i < f.end && (!best || f.index > best.index)) best = f;
       return best;
     };
+    // 인라인 숨김 선언: CSS 주석을 제거하고 선언·값 경계를 지킨다(opacity:0.5 는 숨김 아님).
+    const hiddenStyle = (style = '') => /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?%?)\s*(?:!\s*important\s*)?(?:;|$)/i
+      .test(style.replace(/\/\*[\s\S]*?\*\//g, ''));
     // hidden 은 값과 무관한 불리언 속성. 빈 요소는 뒤의 고지를 감싸지 않는다.
+    // prerender 21개 파일 확인: 사진을 숨긴 닫힌 레이어·template 출력은 없다.
+    // 사진까지 함께 숨겨도 고지로 인정하지 않으며 틀 밖 조상도 같은 기준으로 검사한다.
+    // aria-hidden 은 common.ts photoTile 의 정상 계약(링크 이름에서 제외)이므로 허용한다.
     const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
-    const hiddenRanges = all.filter((t) => !voidTags.has(t.name) && (t.name === 'template' || Object.hasOwn(t.attrs, 'hidden')))
+    const hiddenRanges = all.filter((t) => !voidTags.has(t.name) && (t.name === 'template' || Object.hasOwn(t.attrs, 'hidden') || hiddenStyle(t.attrs.style)))
       .map((t) => ({ ...t, end: endOf(t) }));
-    const hiddenAt = (i, frame) => hiddenRanges.some((t) => t.index <= i && i < t.end && (t.name === 'template' || t.index >= frame.index));
+    const hiddenAt = (i) => hiddenRanges.some((t) => t.index <= i && i < t.end);
     const noticeText = textNodes(masked);
     for (const t of all) {
       const frame = frameAt(t.index);
       if (!frame) continue;
       if (t.name === 'img') frame.images.push(t);
-      if (t.name === 'span' && hasClass(t, 'ws-photo-notice') && !hiddenAt(t.index, frame)) {
+      if (t.name === 'span' && hasClass(t, 'ws-photo-notice') && !hiddenAt(t.index)) {
         const end = endOf(t);
         // 안쪽 사진 틀의 텍스트는 그 틀의 고지에만 속한다.
-        frame.notices.push(noticeText.filter((n) => t.index < n.index && n.index < end && frameAt(n.index) === frame && !hiddenAt(n.index, frame))
+        frame.notices.push(noticeText.filter((n) => t.index < n.index && n.index < end && frameAt(n.index) === frame && !hiddenAt(n.index))
           .map((n) => n.text).join('').trim());
       }
     }

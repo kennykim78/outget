@@ -4663,6 +4663,58 @@ for (const [label, body] of [
   });
 }
 
+// 417: 같은 숨김을 고지·텍스트 자식·조상·사진 틀·틀 밖에 각각 주입한다.
+const spNoticeStyleAt = [
+  ['고지', (body, style) => body.replace('aria-hidden="true"', `STYLE="${style}" aria-hidden="true"`)],
+  ['고지 자식', (body, style) => body.replace('AI 생성 이미지', `<b style="${style}">AI 생성 이미지</b>`)],
+  ['고지 조상', (body, style) => spWrapNotice(body, `span style="${style}"`)],
+  ['사진 틀', (body, style) => body.replace('<span ', `<span style="${style}" `)],
+  ['사진 틀 밖', (body, style) => `<section style="${style}"><div>${body}</div></section>`],
+];
+const spHiddenNoticeCases = spNoticeStyleAt.flatMap(([place, wrap]) => [
+  'display:none', 'visibility:hidden', 'opacity:0',
+  ' DISPLAY : NONE !IMPORTANT ; ', ' VISIBILITY : HIDDEN ! important ; ', ' OPACITY : 0.0 !IMPORTANT ; ',
+  'color:red;display/**/:/**/none/**/!/**/important;',
+  'visibility:/**/hidden/* ; opacity:0.5 */!important',
+  'opacity:/* zero */.0/**/!/**/IMPORTANT;',
+].map((style) => [`${place} ${style}`, wrap(spImg('ph-08'), style)]));
+for (const attr of ['hidden', 'HIDDEN="false"', 'data-label="outer" hidden="hidden"']) {
+  spHiddenNoticeCases.push([`사진 틀 밖 ${attr}`, `<section ${attr}><div>${spImg('ph-08')}</div></section>`]);
+}
+for (const [label, body] of spHiddenNoticeCases) {
+  test(`C6-IMG-SPECIES 417 hidden notice: ${label}`, async () => {
+    // 뒤의 정상 사진은 앞의 숨김 범위에 포함되거나 고지를 빌려주면 안 된다.
+    const res = await spScan({ 'hamster-golden': [body + spImg('ph-03')] });
+    expectSp(res, /고지/, label);
+    const notices = spOf(res).filter((f) => /고지/.test(f.message));
+    assert.equal(notices.length, 1, `${label}: 숨긴 고지의 사진만 실패`);
+    assert.match(notices[0].message, /ph-08/);
+    assert.ok(!notices[0].message.includes('ph-03'));
+  });
+}
+for (const [place, wrap] of spNoticeStyleAt) {
+  for (const style of [
+    'opacity:0.5', 'opacity:.05', ' OPACITY : 0.5 !IMPORTANT ; ',
+    'display:inline;visibility:visible;opacity:1',
+    '/* display:none;visibility:hidden;opacity:0 */opacity:0.5',
+    '--display:none;--visibility:hidden;--opacity:0',
+  ]) {
+    test(`C6-IMG-SPECIES 417 visible notice: ${place} ${style}`, async () => {
+      expectClean(await spScan({ 'hamster-golden': [wrap(spImg('ph-08'), style)] }));
+    });
+  }
+}
+for (const [label, body] of [
+  ['바깥 aria-hidden 계약', `<section aria-hidden="true">${spImg('ph-08')}</section>`],
+  ['display 숨긴 형제', spImg('ph-08').replace('<img ', '<span style="display:none">숨김</span><img ')],
+  ['visibility 숨긴 형제', spImg('ph-08').replace('<img ', '<span style="visibility:hidden">숨김</span><img ')],
+  ['opacity 숨긴 빈 요소', spImg('ph-08').replace('<img ', '<input style="opacity:0"><img ')],
+]) {
+  test(`C6-IMG-SPECIES 417 visible notice: ${label}`, async () => {
+    expectClean(await spScan({ 'hamster-golden': [body] }));
+  });
+}
+
 let spRenderedTiles;
 const SP_RENDER_SLOTS = ['ws-starter-photo', 'ws-explain-photo', 'ws-now-photo', 'ws-spec-sec-photo', 'ws-supply-photo', 'ws-feed-photo'];
 for (const slot of SP_RENDER_SLOTS) {
