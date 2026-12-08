@@ -202,14 +202,14 @@ describe('SEC-3 M-2 · L-5 · L-7', () => {
     const { ipKey } = await import('../middleware/rate-limit.js');
     expect(ipKey('203.0.113.7')).toBe('203.0.113.7');
     expect(ipKey('::ffff:203.0.113.7')).toBe('203.0.113.7');
-    expect(ipKey('2001:db8::1')).toBe('2001:0db8:0000:0000::/56');
-    expect(ipKey('2001:DB8:0:0:abcd::1')).toBe('2001:0db8:0000:0000::/56');
-    expect(ipKey('2001:db8:1:2ab::1')).toBe('2001:0db8:0001:0200::/56');
+    expect(ipKey('2001:db8::1')).toBe('2001:db8::/56');
+    expect(ipKey('2001:DB8:0:0:abcd::1')).toBe('2001:db8::/56');
+    expect(ipKey('2001:db8:1:2ab::1')).toBe('2001:db8:1:200::/56');
     expect(ipKey('2001:db8:1:2ff:ffff::9')).toBe(ipKey('2001:db8:1:200::1'));
     expect(ipKey('2001:db8:1:300::1')).not.toBe(ipKey('2001:db8:1:2ff::1'));
-    expect(ipKey('2001:db8:1:12::1')).toBe('2001:0db8:0001:0000::/56'); // 2-hex 그룹 = 0x0012 → 상위 8비트 00
-    expect(ipKey('fe80::1%eth0')).toBe('fe80:0000:0000:0000::/56');
-    expect(ipKey('::1')).toBe('0000:0000:0000:0000::/56');
+    expect(ipKey('2001:db8:1:12::1')).toBe('2001:db8:1::/56'); // 2-hex 그룹 = 0x0012 → 상위 8비트 00
+    expect(ipKey('fe80::1%eth0')).toBe('fe80::/56');
+    expect(ipKey('::1')).toBe('::/56');
     expect(ipKey(undefined)).toBe('unknown');
     expect(ipKey('garbage')).toBe('garbage');
   });
