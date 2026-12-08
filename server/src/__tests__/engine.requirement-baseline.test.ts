@@ -13,6 +13,19 @@ const gte = (key: string, value: number, extra: Partial<SpecRule> = {}): SpecRul
 const eq = (key: string, value: string | boolean): SpecRule => ({ key, op: 'eq', value, reason: '이유' });
 
 describe('requirementBaseline — 가상 입력 조립', () => {
+  it.each(['toString', 'constructor', 'hasOwnProperty'])('상속 키 %s도 최소 eq 기준값으로 채운다', (key) => {
+    const input = minSpecBaseline({ minSpec: rs(eq(key, 'FIRST'), eq(key, 'SECOND')) });
+    expect(Object.prototype.hasOwnProperty.call(input, key)).toBe(true);
+    expect(input[key]).toBe('FIRST');
+  });
+  it.each(['toString', 'constructor', 'hasOwnProperty'])('상속 키 %s는 권장 채움을 막지 않고 자체 최소 값은 우선한다', (key) => {
+    expect(requirementBaseline({ minSpec: rs(), recommendedSpec: rs(gte(key, 25)) })).toEqual({
+      input: { [key]: 25 }, recommendedKeys: [key],
+    });
+    expect(requirementBaseline({ minSpec: rs(gte(key, 20)), recommendedSpec: rs(gte(key, 25)) })).toEqual({
+      input: { [key]: 20 }, recommendedKeys: [],
+    });
+  });
   it('최소 키는 최소 값 그대로, 권장 키로 덮지 않음(M1)', () => {
     const b = requirementBaseline({ minSpec: rs(gte('sizeCm', 20)), recommendedSpec: rs(gte('sizeCm', 25)) });
     expect(b).toEqual({ input: { sizeCm: 20 }, recommendedKeys: [] });

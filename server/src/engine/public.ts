@@ -87,6 +87,8 @@ export interface PublicAnimalType {
    *   (engine home-a.ts homeAExplainOf — 노출 요구사항의 시드 값 그대로). 숫자·이름이 하나도 없거나 홈이 아닌 페이지면 키 자체가 없다.
    */
   homeExplain?: HomeAExplain;
+  /** 홈(HOME·PICK·SAVE) 전용: 전체 공개 병원 중 이 타입을 진료하는 곳이 있음. vets 목록 상한과 독립적으로 집계한다. */
+  homeVetListed?: true;
   /**
    * 359(감사 356r M2, D-2): 이 종의 종 자리 사진(engine resolvePhoto → publicPhotoOf). 사용 가능(usable ∧ asset) 자리만 키,
    *   하나도 없으면 키 자체가 없다(SLOT 동안 ws-data 바이트 불변). 사진 고르기는 엔진 한 곳 — 클라이언트는 재판정하지 않는다.

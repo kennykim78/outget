@@ -247,7 +247,7 @@ export function requirementBaseline(r: Pick<ResolvedRequirement, 'minSpec' | 're
   const minRules = Array.isArray(r.minSpec?.rules) ? r.minSpec.rules : [];
   const recommendedKeys: string[] = [];
   for (const key of Object.keys(rec).sort()) {
-    if (key in out) continue;
+    if (Object.prototype.hasOwnProperty.call(out, key)) continue;
     const v = rec[key] as number | boolean | string;
     if (minRules.some((m) => m && m.key === key && !condAccepts(m, v))) continue;
     out[key] = v;
@@ -282,7 +282,7 @@ function ruleSetBaseline(ruleSet: ResolvedRequirement['minSpec'] | undefined): S
     if (rule.op === 'gte' && typeof rule.value === 'number' && Number.isFinite(rule.value)) {
       const prev = out[rule.key];
       out[rule.key] = typeof prev === 'number' ? Math.max(prev, rule.value) : rule.value;
-    } else if (rule.op === 'eq' && !(rule.key in out)) {
+    } else if (rule.op === 'eq' && !Object.prototype.hasOwnProperty.call(out, rule.key)) {
       out[rule.key] = rule.value;
     }
   }
