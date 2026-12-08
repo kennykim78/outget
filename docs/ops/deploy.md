@@ -116,7 +116,7 @@
 - 남은 잠금: 보통은 같은 명령 재실행으로 회수된다(위 10). 바로 풀어야 하면 다른 배포가 없는지(`sudo -u deploy cat /opt/withsmall/state/.lock/info` 의 pid) 확인 후 `sudo -u deploy rm -r /opt/withsmall/state/.lock`.
 - `state/dbchange` 가 남아 배포가 거부되면: 내용(`sudo -u deploy cat /opt/withsmall/state/dbchange` — 어느 배포·복원 도중이었는지)과 `deploy.log` 를 보고, `state/image.env` 의 이미지와 `data/prod.db` 의 스키마가 맞는지 확인·필요하면 위 복원(원래 DB 는 그 줄에 적힌 `배포 전 백업` 파일) → `sudo -u deploy rm /opt/withsmall/state/dbchange` → 배포 키로 같은 명령을 다시 보낸다.
 
-**베이스 이미지 갱신(security 139 LOW-3).** `Dockerfile` 의 `node:22-alpine` 세 단계와 `compose.yaml` 의 `caddy` 는 다이제스트(`@sha256:…`)로 고정한다 — 같은 태그가 다른 내용으로 바뀌어도 빌드·배포가 따라가지 않는다. 지금 값: `caddy:2.11-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f`(2.11.7, 2026-10-28 고정), node 는 `Dockerfile` 머리 주석.
+**베이스 이미지 갱신(security 139 LOW-3).** `Dockerfile` 의 `node:22-alpine` 세 단계와 `compose.yaml` 의 `caddy` 는 다이제스트(`@sha256:…`)로 고정한다 — 같은 태그가 다른 내용으로 바뀌어도 빌드·배포가 따라가지 않는다. 지금 값: `caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0`(Dependabot PR #12, 2026-12-08 문서 반영 — 패치 버전 미확인), node 는 `Dockerfile` 머리 주석.
 
 1. Dependabot(`.github/dependabot.yml`, 매주 월요일)이 `docker`(Dockerfile)·`docker-compose`(deploy/compose.yaml) 갱신 PR 을 연다. 손으로 할 때: `docker buildx imagetools inspect node:22-alpine`·`docker buildx imagetools inspect caddy:2.11-alpine` 의 맨 위 `Digest:`(멀티 아키텍처 **인덱스** 다이제스트 — 아래 플랫폼별 다이제스트가 아니다)를 넣는다. node 는 세 `FROM` 줄을 같은 값으로(테스트가 본다).
 2. PR 에서 CI 초록 확인 — `docker build + boot smoke` 가 read-only·상한 그대로 기동하는지, `scripts/__tests__/deploy-config.test.mjs` 가 다이제스트 형식·문서 일치를 본다(caddy 를 바꾸면 이 절의 값도 같은 값으로).
