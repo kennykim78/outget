@@ -180,6 +180,35 @@ export function tipHazardSourcesOk(hazards: unknown, refs: unknown): boolean {
   return tipDistinctDomainCount(refs) >= TIP_HAZARD_MIN_DOMAINS;
 }
 
+// ── S14 「참고 글」 목록(홈 B·세트 상세, 05 spec §3.7 · D-S11) ─────────────────────────────────────────────
+//   새 노출 경로가 아니다: 입력은 이미 isBudgetTipExposable 을 통과한 budgetTips(REFERENCE) 행뿐이고, 여기서는 더 좁히기만 한다.
+//   「글 1건 소개」(참조 1곳 행·budgetTips 밖 글)는 K5(Kenny) 전이라 만들지 않는다 — 훅은 pickTipList 의 minDomains 하나.
+
+/** 목록 최대 줄 수(05 spec §3.7 「최대 3」). */
+export const TIP_LIST_MAX = 3;
+
+/**
+ * 목록에 올리는 팁의 서로 다른 사이트 도메인 참조 최소 수 — 불변식 7 예외의 「참조 ≥2곳(서로 다른 도메인)」.
+ *   /tips 페이지 노출(위험 태그 팁만 ≥2 — TIP_HAZARD_MIN_DOMAINS)보다 엄격하게, 홈·세트 상세 목록은 위험 태그 유무와 무관하게 ≥2.
+ *   [KENNY K5] 글 1건(참조 1곳) 소개 예외가 승인되면 이 값이 아니라 별도 경로(새 행 종류 + 검증)로 연다 — 이 상수를 1로 낮추지 않는다.
+ */
+export const TIP_LIST_MIN_DOMAINS = 2;
+
+/**
+ * 「참고 글」 목록 고르기(순수): 입력 순서 유지 → (itemIds 가 있으면) 그 품목 팁만 → 서로 다른 도메인 참조 ≥ TIP_LIST_MIN_DOMAINS → 앞에서 TIP_LIST_MAX 개.
+ *   입력은 노출 판정(isBudgetTipExposable)을 통과한 행이어야 한다 — 이 함수는 노출을 넓히지 않는다(좁히기만).
+ */
+export function pickTipList<T extends { supplyItemId: string; references: readonly unknown[] }>(tips: readonly T[], itemIds?: readonly string[]): T[] {
+  const out: T[] = [];
+  for (const x of tips) {
+    if (out.length >= TIP_LIST_MAX) break;
+    if (itemIds !== undefined && !itemIds.includes(x.supplyItemId)) continue;
+    if (tipDistinctDomainCount(x.references) < TIP_LIST_MIN_DOMAINS) continue;
+    out.push(x);
+  }
+  return out;
+}
+
 // ── 총괄 결정 ORDERS 11/22 18:4x — 수의 검수 표시(vetReview)·요약 원문 대조 기록(summaryCheck) ─────────────
 //   scripts/lib/seed-exposure.mjs 가 독립 재구현(패리티 시험). 둘 중 하나만 바꾸면 시험이 깨진다.
 

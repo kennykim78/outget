@@ -685,6 +685,76 @@ describe('305 /{slug}/tips — 프리렌더 ↔ 하이드레이션', () => {
     expect(d).toEqual([]);
     expect(entries()).toEqual(before);
   });
+
+  // S14 「참고 글」 목록 — 홈 B(React TipList ← home/tipsCapture 가 프리렌더 목록에서 읽음)·세트 상세(StaticMain). budgetTips 재사용만:
+  //   도메인 1곳 팁(tip-fe-cage)·비노출 팁(tip-fe-hide)은 목록 0, 도메인 2곳 + 위험 태그 팁(tip-fe-cage-2)만 — 주의 상자·원문 링크 rel/target 유지.
+  const tipListOf = () => {
+    const sec = mainEl().querySelector('section[data-ws-section="tips"]');
+    if (!sec) return null;
+    return {
+      ids: Array.from(sec.querySelectorAll('li[data-ws-tip]')).map((e) => [e.getAttribute('data-ws-tip'), e.getAttribute('data-ws-item'), e.getAttribute('data-ws-tip-materials'), e.getAttribute('data-ws-tip-steps')]),
+      hazards: Array.from(sec.querySelectorAll('[data-ws-hazard]')).map((e) => [e.getAttribute('data-ws-hazard'), norm(e.textContent)]),
+      label: Array.from(sec.querySelectorAll('.ws-tiplist-hazard-label')).map((e) => norm(e.textContent)),
+      links: Array.from(sec.querySelectorAll('a')).map((a) => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel'), a.className]),
+      text: norm(sec.textContent),
+    };
+  };
+
+  it('S14 홈 B /hamster/golden: 참고 글 목록 프리렌더 ↔ React 동일(골격·href·rel·위험 상자), 도메인 1곳 팁 0', () => {
+    const p = pageAt('/hamster/golden', tipsSite);
+    loadStatic(p);
+    const before = tipListOf();
+    expect(before?.ids).toEqual([['tip-fe-cage-2', 'cage', expect.stringMatching(/^\d+$/), expect.stringMatching(/^\d+$/)]]);
+    expect(before?.label).toEqual(['△수의사가확인하지않은참고정보']);
+    expect(before?.hazards.map(([z]) => z)).toEqual(['VENTILATION']);
+    expect(before?.text).toContain(norm('외부 글을 모아 안내해요. 내용은 글쓴이 책임이며, 우리 사육 기준(규격 판정)과 다를 수 있어요'));
+    const ext = before?.links.filter(([href]) => String(href).startsWith('https://')) ?? [];
+    expect(ext).toHaveLength(2);
+    for (const [, target, rel, cls] of ext) expect([target, rel, cls]).toEqual(['_blank', 'noopener noreferrer nofollow ugc', 'ws-tip-source']);
+    expect(before?.links.map(([href]) => href)).toContain('/hamster/golden/tips');
+    expect(before?.links.map(([href]) => href)).toContain('/hamster/golden/supplies/cage');
+    const beforeSkel = skel(mainEl());
+    hydrate(p);
+    expect(mainEl().closest('[data-ws-static="main"]')).toBeNull();
+    const d: string[] = [];
+    diff(beforeSkel, skel(mainEl()), 'main', d);
+    expect(unexplained('TYPE', d)).toEqual([]);
+    expect(tipListOf()).toEqual(before);
+  });
+
+  it('S14 홈 B: 팁 0 빌드엔 참고 글 섹션 0(프리렌더·React)', () => {
+    const p = pageAt('/hamster/golden', noTipsSite);
+    loadStatic(p);
+    expect(tipListOf()).toBeNull();
+    hydrate(p);
+    expect(tipListOf()).toBeNull();
+  });
+
+  it('S14 세트 상세(골든): 참고 글 목록은 세트 품목 팁만, 하이드레이션 전후 동일', () => {
+    const sets = tipsSite.pages.filter((x) => x.route.kind === 'SET_DETAIL' && x.route.path.startsWith('/hamster/golden/setup/'));
+    expect(sets.length).toBeGreaterThan(0);
+    let withList = 0;
+    for (const p of sets) {
+      loadStatic(p);
+      const before = tipListOf();
+      if (before) {
+        withList += 1;
+        expect(before.ids.map(([id]) => id)).toEqual(['tip-fe-cage-2']);
+        expect(before.label).toEqual(['△수의사가확인하지않은참고정보']);
+      }
+      const beforeSkel = skel(mainEl());
+      hydrate(p);
+      const d: string[] = [];
+      diff(beforeSkel, skel(mainEl()), 'main', d);
+      expect(d).toEqual([]);
+      expect(tipListOf()).toEqual(before);
+      act(() => root?.unmount());
+      root = null;
+      act(() => layerStore.resetForTest());
+      document.body.innerHTML = '';
+    }
+    expect(withList).toBeGreaterThan(0);
+  });
 });
 
 // 359 T18(감사 356r M2): 사진 자리 — 실시드 사본에서 장면 행을 READY(생성 이미지, 시험 안에서만 — 자산 파일·시드 변경 0)로 바꿔

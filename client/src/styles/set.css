@@ -224,3 +224,65 @@ main.ws-page[data-ws-route='SET_DETAIL'] h2.ws-set-row-item {
   gap: var(--ws-space-2);
   margin-top: var(--ws-space-6);
 }
+
+/* S14 「참고 글」 목록(05 spec §3.7 · D-S11) — 홈 B(section.ws-home-sec.ws-tiplist)·세트 상세(section.ws-set-tips.ws-tiplist) 공용.
+   텍스트 목록(격자·사진 0), 항목 사이 구분선, 위험 상자는 /tips 와 같은 면(bg-100). 토큰만. */
+.ws-tiplist .ws-tiplist-items,
+.ws-tiplist .ws-tiplist-refs,
+.ws-tiplist .ws-tiplist-hazard-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ws-tiplist .ws-tiplist-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  padding-block: var(--ws-space-4);
+  border-top: 1px solid var(--ws-line);
+}
+
+.ws-tiplist .ws-tiplist-title {
+  color: var(--ws-ink);
+  font-weight: var(--ws-type-cta-weight);
+}
+
+.ws-tiplist .ws-tiplist-hazard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  padding: var(--ws-space-3);
+  border-radius: var(--ws-radius-lg);
+  background: var(--ws-bg-100);
+  color: var(--ws-ink);
+  font-size: var(--ws-type-meta-size);
+  line-height: var(--ws-type-meta-lh);
+}
+
+.ws-tiplist .ws-tiplist-hazard-label {
+  color: var(--ws-ink-muted);
+}
+
+.ws-tiplist .ws-tiplist-std a,
+.ws-tiplist a.ws-tip-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch);
+  color: var(--ws-brand-text);
+  font-weight: var(--ws-type-cta-weight);
+}
+
+.ws-tiplist a.ws-tip-source {
+  text-decoration: underline;
+}
+
+.ws-tiplist .ws-tiplist-refs {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-type-meta-size);
+  line-height: var(--ws-type-meta-lh);
+}
+
+.ws-tiplist .ws-tiplist-lead {
+  margin: 0;
+}

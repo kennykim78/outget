@@ -29,6 +29,8 @@ import BundleCard from './BundleCard';
 import FeedCard, { FEED_HOME_NOTE_ID, FeedNote, feedCheckedLine } from './FeedCard';
 import HomeSearch from './HomeSearch';
 import ProductCard from './ProductCard';
+import TipList from './TipList';
+import type { CapturedTip } from './tipsCapture';
 
 export type NowState = 'neutral' | 'first' | 'check' | 'ready' | 'later';
 const STATE_OF: Record<ItemState, NowState> = { READY: 'ready', FIRST: 'first', CHECK: 'check', LATER: 'later' };
@@ -43,6 +45,8 @@ export function homeSetBundles<B extends { tier: string }>(bundles: readonly B[]
 export interface HomeBProps {
   page: WsPageData;
   type: PublicAnimalType;
+  /** S14 「참고 글」 — 같은 문서 프리렌더 목록에서 읽은 팁(home/tipsCapture). 생략·[] 이면 섹션 없음. */
+  tips?: readonly CapturedTip[];
   onOpenL1(): void;
   onOpenL2(): void;
   /** 저장 안내 텍스트 링크 → L8(진입점 1/2, 스펙33 §5.9). */
@@ -122,7 +126,7 @@ function NowLink({ row, state, href }: { row: ChecklistRow; state: NowState; hre
   );
 }
 
-export default function HomeB({ page, type, onOpenL1, onOpenL2, onOpenL8 }: HomeBProps) {
+export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpenL8 }: HomeBProps) {
   const { setup } = useSetup(type.id);
   const selection = useAnimalSelection(page.data.types);
   const answered = setup !== null && setup.answeredAt !== null;
@@ -388,6 +392,9 @@ export default function HomeB({ page, type, onOpenL1, onOpenL2, onOpenL8 }: Home
           })}
         </RailSection>
       ) : null}
+
+      {/* S14 참고 글(05 §3.7) — 몰 레일 뒤·병원 앞(서버 typeMain 과 같은 자리). 0 건이면 섹션 없음 */}
+      <TipList slug={type.slug} tips={tips} reqs={reqs} />
 
       {/* 병원 — S8 정리: /vet(시·군·구 → 네이버 지도 검색, S15) 안내 한 줄 + 링크. 병원 카드 레일 없음(ws-data vets 는 보존) */}
       <section className="ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">

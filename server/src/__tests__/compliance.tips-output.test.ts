@@ -162,3 +162,35 @@ describe('C9-TIPS ⑦ 위험 태그 고정 주의 상자', () => {
     expect(f.some((x) => x.rule === 'C9-TIPS' && x.message.includes('tip-test-hz')), JSON.stringify(f)).toBe(true);
   });
 });
+
+// S14 C9-TIPS ⑨: 홈 B·세트 상세 「참고 글」 목록(data-ws-tip) — budgetTips 재사용만, 고지·주의 상자·원문 링크 규칙이 /tips 밖에서도 유지.
+describe('C9-TIPS ⑨ 참고 글 목록(홈 B·세트 상세)', () => {
+  const REF2 = { title: '다른 기록', url: 'https://brunch.co.kr/@other/9', siteName: '다른 블로그', checkedAt: '2026-11-20' };
+  const HZ: BudgetTipRec = { ...TIP, id: 'tip-test-hz', hazards: ['VENTILATION'], references: [REF, REF2] };
+  const HOME = 'hamster/golden/index.html';
+  const scanList = (mutate?: (files: Map<string, string>) => void, tips: BudgetTipRec[] = [HZ]) => scanBuilt(mutate, undefined, tips);
+
+  it('도메인 2곳 위험 태그 팁 — 홈 B 에 목록, 산출물 FAIL 0 · 도메인 1곳 팁은 목록 0', () => {
+    let home = '';
+    expect(scanList((files) => { home = files.get(HOME) ?? ''; })).toEqual([]);
+    expect(home).toContain('data-ws-tip="tip-test-hz"');
+    expect(home).toContain('data-ws-section="tips"');
+    expect(home).not.toContain('data-ws-id="budgetTips#');
+    let home1 = '';
+    expect(scanList((files) => { home1 = files.get(HOME) ?? ''; }, [TIP])).toEqual([]);
+    expect(home1).not.toContain('data-ws-tip=');
+  });
+
+  it.each([
+    ['목록 고지 삭제', edit(HOME, (s) => s.replace(/(data-ws-section="tips"[\s\S]*?)외부 글을 모아 안내해요/, '$1외부 글을 모았어요'))],
+    ['목록 라벨 삭제', edit(HOME, (s) => s.replace(/(<li class="ws-tiplist-item"[\s\S]*?)수의사가 확인하지 않은 참고 정보/, '$1'))],
+    ['목록 태그 문구 바꿈', edit(HOME, (s) => s.replace(COPY.tips.hazardNotes.VENTILATION, '통기는 신경 쓰지 않아도 돼요.'))],
+    ['목록 원문 rel ugc 누락', edit(HOME, (s) => s.replace('rel="noopener noreferrer nofollow ugc"', 'rel="noopener noreferrer nofollow"'))],
+    ['목록 원문 허용 목록 밖', edit(HOME, (s) => s.replace('href="https://namu.wiki/w/test-123"', 'href="https://amzn.asia/x"'))],
+    ['목록 원문 1곳만', edit(HOME, (s) => s.replace('href="https://brunch.co.kr/@other/9"', 'href="https://namu.wiki/w/other-9"'))],
+    ['노출 안 되는 팁 id', edit(HOME, (s) => s.replace('data-ws-tip="tip-test-hz"', 'data-ws-tip="tip-not-exposed"'))],
+  ])('%s → C9-TIPS FAIL', (_n, mutate) => {
+    const f = scanList(mutate);
+    expect(f.some((x) => x.rule === 'C9-TIPS' && x.file.endsWith(HOME)), JSON.stringify(f)).toBe(true);
+  });
+});

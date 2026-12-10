@@ -29,7 +29,7 @@ import {
 } from './common.js';
 import { FEED_REL, badge as feedBadge, coupangOnly } from './feed.js';
 import { vetSearchUrl } from './misc.js';
-import { base, crumbsOf, generalInfoNote, searchBlock, tipsEntry, typeData } from './type.js';
+import { base, crumbsOf, generalInfoNote, searchBlock, tipListSection, tipsEntry, typeData } from './type.js';
 
 /** 세트 화면 제휴 고지 id(페이지당 1개). 피드 제휴 링크가 aria-describedby 로 잇는다. */
 const SET_AFF_NOTE_ID = 'ws-aff-set';
@@ -242,7 +242,8 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
     `<ol class="ws-set-items">\n${v.items.map((it) => setRow(t, it)).join('\n')}\n</ol>`,
     s.hasPicks ? `<p class="ws-set-cta"><a class="ws-btn ws-btn--fill" href="${a(buyHref)}" data-ws-set-buy>${h(COPY.set.toBuy)}</a></p>` : '',
     b.note ? `<p class="ws-bundle-note">${h(b.note)}</p>` : '',
-    ...(t.tips.length > 0 ? [tipsEntry(t)] : []),
+    // S14(05 §4.2 · §3.7): 참고 글 목록 = 이 세트 품목의 노출 팁(도메인 ≥ 2, ≤ 3). 목록에 올릴 팁이 없으면 이전 진입 줄 그대로(팁 0 이면 그것도 0).
+    tipListSection(t, 'set', b.itemIds) || (t.tips.length > 0 ? tipsEntry(t) : ''),
     nearbyFind(),
     '</main>',
   ].filter((x) => x !== '');

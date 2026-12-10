@@ -26,6 +26,7 @@ import {
   SEED_KEYS,
   TYPE_SCENE_PHOTOS,
   sceneAllowedForType,
+  tipDomainCount,
   tipReferenceUrlAllowed,
 } from './seed-exposure.mjs';
 
@@ -657,6 +658,8 @@ function checkTips({ root, dist, routes, all, ex, add, seed }) {
   for (const tid of withTips) {
     if (!tipsRoutes.some((r) => r.typeId === tid)) add('C9-TIPS', 'FAIL', R, null, `노출 팁이 있는 타입 ${L(tid)} 에 /tips 라우트 없음`);
   }
+  const typeOfFile = new Map();
+  for (const r of routes) if (typeof r.file === 'string' && typeof r.typeId === 'string') typeOfFile.set(resolve(dist, r.file), r.typeId);
   const tipsFiles = new Map();
   for (const r of tipsRoutes) {
     if (!withTips.has(r.typeId)) add('C9-TIPS', 'FAIL', R, null, `route ${L(r.path)}: 노출 팁 없는 타입 ${L(r.typeId)} 의 /tips`);
@@ -674,6 +677,7 @@ function checkTips({ root, dist, routes, all, ex, add, seed }) {
       if (!route) add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `팁 ${L(id)} 이 /tips 밖 페이지에 있다`);
       else if (!tipTypes.has(`${route.typeId}|${id}`)) add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `팁 ${L(id)} 은 ${L(route.typeId)} 에 노출되지 않는다`);
     }
+    checkTipList(html, rel, lineOf, typeOfFile.get(resolve(abs)) ?? null, tipTypes, hazardsOf, add);
     if (!route) continue;
     if (!textNodes(html).some((n) => n.text.trim() === TIPS_DISCLAIMER)) add('C9-TIPS', 'FAIL', rel, null, '상단 고정 고지 원문 없음');
     for (const w of TIPS_FORBIDDEN_LABELS) if (html.includes(w)) add('C9-TIPS', 'FAIL', rel, null, `검수 라벨 ${L(w)} 금지(REFERENCE 는 검수 표시 없음)`);
@@ -698,6 +702,52 @@ function checkTips({ root, dist, routes, all, ex, add, seed }) {
       const miss = ['noopener', 'noreferrer', 'nofollow', 'ugc'].filter((x) => !rels.includes(x));
       if (miss.length || (t.attrs.target ?? '') !== '_blank') add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `외부 <a> rel/target 부족(${miss.join(',') || 'target'}): ${L(href)}`);
       if (!tipReferenceUrlAllowed(href)) add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `외부 <a> 가 글 사이트 허용 목록·글 페이지 규칙 밖: ${L(href)}`);
+    }
+  }
+}
+
+/**
+ * C9-TIPS ⑨(S14) — 홈 B·세트 상세 「참고 글」 목록(server pages/type.ts tipListSection, data-ws-tip). 새 노출 경로가 아님을 산출물에서 확인:
+ *   a) data-ws-tip id 는 그 페이지 타입(route.typeId)에 노출되는 팁만(ex.tipTypes) b) 목록 섹션에 고지 원문 c) 검수 라벨 0
+ *   d) 항목마다 서로 다른 도메인 원문 링크 ≥ 2(허용 목록 통과분만 셈) e) 위험 태그 팁 = 라벨 + 태그별 고정 한 줄
+ *   f) 어느 페이지든 a.ws-tip-source 는 target=_blank ∧ rel ⊇ {noopener, noreferrer, nofollow, ugc} ∧ 글 사이트 허용 목록 통과.
+ */
+function checkTipList(html, rel, lineOf, typeId, tipTypes, hazardsOf, add) {
+  for (const t of tags(html)) {
+    if (t.name !== 'a' || !String(t.attrs.class ?? '').split(/\s+/).includes('ws-tip-source')) continue;
+    const href = String(t.attrs.href ?? '').trim();
+    const rels = (t.attrs.rel ?? '').toLowerCase().split(/\s+/);
+    const miss = ['noopener', 'noreferrer', 'nofollow', 'ugc'].filter((x) => !rels.includes(x));
+    if (miss.length || (t.attrs.target ?? '') !== '_blank') add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `원문 링크 rel/target 부족(${miss.join(',') || 'target'}): ${L(href)}`);
+    if (!tipReferenceUrlAllowed(href)) add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `원문 링크가 글 사이트 허용 목록·글 페이지 규칙 밖: ${L(href)}`);
+  }
+  const secRe = /<section\s[^>]*\bdata-ws-section="tips"[^>]*>([\s\S]*?)<\/section>/g;
+  let sm;
+  while ((sm = secRe.exec(html)) !== null) {
+    const body = sm[1];
+    if (!textNodes(body).some((n) => n.text.trim() === TIPS_DISCLAIMER)) add('C9-TIPS', 'FAIL', rel, lineOf(sm.index), '참고 글 목록: 고지 원문 없음');
+    for (const w of TIPS_FORBIDDEN_LABELS) if (body.includes(w)) add('C9-TIPS', 'FAIL', rel, lineOf(sm.index), `참고 글 목록: 검수 라벨 ${L(w)} 금지`);
+    const starts = [];
+    const liRe = /<li\s[^>]*\bdata-ws-tip="([^"]*)"[^>]*>/g;
+    let lm;
+    while ((lm = liRe.exec(body)) !== null) starts.push({ id: lm[1], at: lm.index });
+    for (let i = 0; i < starts.length; i += 1) {
+      const { id, at } = starts[i];
+      const chunk = body.slice(at, i + 1 < starts.length ? starts[i + 1].at : body.length);
+      const line = lineOf(sm.index + at);
+      if (typeId === null || !tipTypes.has(`${typeId}|${id}`)) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)} 은 이 페이지 타입 ${L(String(typeId))} 에 노출되지 않는다`);
+      const hrefs = tags(chunk)
+        .filter((t) => t.name === 'a' && String(t.attrs.class ?? '').split(/\s+/).includes('ws-tip-source'))
+        .map((t) => ({ url: decodeEntities(String(t.attrs.href ?? '')) }));
+      if (tipDomainCount(hrefs) < 2) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: 서로 다른 도메인 원문 링크 2곳 미만`);
+      const hz = hazardsOf.get(id) ?? [];
+      if (hz.length === 0) continue;
+      const texts = textNodes(chunk).map((n) => n.text.trim());
+      if (!texts.includes(TIPS_HAZARD_LABEL)) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: 라벨 ${L(TIPS_HAZARD_LABEL)} 없음`);
+      for (const z of hz) {
+        const note = TIPS_HAZARD_NOTES[z];
+        if (typeof note !== 'string' || !chunk.includes(`data-ws-hazard="${z}"`) || !texts.includes(note)) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: ${L(z)} 고정 주의 문구 없음`);
+      }
     }
   }
 }

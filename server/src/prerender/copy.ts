@@ -652,6 +652,16 @@ export const COPY = deepFreeze({
     title: '주변에서 찾기',
     note: sent('지도 검색 결과는 우리가 확인한 곳이 아니에요'),
   },
+  /**
+   * S14 「참고 글」 목록(홈 B·세트 상세, 05 spec §2 tipsRail · §3.7 D-S11) — budgetTips(REFERENCE) 재사용, 요약문 창작 0
+   *   (개수는 시드 배열 길이). 고지·위험 라벨·주의 문구·원문 링크 문구는 COPY.tips 것 그대로 쓴다.
+   */
+  tipsRail: {
+    title: '참고 글',
+    materials: '필요한 물품 {n}가지',
+    steps: '만드는 순서 {n}단계',
+    all: '전체 보기',
+  },
   supplies: {
     title: '용품으로 찾기',
     intro: sent('용품을 고르면 친구별 기준을 보여 드려요'),

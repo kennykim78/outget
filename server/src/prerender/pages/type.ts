@@ -1,7 +1,7 @@
 // 타입 홈 B(R4 시안 home_selected 톤 + PRD US-003 섹션 — 컨텍스트 헤더 + 지금·나중·처음 준비·규격·준비물·병원·저장) · 구성안(/setup)
 //   · 레이어 L4/L5/L7(부모 페이지 + 레이어 본문, UX §2.2).
 //   D18: ① 은 L3 이전 상태 — 숫자 없이 "필수 준비를 먼저 확인해요" + REQUIRED 항목 카드(neutral).
-import { PICK_PATH, SET_TIERS, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type WsPageData } from '../../engine/index.js';
+import { PICK_PATH, SET_TIERS, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type WsPageData } from '../../engine/index.js';
 import { affiliateDisclosureOn, renderableSearchLinks } from '../affiliate.js';
 import { COPY, formatCopy, objectParticle } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
@@ -301,6 +301,7 @@ function typeMain(ctx: PageContext, t: TypeModel): string {
     ...specSection,
     productsSection,
     mallSection,
+    tipListSection(t, 'home'),
     vetSection,
     '<section class="ws-home-sec ws-save-sec" data-ws-section="save" aria-labelledby="ws-save-title">',
     `<h2 id="ws-save-title" class="ws-t-display ws-home-sec-title">${h(COPY.homeB.saveTitle)}</h2>`,
@@ -688,6 +689,60 @@ export function tipsEntry(t: TypeModel): string {
 /** 팁 전용 외부 링크(공용 externalLink 와 별개 — rel 에 ugc, ↗ 는 aria-hidden, 스크린리더 「새 창, 외부 사이트」). */
 export function tipSourceLink(href: string, text: string): string {
   return `<a class="ws-tip-source" href="${a(href)}" target="_blank" rel="noopener noreferrer nofollow ugc">${h(text)}<span aria-hidden="true"> ↗</span><span class="ws-visually-hidden">${h(` ${COPY.tips.externalNewWindow}`)}</span></a>`;
+}
+
+/**
+ * S14 「참고 글」 목록(05 spec §3.7 · D-S11 — 레일 대신 텍스트 목록 ≤ 3). 홈 B(typeMain, client home/TipList.tsx 와 같은 마크업)·세트 상세(StaticMain).
+ *   데이터 = t.tips(isBudgetTipExposable 통과 REFERENCE 행)를 engine pickTipList 로 좁힌 것만(서로 다른 도메인 참조 ≥ 2, 세트는 세트 품목만).
+ *   새 「글 1건 소개」 경로는 없다([KENNY K5]). 불변식 7 예외 조건을 /tips 와 같이 지킨다:
+ *   - 상단 고지 = COPY.tips.disclaimer 원문(외부 글·글쓴이 책임·우리 기준과 다를 수 있음).
+ *   - 위험 태그 팁 = 라벨 「수의사가 확인하지 않은 참고 정보」(△ 글리프 + 단어) + 태그별 고정 한 줄(COPY.tips.hazardNotes — 시드 문구 아님).
+ *   - 최소 규격 병기 = 품목 기준 링크(/{slug}/supplies/{item} — L4 최소 규격) 한 줄.
+ *   - 원문 링크 = tipSourceLink(새 창, rel noopener noreferrer nofollow ugc) · 사이트명. 글 제목·요약문 창작 0, 검수 라벨·날짜 0.
+ *   - data-ws-id budgetTips# 는 /tips 전용(compliance C9-TIPS ⑤) — 여기선 data-ws-tip 만.
+ *   클라 home/tipsCapture.ts 가 이 마크업(data-ws-tip·data-ws-tip-materials/steps·data-ws-hazard·a.ws-tip-source·span.ws-tiplist-site)을 읽는다.
+ */
+export function tipListSection(t: TypeModel, variant: 'home' | 'set', itemIds?: readonly string[]): string {
+  const href = tipsHrefOf(t);
+  const picks = pickTipList(t.tips, itemIds).flatMap((x) => {
+    const r = t.requirements.find((q) => q.item.id === x.supplyItemId);
+    return r ? [{ x, r }] : [];
+  });
+  if (href === null || picks.length === 0) return '';
+  const titleId = 'ws-sec-tips-title';
+  const head =
+    variant === 'home'
+      ? homeSecHead(titleId, COPY.tipsRail.title, COPY.tips.disclaimer)
+      : `<h2 id="${titleId}">${h(COPY.tipsRail.title)}</h2><p class="ws-t-meta ws-muted ws-tiplist-lead">${h(COPY.tips.disclaimer)}</p>`;
+  const items = picks.map(({ x, r }) => {
+    const meta = [
+      x.materials.length > 0 ? formatCopy(COPY.tipsRail.materials, { n: x.materials.length }) : '',
+      x.steps.length > 0 ? formatCopy(COPY.tipsRail.steps, { n: x.steps.length }) : '',
+    ].filter((s0) => s0 !== '');
+    return [
+      `<li class="ws-tiplist-item" data-ws-tip="${a(x.id)}" data-ws-item="${a(x.supplyItemId)}" data-ws-tip-materials="${x.materials.length}" data-ws-tip-steps="${x.steps.length}">`,
+      `<p class="ws-t-body ws-tiplist-title">${h(x.substitute)}</p>`,
+      x.hazards.length
+        ? `<div class="ws-tiplist-hazard" data-ws-tip-part="hazard"><p class="ws-t-label ws-tiplist-hazard-label">${glyphSpan('check')}${h(COPY.tips.hazardLabel)}</p><ul class="ws-tiplist-hazard-notes">${x.hazards
+            .map((z) => `<li data-ws-hazard="${a(z)}">${h(COPY.tips.hazardNotes[z])}</li>`)
+            .join('')}</ul></div>`
+        : '',
+      meta.length ? `<p class="ws-t-meta ws-muted ws-tiplist-meta">${h(meta.join(' · '))}</p>` : '',
+      `<p class="ws-t-meta ws-tiplist-std"><a href="${a(hrefOf(`${base(t)}/supplies/${r.item.id}`))}">${h(formatCopy(COPY.tips.sectionLink, { name: r.item.name }))}</a></p>`,
+      `<ul class="ws-tiplist-refs" role="list">${x.references
+        .map((ref) => `<li>${tipSourceLink(ref.url, COPY.tips.original)} · <span class="ws-tiplist-site">${h(ref.siteName)}</span></li>`)
+        .join('')}</ul>`,
+      '</li>',
+    ].join('');
+  });
+  const cls = variant === 'home' ? 'ws-home-sec ws-tiplist' : 'ws-set-tips ws-tiplist';
+  return [
+    `<section class="${cls}" data-ws-section="tips" aria-labelledby="${titleId}">`,
+    head,
+    `<ul class="ws-tiplist-items" role="list">${items.join('')}</ul>`,
+    `<a class="ws-home-link ws-tiplist-all" href="${a(href)}">${h(COPY.tipsRail.all)}<span aria-hidden="true"> ›</span></a>`,
+    '</section>',
+  ].join('\n');
 }
 
 function tipList(tag: 'ul' | 'ol', title: string, xs: readonly string[], part: string, meta?: string): string {
