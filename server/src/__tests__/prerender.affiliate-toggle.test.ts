@@ -283,7 +283,7 @@ describe.each(PAIRS)('T-③a on/off 동일성 — $name · $variant 맵', ({ off
 
 describe('273 T-③a 정규화·상인 비교가 상인 a 결함을 가리지 않는다(Codex)', () => {
   const p = FULL.find((x) => x.name === 'promotedTwo') as Pair;
-  const file = [...p.on.files.keys()].find((f) => /<a href="https:\/\/link\.coupang\.com\/a\//.test(p.on.files.get(f) as string)) ?? 'index.html';
+  const file = [...p.on.files.keys()].find((f) => /<a href="https:\/\/link\.coupang\.com\/a\//.test(p.on.files.get(f) as string) && (p.on.files.get(f) as string).includes('<aside class="ws-layer"')) ?? 'index.html';
   // 제휴 a 가 하나도 없으면(변이) 아래 '전제' 가 빨강 — 수집 단계에서 던지지 않는다.
   const onHtml = p.on.files.get(file) as string;
   const offHtml = p.off.files.get(file) as string;
@@ -427,6 +427,11 @@ describe('on 빌드 — 고지 A·B 위치·문구·rel', () => {
         expect(block).toMatch(new RegExp(`</span></p>\\n<p class="ws-t-meta ws-aff-note" id="${describedBy}" data-ws-aff="note-a">[^<]*</p>\\n<a href="https://link\\.coupang\\.com/a/`));
         // 네이버는 제휴 아님 — 기존 rel 그대로.
         expect(block).toContain('rel="noopener noreferrer nofollow">이 조건으로 네이버에서 찾기');
+        // 세트 화면(/setup/{id}, /setup/{id}/buy)은 레이어 aside 가 없다 — 고지는 행마다 note-a + 푸터 note-f(note-b 없음).
+        if (p.route.kind === 'SET_DETAIL' || p.route.kind === 'SET_BUY') {
+          expect(html, p.route.path).not.toContain('data-ws-aff="note-b"');
+          continue;
+        }
         const aside = /<aside class="ws-layer"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? '';
         expect(aside.split('data-ws-aff="note-b"').length - 1, p.route.path).toBe(1);
         const layer = /data-ws-layer="(L\d)"/.exec(aside)?.[1];
@@ -460,11 +465,11 @@ describe('on 빌드 — 고지 A·B 위치·문구·rel', () => {
     expect(withAff).toBeGreaterThan(5);
   });
 
-  it('고지·제휴 링크 없는 화면: 레이어 없는 페이지·L5·홈·/setup·/vet·/supplies 목록 — data-ws-aff·link.coupang 0', () => {
+  it('고지·제휴 링크 없는 화면: 레이어 없는 페이지·L5·홈·/setup 목록·/vet·/supplies 목록 — data-ws-aff·link.coupang 0', () => {
     for (const p of pages) {
       const html = p.html.replace(WS_RE, '');
       const layer = p.route.layer?.kind;
-      if (layer === 'L4' || layer === 'L7' || p.route.kind === 'SUPPLY_ITEM_TYPE') continue;
+      if (layer === 'L4' || layer === 'L7' || p.route.kind === 'SUPPLY_ITEM_TYPE' || p.route.kind === 'SET_DETAIL' || p.route.kind === 'SET_BUY') continue;
       expect(html, p.route.path).not.toContain('data-ws-aff');
       expect(html, p.route.path).not.toContain('link.coupang');
       expect(html, p.route.path).not.toContain('sponsored');
