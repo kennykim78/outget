@@ -1,0 +1,342 @@
+// S9 — 세트 상세·구매 목록 점진 향상(setDom). 서버 buildSite(실시드 + 시험용 set-picks/offers, 디스크 무변경) 산출로 검사.
+//   서버 모듈 import 예외는 app/prerenderParity.test.tsx 와 같은 사유(빌드 타임 코드, lazy import.meta.glob, 번들 밖).
+import { act } from '@testing-library/react';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COPY, formatCopy } from '@ws/copy';
+import { setTotals, type SetTotals } from '@ws/engine';
+import { boot } from '../app/boot';
+import { applyOwnedCheck, readSetup } from '../checklist/setupStore';
+import { createStorage } from '../lib/storage';
+import { applyDemotion, enhanceSetBuy, enhanceSetDetail, readSetItems, summaryHtml } from './setDom';
+
+interface PageLite {
+  route: { path: string; kind: string };
+  html: string;
+}
+interface ReqLite {
+  item: { id: string };
+  products: Array<{ id: string }>;
+}
+interface SiteLite {
+  pages: PageLite[];
+  model: { types: Array<{ id: string; slug: string; requirements: ReqLite[] }> };
+}
+type BuildSite = (seed: unknown, opts: Record<string, unknown>) => SiteLite;
+interface SeedLite {
+  setupBundles: Array<{ id: string; itemIds: string[] }>;
+  curatedProducts: Array<{ id: string; offers?: unknown[] }>;
+}
+
+const SERVER_MODULES = import.meta.glob([
+  '../../../server/src/prerender/site.ts',
+  '../../../server/src/prerender/pages/set.ts',
+  '../../../server/src/__tests__/fixtures/prerender-seed.ts',
+]);
+async function serverModule<T>(rel: string): Promise<T> {
+  const load = SERVER_MODULES[`../../../server/src/${rel}`];
+  if (!load) throw new Error(`server module not globbed: ${rel}`);
+  return (await load()) as T;
+}
+
+const TEMPLATE = '<!doctype html><html><head><!--ws:head--></head><body><div id="root"><!--ws:body--></div></body></html>';
+const OPTS = { template: TEMPLATE, origin: 'http://localhost:3001', seedDigest: 'a'.repeat(64), asOf: '2026-12-10' };
+const DW = 'hamster-dwarf';
+const BUNDLE = 'sb-dwarf-balanced';
+const URLS = ['https://www.coupang.com/vp/products/101', 'https://www.coupang.com/vp/products/102', 'https://www.coupang.com/vp/products/103'];
+
+let base: SiteLite;
+let picked: SiteLite;
+let totalsBlock: (v: { totals: SetTotals }, withFilled: boolean) => string;
+let slug = '';
+let itemIds: string[] = [];
+
+beforeAll(async () => {
+  const siteMod = await serverModule<{ buildSite: BuildSite }>('prerender/site.ts');
+  const setMod = await serverModule<{ totalsBlock: typeof totalsBlock }>('prerender/pages/set.ts');
+  const fx = await serverModule<{ realSeed: () => SeedLite }>('__tests__/fixtures/prerender-seed.ts');
+  totalsBlock = setMod.totalsBlock;
+  base = siteMod.buildSite(fx.realSeed(), OPTS);
+  const dw = base.model.types.find((t) => t.id === DW)!;
+  slug = dw.slug;
+  const bundle = fx.realSeed().setupBundles.find((b) => b.id === BUNDLE)!;
+  const reqs = bundle.itemIds.map((id) => dw.requirements.find((r) => r.item.id === id)).filter((r): r is ReqLite => !!r && r.products.length > 0);
+  expect(reqs.length).toBeGreaterThanOrEqual(3);
+  const chosen = reqs.slice(0, 3);
+  itemIds = chosen.map((r) => r.item.id);
+  const seed = structuredClone(fx.realSeed());
+  chosen.forEach((r, i) => {
+    const p = seed.curatedProducts.find((x) => x.id === r.products[0]!.id)!;
+    p.offers = [{ shop: 'COUPANG', url: URLS[i], priceKrw: 10000 + i, priceCheckedAt: '2026-12-01' }];
+  });
+  const setPicks = chosen.map((r, i) => ({
+    id: `pick-${r.item.id}`,
+    bundleId: BUNDLE,
+    supplyItemId: r.item.id,
+    productRef: { kind: 'CURATED', id: r.products[0]!.id },
+    qty: i === 0 ? 2 : 1,
+    reason: '기준을 넘는 상품이에요',
+    pickedBy: 'operator-test',
+    pickedAt: '2026-12-01',
+  }));
+  picked = siteMod.buildSite(seed, { ...OPTS, setPicks });
+}, 60_000);
+
+function mockMedia(): void {
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: false,
+    media: q,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  }));
+}
+
+let root: Root | null = null;
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  mockMedia();
+});
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+});
+
+const pageOf = (s: SiteLite, path: string): PageLite => {
+  const p = s.pages.find((x) => x.route.path === path);
+  if (!p) throw new Error(`no page ${path}`);
+  return p;
+};
+function load(p: PageLite): HTMLElement {
+  const doc = new DOMParser().parseFromString(p.html, 'text/html');
+  document.body.innerHTML = doc.body.innerHTML;
+  window.history.replaceState(null, '', p.route.path);
+  return document.querySelector('main')!;
+}
+const detailPath = (): string => `/${slug}/setup/${BUNDLE}`;
+const buyPath = (): string => `${detailPath()}/buy`;
+const parsed = (html: string): string => {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  return (t.content.firstElementChild as Element).outerHTML;
+};
+const store = () => ({ storage: createStorage(() => localStorage), session: createStorage(() => sessionStorage) });
+
+describe('S9 프리렌더 ↔ 하이드레이션(세트 상세·구매 목록) — 저장 0 이면 main 바이트 동일', () => {
+  it.each([
+    ['base 세트 상세(서명 전)', () => base, detailPath],
+    ['픽 세트 상세', () => picked, detailPath],
+    ['픽 구매 목록', () => picked, buyPath],
+  ])('%s', (_n, site, path) => {
+    const p = pageOf(site(), path());
+    const before = load(p).outerHTML;
+    act(() => {
+      root = boot(document, { pathname: p.route.path });
+    });
+    const mains = document.querySelectorAll('main');
+    expect(mains).toHaveLength(1);
+    expect(mains[0]!.outerHTML).toBe(before);
+  });
+});
+
+describe('S9 합계 블록 = 서버 totalsBlock(마크업 한 곳 규칙)', () => {
+  it('모든 세트 페이지: readSetItems → setTotals(보유 0) → summaryHtml = 프리렌더 요약', () => {
+    const pages = [...base.pages, ...picked.pages].filter((p) => p.route.kind === 'SET_DETAIL' || p.route.kind === 'SET_BUY');
+    expect(pages.some((p) => p.route.kind === 'SET_BUY')).toBe(true);
+    for (const p of pages) {
+      const main = load(p);
+      const cur = main.querySelector('[data-ws-set-summary]')!;
+      expect(parsed(summaryHtml(setTotals(readSetItems(main), []), p.route.kind === 'SET_DETAIL')), p.route.path).toBe(cur.outerHTML);
+    }
+  });
+  it('가격 있는 합계(피드 경로)도 같은 마크업', () => {
+    const tt: SetTotals = {
+      filled: 3,
+      total: 4,
+      sumKrw: 25800,
+      unknownCount: 1,
+      checkedOn: '2026-12-01',
+      hasFixture: false,
+      hasAffiliate: true,
+      shops: [],
+      openOrder: [],
+      unlinkedItemIds: [],
+      emptyItemIds: [],
+    };
+    for (const w of [true, false]) expect(parsed(summaryHtml(tt, w))).toBe(parsed(totalsBlock({ totals: tt }, w)));
+    expect(summaryHtml(tt, true)).toContain('25,800원');
+  });
+});
+
+describe('S9 세트 상세 — 「이미 있어요」 → setupStore OWNED ✓ + setTotals 재계산', () => {
+  it('체크 = 합계 줄·행 흐림·저장, 해제 = 프리렌더 요약으로 복귀', () => {
+    const main = load(pageOf(picked, detailPath()));
+    const s = store();
+    const initial = main.querySelector('[data-ws-set-summary]')!.outerHTML;
+    expect(initial).toContain(formatCopy(COPY.set.totalUnknown, { n: 3 }));
+    const off = enhanceSetDetail(main, s);
+    expect(main.querySelector('[data-ws-set-summary]')!.outerHTML).toBe(initial);
+    const box = main.querySelector<HTMLInputElement>(`input[data-ws-owned="${itemIds[0]}"]`)!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(readSetup(s.storage, DW)?.checks[itemIds[0]!]?.source).toBe('OWNED');
+    const sum = main.querySelector('[data-ws-set-summary]')!;
+    expect(sum.textContent).toContain(formatCopy(COPY.set.totalUnknown, { n: 2 }));
+    expect(sum.textContent).not.toMatch(/\d+,\d{3}원/); // 운영자 offers 가격은 표시 0(보류)
+    const row = main.querySelector(`li.ws-set-row[data-ws-set-item="${itemIds[0]}"]`)!;
+    expect(row.classList.contains('ws-set-row--owned')).toBe(true);
+    expect(row.querySelector<HTMLElement>('.ws-set-price')!.hidden).toBe(true);
+    box.checked = false;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(readSetup(s.storage, DW)?.checks[itemIds[0]!]).toBeUndefined();
+    expect(main.querySelector('[data-ws-set-summary]')!.outerHTML).toBe(initial);
+    off();
+  });
+  it('저장된 보유는 첫 화면에 반영(체크·합계)', () => {
+    localStorage.setItem(
+      `ws.setup.${DW}`,
+      JSON.stringify({ v: 3, firstTime: null, owned: [], answeredAt: null, startedAt: '2026-12-01T00:00:00.000Z', checks: { [itemIds[1]!]: { source: 'PURCHASED', at: '2026-12-01T00:00:00.000Z' } }, uncheckedAt: {}, reached100At: null, updatedAt: '2026-12-01T00:00:00.000Z' }),
+    );
+    const main = load(pageOf(picked, detailPath()));
+    enhanceSetDetail(main, store());
+    expect(main.querySelector<HTMLInputElement>(`input[data-ws-owned="${itemIds[1]}"]`)!.checked).toBe(true);
+    expect(main.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.totalUnknown, { n: 2 }));
+  });
+});
+
+describe('S9 구매 목록 — 클릭당 새 창 1개, n/N, 열어 봤어요, 처음부터 다시', () => {
+  const openLabel = (n: number, total: number): string => `${formatCopy(COPY.buy.openNext, { n, total })} ${COPY.a11y.newWindow}`;
+  const btn = (main: HTMLElement): HTMLAnchorElement => main.querySelector<HTMLAnchorElement>('[data-ws-buy-opener] a.ws-buy-open')!;
+  const click = (el: Element): void => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+  };
+
+  it('로드 시 창 0, 클릭마다 정확히 1개(순서 = setTotals.openOrder), 끝나면 모두 열었어요 + 처음부터 다시', () => {
+    const main = load(pageOf(picked, buyPath()));
+    const initialOpener = main.querySelector('[data-ws-buy-opener]')!.innerHTML;
+    const open = vi.fn();
+    const off = enhanceSetBuy(main, { ...store(), open });
+    expect(open).not.toHaveBeenCalled();
+    expect(main.querySelector('[data-ws-buy-opener]')!.innerHTML).toBe(initialOpener);
+    const order = setTotals(readSetItems(main), []).openOrder;
+    expect(order).toEqual(itemIds);
+    expect(btn(main).textContent).toBe(openLabel(1, 3));
+    for (let i = 0; i < 3; i++) {
+      const a = btn(main);
+      expect(a.getAttribute('href')).toBe(URLS[i]);
+      click(a);
+      expect(open).toHaveBeenCalledTimes(i + 1);
+      expect(open).toHaveBeenLastCalledWith(URLS[i]);
+      expect(main.querySelector(`li.ws-set-row[data-ws-set-item="${itemIds[i]}"] .ws-buy-opened`)?.textContent).toBe(COPY.buy.opened);
+      if (i < 2) {
+        expect(btn(main).textContent).toBe(openLabel(i + 2, 3));
+        expect(main.querySelector('[data-ws-buy-next]')!.textContent).toContain(COPY.set.shops.COUPANG);
+      }
+    }
+    expect(btn(main).getAttribute('aria-disabled')).toBe('true');
+    expect(btn(main).hasAttribute('href')).toBe(false);
+    expect(btn(main).textContent).toBe(COPY.buy.allOpened);
+    click(btn(main));
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(sessionStorage.getItem(`ws.buy.${BUNDLE}`)).toBe(JSON.stringify(itemIds));
+    click(main.querySelector('[data-ws-buy-restart]')!);
+    expect(main.querySelector('[data-ws-buy-opener]')!.innerHTML).toBe(initialOpener);
+    expect(main.querySelectorAll('.ws-buy-opened')).toHaveLength(0);
+    expect(sessionStorage.getItem(`ws.buy.${BUNDLE}`)).toBeNull();
+    off();
+  });
+
+  it('진행은 같은 탭에서 이어진다(sessionStorage), 수정 키 클릭은 진행 0', () => {
+    sessionStorage.setItem(`ws.buy.${BUNDLE}`, JSON.stringify([itemIds[0]]));
+    const main = load(pageOf(picked, buyPath()));
+    const open = vi.fn();
+    enhanceSetBuy(main, { ...store(), open });
+    expect(btn(main).textContent).toBe(openLabel(2, 3));
+    expect(btn(main).getAttribute('href')).toBe(URLS[1]);
+    btn(main).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true }));
+    expect(open).not.toHaveBeenCalled();
+    expect(btn(main).textContent).toBe(openLabel(2, 3));
+  });
+
+  it('보유 체크 → N·묶음 머리·합계 다시(setTotals), 보유 품목은 열기 순서에서 빠진다', () => {
+    const main = load(pageOf(picked, buyPath()));
+    const open = vi.fn();
+    enhanceSetBuy(main, { ...store(), open });
+    const head = main.querySelector('section.ws-buy-group[data-ws-shop="COUPANG"] > h2')!;
+    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHeadNoPrice, { shop: COPY.set.shops.COUPANG, n: 3 }));
+    const box = main.querySelector<HTMLInputElement>(`input[data-ws-owned="${itemIds[0]}"]`)!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHeadNoPrice, { shop: COPY.set.shops.COUPANG, n: 2 }));
+    expect(btn(main).textContent).toBe(openLabel(1, 2));
+    expect(btn(main).getAttribute('href')).toBe(URLS[1]);
+    click(btn(main));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith(URLS[1]);
+  });
+});
+
+describe('S9 applyOwnedCheck(L2 ✓ 와 같은 사실)', () => {
+  const NOW = '2026-12-10T00:00:00.000Z';
+  it('켜기 = OWNED, 이미 ✓ 면 원본 유지(출처 덮어쓰기 0), 끄기 = 해제, 없는 것 끄기 = 그대로', () => {
+    const on = applyOwnedCheck(null, 'cage', true, NOW)!;
+    expect(on.checks.cage).toEqual({ source: 'OWNED', at: NOW });
+    const bought = { ...on, checks: { cage: { source: 'PURCHASED' as const, at: NOW } } };
+    expect(applyOwnedCheck(bought, 'cage', true, NOW)).toBe(bought);
+    expect(applyOwnedCheck(on, 'cage', false, NOW)!.checks.cage).toBeUndefined();
+    expect(applyOwnedCheck(null, 'cage', false, NOW)).toBeNull();
+    expect(applyOwnedCheck(on, 'wheel', false, NOW)).toBe(on);
+  });
+});
+
+describe('S9 런타임 강등(엔진 setPicksAt)', () => {
+  const T = Date.parse('2026-12-10T00:00:00Z');
+  const H = 3_600_000;
+  const feedRow = (price: boolean): string =>
+    `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="wheel" data-ws-source="FEED" data-ws-shop="COUPANG" data-ws-qty="1"><h2 class="ws-set-row-item"><span class="ws-set-glyph" aria-hidden="true">○</span>쳇바퀴</h2><div class="ws-set-product"><p class="ws-set-name"><span class="ws-set-title">몰 상품</span></p>${price ? '<p class="ws-set-price" data-ws-price="12900" data-ws-checked-on="2026-12-09">12,900원 · 12월 9일 확인</p>' : ''}<a class="ws-btn ws-btn--outline ws-set-go" href="https://www.coupang.com/vp/products/9" target="_blank" rel="sponsored nofollow noopener noreferrer" data-ws-shop="COUPANG">쿠팡에서 보기</a></div><p class="ws-set-owned"><label><input type="checkbox" data-ws-owned="wheel"> 이미 있어요</label></p><details class="ws-set-cands" data-ws-cand-total="2" data-ws-cand-feed="1"><summary>다른 후보 2개</summary><ul class="ws-set-cand-list"><li class="ws-set-cand" data-ws-source="CURATED">c</li><li class="ws-set-cand" data-ws-source="FEED">f</li></ul><p class="ws-set-all"><a href="/hamster/dwarf/list/wheel">쳇바퀴 전체 보기 ›</a></p></details></li>`;
+  const build = (fresh: number | null): HTMLElement => {
+    const main = document.createElement('main');
+    main.setAttribute('data-ws-route', 'SET_DETAIL');
+    main.setAttribute('data-ws-type', DW);
+    main.setAttribute('data-ws-set', BUNDLE);
+    if (fresh !== null) main.setAttribute('data-ws-feed-fresh', String(fresh));
+    main.innerHTML = `<div class="ws-set-summary" data-ws-set-summary=""></div><ol class="ws-set-items">${feedRow(true)}</ol>`;
+    main.querySelector('[data-ws-set-summary]')!.outerHTML = summaryHtml(setTotals(readSetItems(main), []), true);
+    document.body.append(main);
+    return main;
+  };
+
+  it('feed-fresh 없음(기본 HTML) → 변화 0', () => {
+    const main = build(null);
+    const before = main.outerHTML;
+    expect(applyDemotion(main, T + 1000 * H)).toBe(false);
+    expect(main.outerHTML).toBe(before);
+  });
+  it('≤72h 그대로, 72~168h 가격 → 「가격 확인 필요」·합계 금액 줄 0', () => {
+    const main = build(T);
+    expect(main.querySelector('[data-ws-total]')?.getAttribute('data-ws-total')).toBe('12900');
+    expect(applyDemotion(main, T + 10 * H)).toBe(false);
+    const m2 = build(T);
+    enhanceSetDetail(m2, { ...store(), nowMs: () => T + 100 * H });
+    expect(m2.querySelector('.ws-set-product .ws-set-price--unknown')?.textContent).toBe(COPY.set.priceNeeded);
+    expect(m2.querySelector('[data-ws-price]')).toBeNull();
+    expect(m2.querySelector('[data-ws-total]')).toBeNull();
+    expect(m2.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.totalUnknown, { n: 1 }));
+  });
+  it('168h 초과 → 피드 상품 빠지고 빈자리, 피드 후보 제거·후보 수 다시', () => {
+    const main = build(T);
+    enhanceSetDetail(main, { ...store(), nowMs: () => T + 200 * H });
+    const row = main.querySelector('li.ws-set-row')!;
+    expect(row.classList.contains('ws-set-row--empty')).toBe(true);
+    expect(row.textContent).toContain(COPY.set.emptySlot);
+    expect(row.querySelector('a[href="/hamster/dwarf/list/wheel"]')).not.toBeNull();
+    expect(main.querySelector('a.ws-set-go')).toBeNull();
+    expect(main.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.itemsFilled, { n: 0, total: 1 }));
+  });
+});

@@ -78,7 +78,7 @@ function priceLine(p: SetProductView): string {
   if (p.price === null) return `<p class="ws-t-meta ws-set-price ws-set-price--unknown">${h(COPY.set.priceNeeded)}</p>`;
   const parts = feedCheckedParts(p.price.checkedOn);
   const checked = parts ? ` · ${feedCheckedText(parts.month, parts.day)}` : '';
-  return `<p class="ws-set-price" data-ws-price="${p.price.amountKrw}">${h(`${feedPriceText(p.price.amountKrw)}${checked}`)}</p>`;
+  return `<p class="ws-set-price" data-ws-price="${p.price.amountKrw}" data-ws-checked-on="${a(p.price.checkedOn)}">${h(`${feedPriceText(p.price.amountKrw)}${checked}`)}</p>`;
 }
 
 /** 상품 한 칸(세트 행·후보·리스트 공용). CURATED 제목은 L7 이 있을 때만 링크. */
@@ -121,6 +121,21 @@ function rowAttrs(it: Pick<SetItemView, 'supplyItemId' | 'picked' | 'qty'>, open
   return attrs.join(' ');
 }
 
+/** 「이미 있어요」 보유 체크(세트 상세·구매 목록 행 공용) — 동작은 클라 S9(setupStore checks, 합계는 setTotals). */
+function ownedLine(it: SetItemView): string {
+  return `<p class="ws-set-owned"><label><input type="checkbox" name="owned" value="${a(it.supplyItemId)}" data-ws-owned="${a(it.supplyItemId)}"> ${h(COPY.set.owned)}</label> <span class="ws-t-meta">${h(COPY.set.ownedNote)}</span></p>`;
+}
+
+/** S9 런타임 강등용 훅 — 피드 후보가 있을 때만(없으면 속성 0, 기존 바이트 그대로). */
+function candAttrs(it: SetItemView): string {
+  return it.candidateFeedCount > 0 ? ` data-ws-cand-total="${it.candidateTotal}" data-ws-cand-feed="${it.candidateFeedCount}"` : '';
+}
+
+/** S9 setPicksAt 입력 — 피드 행을 쓴 세트만(없으면 속성 0). */
+function feedFreshAttr(v: ResolvedSetView): Record<string, string> {
+  return v.feedFreshMs !== null ? { 'data-ws-feed-fresh': String(v.feedFreshMs) } : {};
+}
+
 function setRow(t: TypeModel, it: SetItemView): string {
   const r = reqOf(t, it.supplyItemId);
   const head = `<h2 class="ws-set-row-item"><span class="ws-set-glyph" aria-hidden="true">${h(it.glyph)}</span>${h(it.itemName)}${it.qty > 1 ? ` × ${it.qty}` : ''}</h2>`;
@@ -141,7 +156,7 @@ function setRow(t: TypeModel, it: SetItemView): string {
   const cands =
     it.candidateTotal > 0
       ? [
-          '<details class="ws-set-cands">',
+          `<details class="ws-set-cands"${candAttrs(it)}>`,
           `<summary>${h(formatCopy(COPY.set.candidates, { n: it.candidateTotal }))}</summary>`,
           `<ul class="ws-set-cand-list">${it.candidates
             .map((c) => `<li class="ws-set-cand" data-ws-source="${c.source}">${productBody(t, r, c, `${t.id}/${it.supplyItemId} 후보`)}</li>`)
@@ -155,7 +170,7 @@ function setRow(t: TypeModel, it: SetItemView): string {
     head,
     `<div class="ws-set-product">${productBody(t, r, it.picked, `${t.id}/${it.supplyItemId}`)}</div>`,
     it.reason ? `<p class="ws-set-reason"><span class="ws-t-label">${h(COPY.set.reasonLabel)}</span> ${h(it.reason)}</p>` : '',
-    `<p class="ws-set-owned"><label><input type="checkbox" name="owned" value="${a(it.supplyItemId)}" data-ws-owned="${a(it.supplyItemId)}"> ${h(COPY.set.owned)}</label> <span class="ws-t-meta">${h(COPY.set.ownedNote)}</span></p>`,
+    ownedLine(it),
     cands,
     '</li>',
   ]
@@ -164,7 +179,7 @@ function setRow(t: TypeModel, it: SetItemView): string {
 }
 
 /** 합계 블록(보유 0 기준). 더할 가격이 없으면 금액 줄 0(0원 금지). */
-function totalsBlock(v: ResolvedSetView, withFilled: boolean): string {
+export function totalsBlock(v: Pick<ResolvedSetView, 'totals'>, withFilled: boolean): string {
   const tt = v.totals;
   return [
     '<div class="ws-set-summary" data-ws-set-summary>',
@@ -213,7 +228,7 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
   const aff = anyAffiliate(v);
   const buyHref = hrefOf(`${base(t)}/setup/${b.id}/buy`);
   const main = [
-    mainOpen(ctx, t.id, { 'data-ws-set': b.id, 'data-ws-tier': b.tier }, 'ws-set-page'),
+    mainOpen(ctx, t.id, { 'data-ws-set': b.id, 'data-ws-tier': b.tier, ...feedFreshAttr(v) }, 'ws-set-page'),
     `<h1>${h(t.pub.displayName)} · ${h(b.name)}</h1>`,
     `<p class="ws-set-purpose">${h(b.purpose)}</p>`,
     ...(generalInfoNote(t) ? [generalInfoNote(t)] : []),
@@ -295,7 +310,7 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
           .map((id) => {
             const it = at(id);
             const r = reqOf(t, id);
-            return `<li class="ws-set-row ws-set-row--picked" ${rowAttrs(it, index.get(id) ?? null)}><p class="ws-set-row-item">${h(it.itemName)}${it.qty > 1 ? ` × ${it.qty}` : ''}</p>${productBody(t, r, it.picked!, `${t.id}/${id} 구매 목록`)}</li>`;
+            return `<li class="ws-set-row ws-set-row--picked" ${rowAttrs(it, index.get(id) ?? null)}><p class="ws-set-row-item">${h(it.itemName)}${it.qty > 1 ? ` × ${it.qty}` : ''}</p>${productBody(t, r, it.picked!, `${t.id}/${id} 구매 목록`)}${ownedLine(it)}</li>`;
           })
           .join('\n')}\n</ul>`,
         '</section>',
@@ -315,7 +330,7 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
     description: COPY.set.payAtShop,
     crumbName: COPY.buy.title,
     main: [
-      mainOpen(ctx, t.id, { 'data-ws-set': b.id }, 'ws-buy-page'),
+      mainOpen(ctx, t.id, { 'data-ws-set': b.id, ...feedFreshAttr(v) }, 'ws-buy-page'),
       `<h1>${h(COPY.buy.title)}</h1>`,
       `<p class="ws-buy-set">${h(t.pub.displayName)} · ${h(b.name)}</p>`,
       ...(generalInfoNote(t) ? [generalInfoNote(t)] : []), // compliance C9-GENERAL: typeId 라우트마다 1회

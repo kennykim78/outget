@@ -710,11 +710,18 @@ ul.ws-vet-rows > li {
    시안의 36/40·66 크기는 토큰 체계 밖이라 가장 가까운 토큰 값으로(브리프 L16 개정 = D13). */
 .ws-context {
   display: flex;
+  flex-wrap: wrap; /* S8: 준비물 찾기 폼(flex-basis 100%)은 이름 행 아래 줄 */
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--ws-space-4);
   padding: var(--ws-space-8) 0 var(--ws-space-6);
   border-bottom: 1px solid var(--ws-line);
+}
+
+/* S8: flex-wrap 뒤에도 이름 칸과 [바꾸기]는 한 줄(이름 칸이 남는 폭을 차지). */
+.ws-context-text {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .ws-context-eyebrow {
@@ -1095,6 +1102,45 @@ ul.ws-bundles > li {
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface);
+}
+
+/* S8(05 §3.1): 홈 세트 카드 = 카드 전체가 세트 상세 링크(li 안쪽 여백까지 덮는다 — 누를 자리 = 카드 전체, ≥44). */
+.ws-bundle-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-height: var(--ws-touch);
+  margin: calc(-1 * var(--ws-space-4));
+  padding: var(--ws-space-4);
+  border-radius: var(--ws-radius-md);
+  color: var(--ws-ink);
+  text-decoration: none;
+}
+
+/* S8(05 §3.2, D-S14): 홈 B 컨텍스트 헤더 안 준비물 찾기 — 이름 행 아래 한 줄(입력 + 아웃라인 「찾기」). 섹션·카드 아님. */
+.ws-home-search {
+  display: flex;
+  flex-basis: 100%;
+  gap: var(--ws-space-2);
+  margin: 0;
+}
+
+.ws-home-search-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--ws-btn-h);
+  padding: 0 var(--ws-space-3);
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+  font: inherit;
+  font-size: var(--ws-type-body-size);
+}
+
+.ws-home-search .ws-btn {
+  flex: none;
 }
 
 .ws-bundle-glyph {

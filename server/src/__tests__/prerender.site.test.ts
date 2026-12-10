@@ -271,25 +271,25 @@ describe('(b) golden 체인 승격(메모리) → §4 전체 트리', () => {
     expect(sm).toContain(`${ORIGIN}/vet/${encodeURIComponent('서울-마포구')}</loc><lastmod>2026-09-28</lastmod>`);
   });
 
-  it('타입 홈 B(R4-2b): 컨텍스트 → now → bundles → spec → products → vet → save 순서(PRD US-003), ① 진행 숫자 없음(D18), 규격 숫자 = 엔진 minSpecFigure, 병원 레일 + /vet 링크', () => {
+  it('타입 홈 B(S8): 컨텍스트+검색 → bundles → now → spec → products → vet → save 순서, ① 진행 숫자 없음(D18), 규격 숫자 = 엔진 minSpecFigure, 병원 = 안내 + /vet 링크(레일 없음)', () => {
     const html = page('/hamster/golden');
-    const order = ['now', 'bundles', 'spec', 'products', 'vet', 'save'].map((s) => html.indexOf(`data-ws-section="${s}"`));
+    const order = ['bundles', 'now', 'spec', 'products', 'vet', 'save'].map((s) => html.indexOf(`data-ws-section="${s}"`));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(html).toContain('<h2 id="ws-sec-now-title" class="ws-t-display ws-home-sec-title">지금 필요한 것</h2>');
     expect(html).toContain('<p class="ws-t-body ws-muted ws-now-count">필수 준비를 먼저 확인해요</p>');
     // 여는 태그 속성(data-ws-answered="0")은 가시 텍스트가 아니므로 태그 끝 이후부터. ① 엔 진행·개수 숫자 0(이유 문장도 시드 why 첫 문장 — 이 시드엔 숫자 없음).
-    const now = html.slice(html.indexOf('>', order[0]) + 1, order[1]);
+    const now = html.slice(html.indexOf('>', order[1]) + 1, order[2]);
     expect(visibleText(now)).not.toMatch(/\d/);
     const spec = html.slice(order[2], order[3]);
     expect(spec).toContain('<span class="ws-spec-sec-value">100×50×50</span>');
     expect(spec).not.toContain('↑');
-    expect(html.slice(order[1], order[2])).toContain('data-ws-id="setupBundles#');
+    expect(html.slice(order[0], order[1])).toContain('data-ws-id="setupBundles#');
     expect(html.slice(order[3], order[4])).toContain('data-ws-id="curatedProducts#');
     const vet = html.slice(order[4], order[5]);
     expect(vet).toContain('href="/vet"');
     expect(vet).toContain('골든햄스터를 진료하는 병원');
-    expect(vet).toContain('data-ws-id="vetClinics#');
+    expect(vet).not.toContain('data-ws-id="vetClinics#');
     expect(html).toContain('data-ws-type="hamster-golden"');
     expect(html).toContain('준비한 내용을 이어서 볼까요?');
   });

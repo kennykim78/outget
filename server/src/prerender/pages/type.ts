@@ -1,7 +1,7 @@
 // 타입 홈 B(R4 시안 home_selected 톤 + PRD US-003 섹션 — 컨텍스트 헤더 + 지금·나중·처음 준비·규격·준비물·병원·저장) · 구성안(/setup)
 //   · 레이어 L4/L5/L7(부모 페이지 + 레이어 본문, UX §2.2).
 //   D18: ① 은 L3 이전 상태 — 숫자 없이 "필수 준비를 먼저 확인해요" + REQUIRED 항목 카드(neutral).
-import { PICK_PATH, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type WsPageData } from '../../engine/index.js';
+import { PICK_PATH, SET_TIERS, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type WsPageData } from '../../engine/index.js';
 import { affiliateDisclosureOn, renderableSearchLinks } from '../affiliate.js';
 import { COPY, formatCopy, objectParticle } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
@@ -28,7 +28,6 @@ import {
   railSection,
   sortVets,
   specLine,
-  vetCard,
   wsData,
   yearMonth,
   type Crumb,
@@ -83,10 +82,19 @@ function itemFor(t: TypeModel, itemId: string): ItemOf | undefined {
 /** 구성안 글리프(client home/BundleCard.tsx TIER_GLYPH 와 같은 표). */
 const TIER_GLYPH: Readonly<Record<string, string>> = { BUDGET: '\u{1F33F}', BALANCED: '☁', USED_MIX: '♻' };
 
-/** 구성안 카드 — client home/BundleCard.tsx 의 빈 저장소 출력(개수 = bundle.itemCount)과 같은 마크업. */
-function bundleCard(b: TypeModel['bundles'][number]): string {
+/**
+ * S8(05 spec §3.1·§4.1, D-S1·D-S3): 홈 B 세트 카드 = 노출 구성안 중 SET_TIERS(추천 → 가성비) 순, USED_MIX 제외.
+ *   client home/HomeB.tsx homeSetBundles 와 같은 규칙. 세트 상세 라우트(routes.ts SET_DETAIL)는 같은 구성안마다 생긴다(sets.ts).
+ */
+export function homeSetBundles<B extends { tier: string }>(bundles: readonly B[]): B[] {
+  return SET_TIERS.flatMap((tier) => bundles.filter((b) => b.tier === tier));
+}
+
+/** 구성안 카드 — client home/BundleCard.tsx 의 빈 저장소 출력(개수 = bundle.itemCount)과 같은 마크업. S8: 카드 전체가 세트 상세 링크. */
+function bundleCard(t: TypeModel, b: TypeModel['bundles'][number]): string {
   return [
     `<li class="ws-bundle" data-ws-id="setupBundles#${a(b.id)}" data-ws-tier="${a(b.tier)}">`,
+    `<a class="ws-bundle-link" href="${a(hrefOf(`${base(t)}/setup/${b.id}`))}">`,
     `<span class="ws-bundle-glyph" aria-hidden="true">${h(TIER_GLYPH[b.tier] ?? '')}</span>`,
     `<h3 class="ws-t-section">${h(b.name)}</h3>`,
     `<p class="ws-t-meta ws-muted">${h(b.purpose)}</p>`,
@@ -94,10 +102,23 @@ function bundleCard(b: TypeModel['bundles'][number]): string {
     b.estimatedRangeText
       ? `<p class="ws-range ws-t-meta ws-muted">${h(b.estimatedRangeText)}</p><p class="ws-range-note ws-t-meta ws-muted">${h(COPY.setup.priceNote)}</p>`
       : '',
+    '</a>',
     '</li>',
   ]
     .filter((x) => x !== '')
     .join('\n');
+}
+
+/** S8(05 spec §3.2, D-S14): 홈 B 컨텍스트 헤더 안 준비물 찾기 — JS 없이 GET /search?q=. client home/HomeSearch.tsx 와 같은 마크업. */
+export const HOME_SEARCH_INPUT_ID = 'ws-home-search-q';
+export function homeSearch(): string {
+  return [
+    `<form class="ws-home-search" role="search" action="/search" method="get">`,
+    `<label class="ws-visually-hidden" for="${HOME_SEARCH_INPUT_ID}">${h(COPY.search.label)}</label>`,
+    `<input id="${HOME_SEARCH_INPUT_ID}" class="ws-home-search-input" type="search" name="q" placeholder="${a(COPY.search.placeholder)}" maxlength="40" autocomplete="off">`,
+    `<button type="submit" class="ws-btn ws-btn--outline">${h(COPY.search.submit)}</button>`,
+    '</form>',
+  ].join('');
 }
 
 /** 타입 페이지 ws-data 병원 상한(D16) — ws-data ≤ 32KB 유지. */
@@ -132,10 +153,11 @@ function specTarget(t: TypeModel): { r: RequirementModel; figure: MinSpecFigure 
 
 /**
  * 타입 홈 본문(부모 페이지, R4 시안 home_selected 톤 · R4-2b PRD US-003 섹션 복원) — client home/HomeB.tsx 의 빈 저장소(2질문 전·내 케이지 없음·이메일 미연결)
- *   출력과 같은 태그·클래스·id·aria. 컨텍스트 헤더 → 지금 필요한 것(요약 카드 + 필수 항목 카드 neutral + 모바일 항목 링크 줄) → 나중에 필요한 것(NOT_NOW)
- *   → 처음 준비한다면(구성안 레일) → {용품} 규격 확인(엔진 minSpecFigure) → 기준에 맞는 준비물(상품 레일, 노출 순서 그대로 — 불변식 ③)
- *   → 병원(treats ∋ 타입 노출 병원 카드 레일, 0 이면 「확인된 병원이 아직 없어요」) → 저장 안내.
- *   PRD 순서(지금 → 처음 준비 → 준비물 → 병원 → 저장)는 지키고, R4 시안 섹션(나중에·규격)은 관련 섹션 뒤에 둔다. 데이터 없는 나중에·처음 준비·규격·준비물은 섹션 없음.
+ *   출력과 같은 태그·클래스·id·aria. 컨텍스트 헤더(+ S8 준비물 찾기 폼) → 처음 준비한다면(S8: 세트 카드 레일 맨 위, 05 §4.1 — K7 문서 개정 대기)
+ *   → 지금 필요한 것(요약 카드 + 필수 항목 카드 neutral + 모바일 항목 링크 줄) → 나중에 필요한 것(NOT_NOW)
+ *   → {용품} 규격 확인(엔진 minSpecFigure) → 기준에 맞는 준비물(상품 레일, 노출 순서 그대로 — 불변식 ③)
+ *   → 병원(S8 정리: /vet 지도 검색 안내 + 링크) → 저장 안내.
+ *   데이터 없는 나중에·처음 준비·규격·준비물은 섹션 없음.
  *   하이드레이션 후에만 동작하는 버튼(① 주 버튼 → L2)은 정적에서 같은 클래스의 링크(첫 필수 항목 L4 문서).
  */
 /**
@@ -146,7 +168,7 @@ export function generalInfoNote(t: Pick<TypeModel, 'pub'>): string {
   return t.pub.generalInfo ? `<p class="ws-t-meta ws-muted ws-context-note" data-ws-notice="general-info">${h(COPY.generalInfo.notice)}</p>` : '';
 }
 
-function typeMain(ctx: PageContext, m: SiteModel, t: TypeModel): string {
+function typeMain(ctx: PageContext, t: TypeModel): string {
   const required = t.requirements.filter((r) => r.pub.priority === 'REQUIRED');
   const later = t.requirements.filter((r) => r.pub.priority === 'NOT_NOW');
   const itemHref = (r: RequirementModel): string => hrefOf(`${base(t)}/supplies/${r.item.id}`);
@@ -219,15 +241,16 @@ function typeMain(ctx: PageContext, m: SiteModel, t: TypeModel): string {
         '</section>',
       ]
     : [];
-  // 처음 준비한다면 — 노출 구성안(검수 통과)만, 0 이면 섹션 없음(/setup 도 그때만 생성된다 — routes.ts).
-  const bundlesSection = t.bundles.length
+  // 처음 준비한다면 — S8(05 §4.1, D-S2): 컨텍스트 헤더 바로 아래로 옮긴 세트 카드 레일. 노출 구성안 중 SET_TIERS(추천 → 가성비)만,
+  //   카드 자체가 세트 상세 링크라 레일 아래 「구성안 자세히 보기」 링크는 없다(/setup 3안 비교 페이지는 그대로 생성 — routes.ts). 0 이면 섹션 없음.
+  const setBundles = homeSetBundles(t.bundles);
+  const bundlesSection = setBundles.length
     ? railSection({
         id: 'bundles',
         kind: 'bundle',
         tone: 'home',
         titleHtml: h(COPY.homeB.bundlesTitle),
-        foot: { label: COPY.setup.detailLink, href: hrefOf(`${base(t)}/setup`) },
-        items: t.bundles.map(bundleCard),
+        items: setBundles.map((b) => bundleCard(t, b)),
       })
     : '';
   // 기준에 맞는 준비물 — t.products = 요구사항 순서 × orderExposableProducts(규격 → 검수 → 선호, 미달 0 · VERIFIED 만) 그대로. 0 이면 섹션 없음.
@@ -256,35 +279,25 @@ function typeMain(ctx: PageContext, m: SiteModel, t: TypeModel): string {
         items: feedCards.map((c) => feedRailCard(t, c, ctx.feed as PageFeed)),
       })
     : '';
-  // 병원 — treats ∋ 타입 노출 병원(SLOT 은 로더가 건너뜀 → 허구 병원 0). 정적 링크는 /vet(하이드레이션 후 client 가 ?treats= — decisions 2026-11-10 M-2).
-  const vets = typeVets(m, t.id);
-  const typeNames = new Map(m.types.map((x) => [x.id, x.pub.displayName] as const));
+  // 병원 — S8 정리(S15 「병원은 지도 분리」와 맞춤): /vet 이 시·군·구 → 네이버 지도 검색 페이지가 되어 홈의 병원 카드 레일·「확인된 병원」 문장을 걷어낸다.
+  //   제목 + /vet 안내 한 줄(COPY.vet.searchLead) + /vet 링크만. 병원 데이터(ws-data vets)는 그대로 둔다(데이터 보존 — S15 와 같은 방침).
   const vetTitle = formatCopy(COPY.homeB.vetTitle, { animal: objectParticle(t.pub.displayName) });
-  const vetSection = vets.length
-    ? railSection({
-        id: 'vet',
-        kind: 'vet',
-        tone: 'home',
-        titleHtml: h(vetTitle),
-        lead: [COPY.homeB.vetLead, COPY.homeB.vetAsk],
-        foot: { label: COPY.homeB.vetLink, href: '/vet' },
-        items: vets.map((v) => vetCard(v, typeNames)),
-      })
-    : [
-        '<section class="ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">',
-        homeSecHead('ws-sec-vet-title', vetTitle, COPY.homeB.vetEmpty),
-        `<a class="ws-home-link" href="/vet">${h(COPY.homeB.vetLink)}${ARROW}</a>`,
-        '</section>',
-      ].join('\n');
+  const vetSection = [
+    '<section class="ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">',
+    homeSecHead('ws-sec-vet-title', vetTitle, COPY.vet.searchLead),
+    `<a class="ws-home-link" href="/vet">${h(COPY.homeB.vetLink)}${ARROW}</a>`,
+    '</section>',
+  ].join('\n');
   return [
     mainOpen(ctx, t.id, {}, 'ws-home-b'),
     `<section class="ws-context" data-ws-id="animalTypes#${a(t.id)}" aria-labelledby="ws-context-title">`,
     `<div class="ws-context-text"><p class="ws-t-meta ws-muted ws-context-eyebrow">${h(COPY.homeB.contextEyebrow)}</p><h1 id="ws-context-title" class="ws-t-display">${h(t.pub.displayName)}</h1>${generalInfoNote(t)}</div>`,
     `<a class="ws-context-change" data-ws-action="change-animal" href="${PICK_PATH}" aria-label="${a(COPY.nav.changeFriend)}">${h(COPY.homeB.change)}</a>`,
+    homeSearch(),
     '</section>',
+    bundlesSection,
     ...nowSection,
     ...laterSection,
-    bundlesSection,
     ...specSection,
     productsSection,
     mallSection,
@@ -591,7 +604,7 @@ export function renderTypePage(m: SiteModel, ctx: PageContext, t: TypeModel): Re
     head: renderHead(ctx, { title, description, crumbs, itemList: layer ? undefined : itemList }),
     body: [
       renderHeader(t.pub, navCurrent(ctx.route), data),
-      typeMain(ctx, m, t),
+      typeMain(ctx, t),
       aside ? `${SCRIM}\n${aside}` : '',
       // 362 N9: 피드 몰 링크가 그려진 변형도 고지 F(D-5). 피드 없는 기본 파일은 이전 판정 그대로.
       renderFooter(
