@@ -1,12 +1,14 @@
 # WithSmall (위드스몰) — 소동물·앵무새 사육 준비·구매·관리 오케스트레이션
 
+**승인 상태:** 기존 승인 기준 유지. 408-B 불변식 1·3·7 변경분은 승인 대기안이며, 문구 승인과 첫 ON 승인은 별개다.
+
 작은 반려동물(골든햄스터부터)을 처음 준비할 때 **무엇이 필요하고 무엇은 지금 필요 없는지를 종별 기준으로 먼저 결정해 주고**, 규격을 숫자로 판정하고, 기준에 맞는 준비물과 진료 병원까지 한곳에서 잇는 서비스. 정보 사이트도 쇼핑몰도 분양 플랫폼도 아니다 — **"겉은 서비스, 속은 도구."** Outget(지도 기반 아울렛 구매대행 보드)에서 피벗했다. Outget 문서는 `docs/legacy/outget/`.
 
-**권위 문서(동결·이 순서로 우선):**
-1. `docs/WithSmall-제품기획-v0.2.md` **v0.2.5** — 정의·불변식·데이터 모델·아키텍처·복구 순서 §7.4·백로그 §9
-2. `docs/planning-artifacts/PRD.md` **v1.3.2** — US-001~026 수용 기준, 부록 A(specSchema/minSpec/CompatibilityRule JSON), 부록 B(시드 공통 필드)
-3. `docs/planning-artifacts/UX-기획.md` **v2.3.2** — 상단 내비 + 상하 흐름 + 가로 레일 + 레이어(L1~L8), 반응형 3단, 홈 2종(미선택 4섹션 / 선택 컨텍스트 헤더+5섹션)
-4. `docs/planning-artifacts/디자인-브리프.md` v2.3.1 + `docs/design/`(디자인 시스템 토큰·마스코트·캔버스 보드 HTML) — 시각 규칙의 원본
+**권위 문서(기존 승인 기준 유지·이 순서로 우선, 아래 버전의 408-B 변경분은 승인 대기):**
+1. `docs/WithSmall-제품기획-v0.2.md` **v0.2.8** — 정의·불변식·데이터 모델·아키텍처·복구 순서 §7.4·백로그 §9
+2. `docs/planning-artifacts/PRD.md` **v1.4.3** — US-001~026 수용 기준, 부록 A(specSchema/minSpec/CompatibilityRule JSON), 부록 B(시드 공통 필드)
+3. `docs/planning-artifacts/UX-기획.md` **v2.4.4** — 상단 내비 + 상하 흐름 + 가로 레일 + 레이어(L1~L8), 반응형 3단, 홈 2종(미선택 4섹션 / 선택 컨텍스트 헤더+5섹션)
+4. `docs/planning-artifacts/디자인-브리프.md` v2.4.3 + `docs/design/`(디자인 시스템 토큰·마스코트·캔버스 보드 HTML) — 시각 규칙의 원본
 5. `docs/planning-artifacts/골든햄스터-콘텐츠-시드-v1.0.md` + `seed-draft/*.json` — 첫 동물 시드(DRAFT)
 6. `docs/planning-artifacts/이미지-소싱.md` · `베타-후기-수집.md` — 운영 절차
 
@@ -14,13 +16,13 @@
 
 ## 구조적 불변식 (매 변경에서 지킨다 — 제품기획 §2)
 
-1. **상품·외부 사이트 크롤링 금지.** 가격·규격·이미지를 자동 수집하지 않는다. 링크·검색 딥링크·제휴 API(약관 내)만. 이미지는 운영자가 사용권을 확인한 것만(`imageLicense`/`source`·`license` 기록).
+1. **상품·외부 사이트 크롤링 금지.** 가격·규격·이미지의 자동 수집은 금지한다. 현재 예외는 약관으로 허용된 표시 필드만 담아 이미 준비된 공식 API 피드 파일(`server/product-feed/*.json`)의 검증·정적 표시(허용 호스트 이미지 핫링크 포함)에 한한다. 빌드·서버·클라이언트의 외부 상품 API 호출은 0이며 금지한다. 운영자 생성 스크립트의 실호출·자동 갱신은 별도 승인 대상이며 이 개정이 승인하지 않는다. 페이지 크롤링 금지는 유지하며, 피드 이미지는 다운로드·재호스팅하지 않는다. 링크·검색 딥링크·제휴 API는 약관 범위에서만 쓴다. 이미지는 운영자가 사용권을 확인한 것만 쓰며, CuratedProduct·시드는 `imageLicense`/`source`·`license`, 피드는 `terms.checkedAt`/`displayFields`로 근거를 기록한다.
 2. **플랫폼은 입양자를 선별·매칭하지 않는다.** 재입양은 Phase 4+ 게시판+절차 도구까지. 동물 거래·분양·신청서 모델 없음.
-3. **최소 규격 미달 제품은 돈을 받아도 추천 영역에 넣지 않는다.** `CuratedProduct.meetsMinSpec`은 빌드 시 `specCheck`로 재계산, 불일치면 validate 실패. 노출 순서 규격 → 검수 → 선호 고정.
+3. **최소 규격 미달 제품은 돈을 받아도 추천 영역에 넣지 않는다.** `CuratedProduct.meetsMinSpec`은 빌드 시 `specCheck`로 재계산, 불일치면 validate 실패. 노출 순서 규격 → 검수 → 선호 고정. 몰 상품 피드는 최소 규격 규칙이 있으면 제목 허용 목록으로 필요한 값(조건 키 포함)을 모두 확인하고 최소 규격 판정이 OK인 행만 「표기 규격 통과」로 표시한다. 이는 실측·운영자 검수·CuratedProduct의 「○ 기준 충족」이 아니다. 불변식 7의 피드 체인 조건을 충족해도 최소 규격 규칙이 0개인 품목만 L4에서 「△ 규격 확인 필요」로 표시하며, 홈 레일에서는 제외한다.
 4. **플랫폼 자금 미보유.** 결제·에스크로·정산 코드 0.
 5. **의료 판단 금지.** "병원에 문의할 상황"까지만. 콘텐츠 린트 금지어: 괜찮다·안전하다·최저가·판매순·베스트·정확도·전문가 N명·회원가입·구매.
 6. **사육·법적 정보는 마스터 데이터가 결정.** `AnimalType(사용자 언어) → Taxon(법) → CareProfile(사육) → SupplyRequirement → SupplyItem`. 셋을 섞지 않는다. 최종값 계산은 `resolveRequirement` 한 곳(SupplyItem 기본 → SupplyRequirement → AnimalType.careOverrides).
-7. **콘텐츠는 출처·검수자 유형·검수일·상태를 갖는다.** VERIFIED만 노출. contentKind별 최소 검수 등급(SPEC/CARE ≥ EXPERIENCED_KEEPER, FOOD/HEALTH ≥ VET_PUBLISHED_SOURCE + 출처 2). **`AI_DRAFT`는 어떤 경우에도 VERIFIED가 될 수 없다.** 후기(Testimonial)는 `APPROVED ∧ verifiedUsage`만, 임의·AI 작성 금지. **예외(Kenny 11/22):** 「알뜰 꾸미기 팁」(`budgetTips`, `/{group}/{type}/tips`)은 REFERENCE 행 — 인터넷 글 링크(허용 호스트 목록)·요약을 보여 주며 검수자 없이 노출하되, 참조 ≥2곳(서로 다른 도메인)·위험 태그 주의 상자(「수의사가 확인하지 않은 참고 정보」)·최소 규격 기준 병기를 지킨다. 이 예외는 `budgetTips` 에만 적용(다른 파일의 `kind` 는 ERROR)하며 `AI_DRAFT`→VERIFIED 금지는 그대로다. **예외 2(Kenny 11/23·11/25, GENERAL_INFO 「일반 참고 정보」):** 코드에 고정한 6종(`hamster-robo`·`gerbil-mongolian`·`budgie`·`cockatiel`·`lovebird-peach`·`sun-conure`)의 체인 메타 네 가지(AnimalType·SupplyRequirement·SupplyItem·CareProfile)에 한해 `reviewStatus=GENERAL_INFO` 행을 검수 완료 없이 노출한다. contentKind 는 SPEC/CARE/FOOD/HEALTH 만(LEGAL 제외), FOOD/HEALTH 는 교차 확인 기록(`crossCheck`)과 출처 1곳 이상(https, Kenny 11/25: 영문 수의 기관 출처 인정 — 기관 선정은 사람이 확인)이 있어야 하고, 초안 작성일(`draftedAt`)부터 180일까지만 노출한다. 일반 참고 정보 행이 보이는 종의 종 페이지에는 「일반 참고 정보」 고지를 둔다. 상품·구성안·호환 규칙·Taxon·후기의 자체 메타는 이 등급이 될 수 없고, GENERAL_INFO 체인에 연결된 상품은 노출하지 않는다. 검수자·검수일은 비워 두며 VERIFIED 승격이 아니다. `AI_DRAFT`→VERIFIED 금지는 그대로다.
+7. **콘텐츠는 출처·검수자 유형·검수일·상태를 갖는다.** VERIFIED만 노출. contentKind별 최소 검수 등급(SPEC/CARE ≥ EXPERIENCED_KEEPER, FOOD/HEALTH ≥ VET_PUBLISHED_SOURCE + 출처 2). **`AI_DRAFT`는 어떤 경우에도 VERIFIED가 될 수 없다.** 후기(Testimonial)는 `APPROVED ∧ verifiedUsage`만, 임의·AI 작성 금지. **예외(Kenny 11/22):** 「알뜰 꾸미기 팁」(`budgetTips`, `/{group}/{type}/tips`)은 REFERENCE 행 — 인터넷 글 링크(허용 호스트 목록)·요약을 보여 주며 검수자 없이 노출하되, 참조 ≥2곳(서로 다른 도메인)·위험 태그 주의 상자(「수의사가 확인하지 않은 참고 정보」)·최소 규격 기준 병기를 지킨다. 이 예외는 `budgetTips` 에만 적용(다른 파일의 `kind` 는 ERROR)하며 `AI_DRAFT`→VERIFIED 금지는 그대로다. **예외 2(Kenny 11/23·11/25, GENERAL_INFO 「일반 참고 정보」):** 코드에 고정한 6종(`hamster-robo`·`gerbil-mongolian`·`budgie`·`cockatiel`·`lovebird-peach`·`sun-conure`)의 체인 메타 네 가지(AnimalType·SupplyRequirement·SupplyItem·CareProfile)에 한해 `reviewStatus=GENERAL_INFO` 행을 검수 완료 없이 노출한다. contentKind 는 SPEC/CARE/FOOD/HEALTH 만(LEGAL 제외), FOOD/HEALTH 는 교차 확인 기록(`crossCheck`)과 출처 1곳 이상(https, Kenny 11/25: 영문 수의 기관 출처 인정 — 기관 선정은 사람이 확인)이 있어야 하고, 초안 작성일(`draftedAt`)부터 180일까지만 노출한다. 일반 참고 정보 행이 보이는 종의 종 페이지에는 「일반 참고 정보」 고지를 둔다. 상품·구성안·호환 규칙·Taxon·후기의 자체 메타는 이 등급이 될 수 없고, GENERAL_INFO 체인에 연결된 상품은 노출하지 않는다. 검수자·검수일은 비워 두며 VERIFIED 승격이 아니다. `AI_DRAFT`→VERIFIED 금지는 그대로다. **예외 3(몰 상품 피드 한정):** 공식 API 피드 행은 CuratedProduct 검수 완료 상품과 별도 표시 자료로, 행 자체에 운영자 검수 메타를 붙이지 않는다. 연결된 AnimalType·SupplyRequirement·SupplyItem·CareProfile은 모두 VERIFIED·유효해야 하며, GENERAL_INFO 체인 상품은 피드에서도 노출 0이다(398 결정, 362 D-7 폐기). 피드 체인의 유효성은 빌드 기준일의 검수 유효기간 검사(`server/src/engine/exposure.ts`의 `freshAt`·`okMeta`·`strictChainOk`, 검수일부터 0~180일 포함)로 판단한다. SupplyItem.category가 FOOD·HEALTH인 품목은 제외하고, 운영자 확인 상품 영역 뒤 별도 블록에 표시하며 ○ 배지는 쓰지 않는다. 이 예외는 피드 행에만 적용하며 `AI_DRAFT`→VERIFIED 금지는 그대로다. 피드는 기본 꺼짐이며 빌드·런타임 활성화 조건(제품기획 §4.1)을 함께 충족하고 Kenny 승인 뒤에만 켠다.
 8. **실시간 위치 저장 안 함.** 시군구 텍스트 + 게시글 옵션 핀.
 
 ## 하네스: WithSmall delivery (다중 에이전트)
@@ -54,6 +56,7 @@
 **변경 이력:**
 | 날짜 | 변경 내용 | 대상 | 사유 |
 |------|----------|------|------|
+| 2026-11-30 | **408-B 문서 개정안:** 불변식 1·3·7의 몰 상품 피드 한정 문장, 권위 문서 버전 정합. 불변식 4 유지 | CLAUDE.md·제품기획·PRD·UX·브리프 | 398·399 결정 및 408-A 포함 코드 반영. 불변식 1·3·7 변경분은 승인 대기이며 문구 승인·첫 ON 승인은 별도. 보완: 준비된 피드 파일 검증·정적 표시 한정, 실호출·자동 갱신 별도 승인, 검수 유효기간·미확정 정책 구분 |
 | 2026-06-07~09 | Outget 하네스 구축·재배선·Epic 1~6 구현(상세는 `docs/legacy/outget/CLAUDE-outget.md`) | 전체 | — |
 | 2026-09-30 | **피벗: Outget → WithSmall.** 불변식을 제품기획 v0.2.3 §2로 교체. 기획 문서(제품기획·PRD v1.3·UX v2.3.1·브리프·시드 스펙·이미지/베타 절차) 작성, 디자인 시스템 v1.2·캔버스 v14를 `docs/design/`로 내보냄 | 문서·불변식·design | 분양 플랫폼은 법적으로 무리(동물판매업 알선·중개) → 사육 준비 오케스트레이션으로 정의 |
 | 2026-09-30 | **하네스 재배선(Outget→WithSmall) + 모델 등급제.** 오케스트레이터 `withsmall-build`(결정 권한 매트릭스·라운드 R0~R6), 에이전트 6→9(`design-liaison`·`small-dev`·`content-curator` 신설), opus/sonnet 등급 지정, 도구 스킬 내용 교체, `settings.json` 기본 모델 opus | .claude/*, CLAUDE.md | Kenny 판단 외 전부 자율 진행 요구. 코드 복구(§7.4)부터 Claude Code에서 일괄 진행 |
