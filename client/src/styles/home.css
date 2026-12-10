@@ -1122,12 +1122,14 @@ ul.ws-bundles > li {
 .ws-home-search {
   display: flex;
   flex-basis: 100%;
+  min-width: 0; /* 입력 고유 폭이 min-content 가 돼 좁은 화면·넓은 폰트에서 폼이 부모를 넘지 않게 */
   gap: var(--ws-space-2);
   margin: 0;
 }
 
 .ws-home-search-input {
   flex: 1;
+  width: 0;
   min-width: 0;
   height: var(--ws-btn-h);
   padding: 0 var(--ws-space-3);
