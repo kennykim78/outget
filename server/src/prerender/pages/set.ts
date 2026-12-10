@@ -31,7 +31,7 @@ import {
 } from './common.js';
 import { FEED_REL, badge as feedBadge, coupangOnly } from './feed.js';
 import { vetSearchUrl } from './misc.js';
-import { base, crumbsOf, generalInfoNote, searchBlock, tipListSection, tipsEntry, typeData } from './type.js';
+import { base, crumbsOf, generalInfoNote, tipListSection, tipsEntry, typeData } from './type.js';
 
 /** 세트 화면 제휴 고지 id(페이지당 1개). 피드 제휴 링크가 aria-describedby 로 잇는다. */
 const SET_AFF_NOTE_ID = 'ws-aff-set';
@@ -148,7 +148,7 @@ function setRow(t: TypeModel, it: SetItemView): string {
       head,
       photoTile(r.pub.photo, 'ws-set-photo'),
       `<p class="ws-set-empty">${h(COPY.set.emptySlot)}</p>`,
-      searchBlock(r),
+      plainSearch(r), // 제휴 링크는 L4·L7 에만(C10-AFF-OUT) — 세트 화면 빈자리는 제휴 코드 없는 일반 검색 링크
       `<p class="ws-set-all"><a href="${a(listHref)}">${h(formatCopy(COPY.set.candidatesAll, { item: it.itemName }))}</a></p>`,
       '</li>',
     ]
@@ -254,13 +254,8 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
     description: b.purpose,
     crumbName: b.name,
     main,
-    aff: aff || v.items.some((it) => it.picked === null && searchAffiliate(reqOf(t, it.supplyItemId))),
+    aff,
   });
-}
-
-/** 빈자리 검색 블록이 제휴 링크를 그렸는지(푸터 고지 F 판정 — searchBlock 과 같은 마크업 판정). */
-function searchAffiliate(r: RequirementModel): boolean {
-  return searchBlock(r).includes('data-ws-aff="note-a"');
 }
 
 /** /{slug}/setup/{id}/buy — 구매 목록(05 §4.3). 판매처 묶음 → 묶음 안 세트 순. 「다음 상품 열기」 1개(타이머 0). */

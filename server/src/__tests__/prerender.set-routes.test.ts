@@ -208,3 +208,26 @@ describe('알리 FEED 행 — 세트 상세·구매 목록 마크업은 빌드 �
     }
   });
 });
+
+describe('C10-AFF-OUT 회귀 — 제휴 맵을 메모리로 적용해도 세트 상세 빈자리 행은 제휴 링크 0', () => {
+  const plain = build(realSeed());
+  // 모든 준비물 검색어에 가짜 코드(메모리 전용, 파일·환경변수 0)를 건다.
+  const aff = new Map<string, { COUPANG: string }>();
+  for (const t of plain.model.types) for (const r of t.requirements) aff.set(r.pub.searchKeyword, { COUPANG: 'FAKE0001' });
+  const withAff = buildSite(realSeed(), { template: TEMPLATE, origin: 'http://localhost:3001', seedDigest: 'a'.repeat(64), asOf: AS_OF, affiliate: aff });
+  it('전제: 맵을 켜면 L4(supplies) 에는 제휴 링크가 실제로 나온다', () => {
+    const l4 = withAff.routes.filter((r) => /\/supplies\//.test(r.path)).map((r) => withAff.files.get(r.file)!);
+    expect(l4.some((html) => html.includes('data-ws-aff="note-a"'))).toBe(true);
+  });
+  it('세트 상세(/setup/{id}) 전부 — data-ws-aff·rel=sponsored·제휴 코드 0, 빈자리 일반 검색 링크는 유지', () => {
+    const sets = withAff.routes.filter((r) => /\/setup\/[^/]+$/.test(r.path) && withAff.files.get(r.file)!.includes('ws-set-page'));
+    expect(sets.length).toBeGreaterThan(0);
+    let empties = 0;
+    for (const r of sets) {
+      const html = mainOf(withAff.files.get(r.file)!);
+      expect(html, r.path).not.toMatch(/data-ws-aff=|sponsored|FAKE0001/);
+      empties += (html.match(/ws-set-row--empty/g) ?? []).length;
+    }
+    expect(empties).toBeGreaterThan(0);
+  });
+});
