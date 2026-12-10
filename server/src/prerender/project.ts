@@ -38,6 +38,7 @@ import {
   type PublicProduct,
   type PublicRequirement,
   type PublicTestimonial,
+  type SetProductView,
   type PublicVet,
   type ResolvedRequirement,
   type SeedBundle,
@@ -49,6 +50,7 @@ import {
   type SourceHint,
 } from '../engine/index.js';
 import { PRODUCT_IMAGE_ASSET_RE, PRODUCT_IMAGE_LICENSES_WITH_ASSET } from '../seed/validate-products.js';
+import type { SetModel } from './sets.js';
 
 /**
  * 상품 이미지 허용목록(SEC L6, R5 B3-2): 사용권 ∈ OWN_PHOTO·SELLER_PERMISSION·AFFILIATE_API(US-023) ∧ 운영자 자산 경로만.
@@ -143,6 +145,10 @@ export interface SiteModel {
   /** /credits 대상: 사용 가능 ∧ CC_BY·CC_BY_SA(저작자 표시 의무). */
   credits: CreditModel[];
   catalog: CatalogInput;
+  /** S7: 타입 id → 세트 상세 모델(sets.ts projectSets — SET_TIERS 순, resolveSetPicks 가 null 이 아닌 것만). 없으면 세트 라우트 0. */
+  sets?: ReadonlyMap<string, readonly SetModel[]>;
+  /** S7: `${typeId}|${itemId}` → 공용 리스트 CURATED 행(노출 순서 그대로). */
+  lists?: ReadonlyMap<string, readonly SetProductView[]>;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}/;

@@ -10,10 +10,11 @@ export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)?$/;
 export const RESERVED_FIRST_SEGMENTS: readonly string[] = [
   'supplies', 'vet', 'credits', 'save', 'pick', 'api', 'auth', 'assets', 'data', 'health', '404',
   'mascots', 'admin', // SEC-5 L-5: /mascots/{asset}.svg 정적 자산·/admin 서버 경로
+  'search', // S7: /search 준비물 찾기
 ];
 
 /** 둘째 세그먼트로 쓸 수 없는 값 — 타입 하위 라우트(/{type}/setup 등, SL05). */
-export const RESERVED_SECOND_SEGMENTS: readonly string[] = ['setup', 'supplies', 'check', 'products', 'tips'];
+export const RESERVED_SECOND_SEGMENTS: readonly string[] = ['setup', 'supplies', 'check', 'products', 'tips', 'list'];
 
 /** 비SLOT 병원 region: 한글 토큰 2~3개, 단일 공백 구분(D12 — URL 은 공백→'-' 후 percent-encode). */
 export const VET_REGION_RE = /^[가-힣]+( [가-힣]+){1,2}$/;

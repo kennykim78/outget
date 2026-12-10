@@ -29,8 +29,9 @@ import {
   tipReferenceUrlAllowed,
 } from './seed-exposure.mjs';
 
-const ROUTE_KINDS = new Set(['HOME', 'FAMILY', 'TYPE', 'SETUP', 'TIPS', 'SUPPLIES', 'SUPPLY_ITEM', 'SUPPLY_ITEM_TYPE', 'VET', 'VET_REGION', 'CREDITS', 'PRIVACY', 'SAVE', 'PICK', 'NOT_FOUND']);
-const TYPE_KINDS = new Set(['TYPE', 'SETUP', 'TIPS']);
+const ROUTE_KINDS = new Set(['HOME', 'FAMILY', 'TYPE', 'SETUP', 'TIPS', 'SUPPLIES', 'SUPPLY_ITEM', 'SUPPLY_ITEM_TYPE', 'VET', 'VET_REGION', 'CREDITS', 'PRIVACY', 'SAVE', 'PICK', 'SET_DETAIL', 'SET_BUY', 'ITEM_LIST', 'SEARCH', 'NOT_FOUND']);
+// S7: 세트 상세·구매 목록·공용 리스트는 타입 하위 라우트(typeId·slug 접두 필수). /search 는 타입 밖.
+const TYPE_KINDS = new Set(['TYPE', 'SETUP', 'TIPS', 'SET_DETAIL', 'SET_BUY', 'ITEM_LIST']);
 const WS_DATA_KEYS = { types: 'animalTypes', products: 'curatedProducts', bundles: 'setupBundles', vets: 'vetClinics', testimonials: 'testimonials' };
 const JSON_TEXT_SKIP = /^(id|slug|href|url|sourceUrl|path|catalogUrl|imageAsset|reviewerImage|seedDigest|file|item|@context|@type|@id|kind|provider|reviewerType|priority|orderHint|category|tier|verdict|reasonCodes|situation|linkedAction|group|imageLicense)$|Id$|Ids$|At$/;
 const TEXT_ATTRS = ['title', 'alt', 'aria-label', 'aria-description', 'placeholder'];
@@ -361,6 +362,9 @@ function checkRoutes(m, dist, ex, add) {
     if (r.productId !== undefined) {
       const ok = r.typeId !== undefined ? ex.productTypes.has(`${r.typeId}|${r.productId}`) : ex.ids.curatedProducts.has(r.productId);
       if (!ok) add('C3-OUT-ROUTE', 'FAIL', R, null, `${at}: 비노출 product ${L(r.productId)}`);
+    }
+    if ((r.kind === 'SET_DETAIL' || r.kind === 'SET_BUY') && (typeof r.bundleId !== 'string' || !ex.ids.setupBundles?.has(r.bundleId))) {
+      add('C3-OUT-ROUTE', 'FAIL', R, null, `${at}: 비노출·없는 구성안 ${L(r.bundleId)}`);
     }
     if (r.region !== undefined && !ex.vetRegions.has(r.region)) add('C3-OUT-ROUTE', 'FAIL', R, null, `${at}: 노출 병원 없는 지역 ${L(r.region)}`);
     if (r.kind === 'VET_REGION' && r.region === undefined) add('C3-OUT-ROUTE', 'FAIL', R, null, `${at}: VET_REGION 에 region 없음`);

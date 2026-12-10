@@ -40,11 +40,11 @@ import { feedBlockL4, feedLinksOn, feedRailCard, feedRailLead, type PageFeed } f
 
 const LINK_TEXT = { COUPANG: COPY.supplyLayer.findCoupang, NAVER: COPY.supplyLayer.findNaver } as const;
 
-function base(t: TypeModel): string {
+export function base(t: TypeModel): string {
   return `/${t.slug}`;
 }
 
-function crumbsOf(t: TypeModel): Crumb[] {
+export function crumbsOf(t: TypeModel): Crumb[] {
   const out: Crumb[] = [{ name: COPY.site.name, path: '/' }];
   if (t.family) {
     out.push({ name: familyName(t.family), path: `/${t.family}` });
@@ -309,7 +309,7 @@ function affNoteB(r: RequirementModel): string {
   return affiliateDisclosureOn(r.pub.searchLinks) ? affNote('b') : '';
 }
 
-function searchBlock(r: RequirementModel): string {
+export function searchBlock(r: RequirementModel): string {
   const links = renderableSearchLinks(r.pub.searchLinks);
   if (links.length === 0) {
     // R4-3(R4 시안 affiliate_candidates): 그릴 상인 링크(URL)가 0 → 비활성 상인 버튼 「상인 링크 준비 중」 1개(클라 SearchBlock 과 같은 판정).
@@ -536,7 +536,7 @@ export function specCheckTestimonials(m: Pick<SiteModel, 'testimonials'>, typeId
 }
 
 /** ws-data — types 는 노출 타입 전체(R4 A2(a)), 나머지는 이 타입의 것. */
-function typeData(m: SiteModel, t: TypeModel): WsPageData['data'] {
+export function typeData(m: SiteModel, t: TypeModel): WsPageData['data'] {
   return {
     // 359 D-2: 종 자리 사진은 이 타입 것만(다른 타입 pub.photos 는 뺀다).
     types: allTypes(m, t.id),
@@ -608,10 +608,12 @@ export function renderTypePage(m: SiteModel, ctx: PageContext, t: TypeModel): Re
 /** /{slug}/setup — 구성안 3안 상세(노출 번들 ≥ 1 일 때만 생성). */
 export function renderSetupPage(m: SiteModel, ctx: PageContext, t: TypeModel): RenderedPage {
   const crumbs = [...crumbsOf(t), { name: COPY.homeB.bundlesTitle, path: ctx.route.path }];
+  // S7(05 §4.2 끝): 세트 상세가 있는 안(SET_TIERS ∧ resolveSetPicks ≠ null)은 제목을 상세로 잇는다. 없으면 이전 마크업 그대로.
+  const detailOf = new Set((m.sets?.get(t.id) ?? []).map((s) => s.bundle.id));
   const cards = t.bundles.map((b) =>
     [
       `<section class="ws-bundle" data-ws-id="setupBundles#${a(b.id)}">`,
-      `<h2>${h(b.name)}</h2>`,
+      detailOf.has(b.id) ? `<h2><a href="${a(hrefOf(`${base(t)}/setup/${b.id}`))}">${h(b.name)}</a></h2>` : `<h2>${h(b.name)}</h2>`,
       `<p>${h(b.purpose)}</p>`,
       `<h3>${h(COPY.setup.itemsTitle)}</h3>`,
       `<ul>\n${b.itemIds

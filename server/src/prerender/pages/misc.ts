@@ -8,6 +8,7 @@ import {
   homeAExplainOf,
   homeARepType,
   homeAVetRows,
+  naverMapSearchUrl,
   type HomeAExplain,
   type LinkedAction,
   type WsPageData,
@@ -16,7 +17,6 @@ import { affiliateDisclosureOn } from '../affiliate.js';
 import { COPY, aliasWithParticle, formatCopy } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
 import type { SiteModel, TypeModel } from '../project.js';
-import { regionSegment } from '../routes.js';
 import {
   SCRIM,
   allTypes,
@@ -33,7 +33,6 @@ import {
   renderHead,
   renderHeader,
   sortVets,
-  vetCard,
   wsData,
   type Crumb,
   type PageContext,
@@ -546,56 +545,47 @@ export function renderSupplyItem(m: SiteModel, ctx: PageContext): RenderedPage {
 }
 
 /**
- * /vet — 지역 칩("전체" + 지역, aria-current) + 병원 카드, 0이면 빈 상태. /vet/{region} — 지역 병원(스펙33 §5.8, G-4).
- *   main[data-ws-vet-layout=map|list] 는 빌드 시 지도 키 존재 여부만(ctx.vetMap) — map 이면 빈 지도 블록을 예약한다.
- *   필터(진료 동물·야간·응급)·목록|지도 전환·제보 섹션은 하이드레이션 후(클라이언트). 좌표는 ws-data 에만.
- *   R4-6(R4 시안 hospital_list): 제목 → 방문 안내 한 줄 → 「지역 선택」 → 「{동물} 진료」 칩 → 목록, 병원 0 = 상태 머리 「확인된 병원이 아직 없어요」
- *   (클라이언트 StateBlock 과 같은 마크업 — 허구 병원·지도 예시 그림 0). 제목의 「{동물} 진료하는 병원」은 쿼리를 읽는 클라이언트만.
+ * S15 /vet · /vet/{region} — 「주변 병원·소동물 샵 찾기」(client vet/VetPage.tsx 와 같은 태그·클래스·id·문구, 하이드레이션 전후 동일).
+ *   시·군·구 텍스트 입력 + 네이버 지도 검색 딥링크 2개(engine naverMapSearchUrl, 새 창, 키 0 — 외부 요청 0).
+ *   불변식 ⑧: 위치 권한·현재 위치 0, 입력값 저장 0. /vet/{region} 은 지역 이름을 입력칸 처음 값과 링크 검색어에만 쓴다.
+ *   불변식 ⑤: 「병원에 문의」(COPY.vet.visitNote)까지만. 기존 병원 목록·지역 칩·필터·지도 블록은 그리지 않는다(데이터·라우트는 보존 —
+ *   ws-data vets 는 이전과 같다). 지도 키 유무(ctx.vetMap)와 관계없이 data-ws-vet-layout="list"(클라 고정값).
  */
+export const VET_REGION_INPUT_ID = 'ws-vet-region';
+
+/** 지역(앞뒤 공백 정리·연속 공백 1칸) + 검색어 → 네이버 지도 검색 URL(client vetSearchUrl 과 같은 규칙). */
+export function vetSearchUrl(region: string, query: string): string {
+  const r = region.trim().replace(/\s+/g, ' ');
+  return naverMapSearchUrl(r ? `${r} ${query}` : query);
+}
+
+/** 새 창 지도 링크(client VetPage link() 와 같은 마크업). */
+function vetSearchLink(href: string, label: string, variant: 'fill' | 'outline'): string {
+  return `<a class="ws-btn ws-btn--${variant}" href="${a(href)}" target="_blank" rel="noopener noreferrer">${h(label)}<span class="ws-visually-hidden">${h(` ${COPY.a11y.newWindow}`)}</span></a>`;
+}
+
 export function renderVet(m: SiteModel, ctx: PageContext): RenderedPage {
   const region = ctx.route.region;
   const vets = sortVets(region === undefined ? m.vets : m.vets.filter((v) => v.region === region));
-  const regions = [...new Set(m.vets.map((v) => v.region))].sort();
-  const typeNames = new Map(m.types.map((t) => [t.id, t.pub.displayName]));
-  const layout = ctx.vetMap === true ? 'map' : 'list';
-  const crumbs: Crumb[] = [HOME, { name: COPY.vet.title, path: '/vet' }];
+  const text = region ?? '';
+  const crumbs: Crumb[] = [HOME, { name: COPY.vet.searchTitle, path: '/vet' }];
   if (region !== undefined) crumbs.push({ name: region, path: ctx.route.path });
-  const cur = (on: boolean): string => (on ? ' aria-current="page"' : '');
-  const chips = regions.length
-    ? // P5 레인 E: 지역 칩 줄 = 라벨 행(p#ws-vet-regions-label) + ul[aria-labelledby]. 넘침 힌트·필터 줄은 클라이언트 전용.
-      `<div class="ws-vet-row ws-vet-row--regions"><div class="ws-vet-row-head"><p class="ws-vet-row-label" id="ws-vet-regions-label">${h(COPY.vet.regionsTitle)}</p></div><ul class="ws-region-chips" aria-labelledby="ws-vet-regions-label"><li><a href="/vet"${cur(region === undefined)}>${h(COPY.vet.all)}</a></li>${regions
-        .map((r) => `<li><a href="${a(hrefOf(`/vet/${regionSegment(r)}`))}"${cur(r === region)}>${h(r)}</a></li>`)
-        .join('')}</ul></div>`
-    : '';
-  // 조건(필터) 줄 = 클라이언트 VetPage 와 같은 마크업(초기 상태 = 필터 없음, aria-pressed=false). no-JS 에서 버튼은 비동작.
-  const usedTreats = new Set(vets.flatMap((v) => v.treats));
-  const chip = (label: string): string => `<button type="button" class="ws-filter-chip" aria-pressed="false">${h(label)}</button>`;
-  const filters = vets.length
-    ? `<div class="ws-vet-row ws-vet-row--filters"><div class="ws-vet-row-head"><p class="ws-vet-row-label" id="ws-vet-filters-label">${h(COPY.vet.filtersTitle)}</p></div><div class="ws-vet-filters" role="group" aria-labelledby="ws-vet-filters-label">${[
-        ...m.types.filter((t) => usedTreats.has(t.id)).map((t) => chip(formatCopy(COPY.vet.treatsChip, { name: t.pub.displayName }))),
-        chip(COPY.vet.night),
-        chip(COPY.vet.emergency),
-      ].join('')}</div></div>`
-    : '';
-  const main = [
-    `<h1>${h(region === undefined ? COPY.vet.title : formatCopy(COPY.vet.regionTitle, { name: region }))}</h1>`,
-    `<p class="ws-vet-note">${h(COPY.vet.visitNote)}</p>`, // K1: 병원 목록 근처에 항상 — R4-6 제목 바로 아래
-    chips,
-    filters,
-    vets.length
-      ? ''
-      : `<div class="ws-state ws-state--empty" data-ws-state-kind="empty"><h2 class="ws-state-title">${h(COPY.vet.emptyTitle)}</h2><p class="ws-state-body">${h(
-          region === undefined ? COPY.vet.emptyAll : COPY.vet.emptyRegion,
-        )}</p></div>`,
-    layout === 'map' && vets.length ? '<div class="ws-vet-map" aria-hidden="true"></div>' : '',
-    vets.length ? `<ul class="ws-vets">\n${vets.map((v) => vetCard(v, typeNames, 2)).join('\n')}\n</ul>` : '',
-  ];
+  // React 출력과 같게 요소 사이 공백 0(한 줄).
+  const search = [
+    '<div class="ws-vet-search">',
+    `<p class="ws-vet-search-field"><label for="${VET_REGION_INPUT_ID}">${h(COPY.vet.regionLabel)}</label><input id="${VET_REGION_INPUT_ID}" type="text" name="region" value="${a(text)}" placeholder="${a(COPY.vet.regionPlaceholder)}" autocomplete="off" maxlength="40"></p>`,
+    `<p class="ws-vet-search-links">${vetSearchLink(vetSearchUrl(text, COPY.vet.vetQuery), COPY.vet.vetLink, 'fill')}${vetSearchLink(vetSearchUrl(text, COPY.vet.shopQuery), COPY.vet.shopLink, 'outline')}</p>`,
+    `<p class="ws-vet-hint">${h(COPY.vet.searchPrivacy)}</p>`,
+    `<p class="ws-vet-hint">${h(COPY.vet.visitNote)}</p>`,
+    '</div>',
+  ].join('');
   return page(ctx, {
-    title: `${region ? `${region} · ` : ''}${COPY.vet.title}${COPY.site.titleSuffix}`,
-    description: vets.length ? COPY.vet.visitNote : COPY.vet.emptyAll,
+    title: `${region ? `${region} · ` : ''}${COPY.vet.searchTitle}${COPY.site.titleSuffix}`,
+    description: COPY.vet.searchLead,
     crumbs,
-    main: main.filter((x) => x !== ''),
-    mainAttrs: { 'data-ws-vet-layout': layout },
+    main: [`<h1>${h(COPY.vet.searchTitle)}</h1><p class="ws-vet-note">${h(COPY.vet.searchLead)}</p>${search}`],
+    mainAttrs: { 'data-ws-vet-layout': 'list' },
+    mainClass: 'ws-vet-page',
     data: { ...emptyData(), types: allTypes(m), vets },
   });
 }

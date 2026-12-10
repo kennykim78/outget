@@ -92,87 +92,41 @@ describe('타입 페이지 ws-data.vets(C-R5-6, D16)', () => {
   });
 });
 
-describe('/vet(G-4)', () => {
+describe('/vet(S15 — client VetPage 와 같은 「주변 병원·소동물 샵 찾기」)', () => {
   const s = promoted();
   s.vetClinics = [
     vet('vc-1', { night: true, emergency: false, treats: ['hamster-golden', 'hidden-species'] }),
     vet('vc-2', { region: '서울 강남구', verification: { status: 'VERIFIED', method: 'PHONE_CALL', verifiedAt: null, note: null } }),
   ];
   const list = build(s);
-  it('키 없음 → main[data-ws-vet-layout=list], 지도 블록 0 / vetMap → map + 빈 블록 예약(aria-hidden)', () => {
-    expect(html(list, '/vet')).toContain('data-ws-route="VET" data-ws-vet-layout="list"');
-    expect(html(list, '/vet')).not.toContain('ws-vet-map');
+  it('지도 키 유무와 관계없이 main[data-ws-vet-layout=list], 지도 블록 0', () => {
+    expect(html(list, '/vet')).toContain('<main id="main" class="ws-page ws-vet-page" data-ws-route="VET" data-ws-vet-layout="list">');
     const map = build(s, { vetMap: true });
-    expect(html(map, '/vet')).toContain('data-ws-vet-layout="map"');
-    expect(html(map, '/vet/서울-마포구')).toContain('<div class="ws-vet-map" aria-hidden="true"></div>');
+    for (const b of [list, map]) {
+      for (const p of ['/vet', '/vet/서울-마포구']) expect(html(b, p)).not.toContain('ws-vet-map');
+    }
+    expect(html(map, '/vet')).toContain('data-ws-vet-layout="list"');
   });
-  it('VetCard: 진료 동물 = 노출 타입 표시명만(원시 id 0), 확인 배지, 야간 칩(true 만), 전화 tel:, 길찾기 = naverMapSearchUrl(병원명 주소) 새 창', () => {
+  it('/vet/{region}: 지역 이름 = 입력 처음 값 + 검색어 앞(병원 카드·지역 칩·필터 0)', () => {
     const page = html(list, '/vet/서울-마포구');
-    const card = page.slice(page.indexOf('vetClinics#vc-1'), page.indexOf('</li>', page.indexOf('vetClinics#vc-1')));
-    expect(card).toContain(`${COPY.vet.treats}: 골든햄스터`);
-    expect(card).not.toContain('hidden-species');
-    expect(card).not.toContain('hamster-golden');
-    expect(card).toContain(`${COPY.vet.verifiedBadge} 2026.09`);
-    expect(card).toContain(`<span class="ws-chip">${COPY.vet.night}</span>`);
-    expect(card).not.toContain(COPY.vet.emergency);
-    expect(card).toContain('href="tel:021112222"');
-    // DR m-5: 버튼 라벨 = "전화"만, 번호는 aria-label + 주소 아래 meta 줄
-    const phone = card.match(/<p class="ws-vet-phone">([^<]+)<\/p>/);
-    expect(phone).not.toBeNull();
-    expect(card.indexOf('ws-vet-address')).toBeLessThan(card.indexOf('ws-vet-phone'));
-    expect(card).toContain(`aria-label="${COPY.vet.call} ${phone?.[1]}" data-ws-action="vet-call">${COPY.vet.call}</a>`);
-    const href = naverMapSearchUrl('병원 vc-1 서울 마포구 vc-1로 1').replace(/&/g, '&amp;');
-    expect(card).toContain(
-      `<a class="ws-btn ws-btn--outline" href="${href}" target="_blank" rel="noopener noreferrer nofollow" data-ws-action="vet-route">${COPY.vet.directions}<span class="ws-visually-hidden"> ${COPY.a11y.newWindow}</span></a>`,
-    );
-    expect(card.match(/data-ws-action="vet-route"/g)).toHaveLength(1);
-    expect(card).not.toMatch(/km|거리|진료 가능/);
-    expect(card).not.toContain(COPY.vet.reportedBadge);
+    expect(page).toContain('<input id="ws-vet-region" type="text" name="region" value="서울 마포구"');
+    expect(page).toContain(`href="${naverMapSearchUrl('서울 마포구 특수동물병원')}"`);
+    expect(page).toContain(`href="${naverMapSearchUrl('서울 마포구 소동물 용품점')}"`);
+    expect(page).toContain(`<h1>${COPY.vet.searchTitle}</h1>`);
+    expect(page).toContain('<title>서울 마포구 · 주변 병원·소동물 샵 찾기');
+    for (const x of ['ws-vets', 'ws-vet-filters', 'ws-region-chips', 'ws-vet-row', 'ws-filter-chip', 'tel:']) expect(page).not.toContain(x);
   });
-  it('verifiedAt 없으면 배지 생략(제보됨 배지 0, D15)', () => {
-    const page = html(list, '/vet/서울-강남구');
-    expect(page).not.toContain(COPY.vet.verifiedBadge);
-    expect(page).not.toContain(COPY.vet.reportedBadge);
-  });
-  it('조건 줄: 라벨 p#ws-vet-filters-label + group[aria-labelledby], 진료 동물·야간·응급 chip(aria-pressed=false)', () => {
+  it('위치 권한·좌표 0, 방문 안내(병원에 문의)까지만, 진료 가능 단정 0', () => {
     const page = html(list, '/vet');
-    expect(page).toContain(`<p class="ws-vet-row-label" id="ws-vet-filters-label">${COPY.vet.filtersTitle}</p>`);
-    expect(page).toContain('<div class="ws-vet-filters" role="group" aria-labelledby="ws-vet-filters-label">');
-    // R4-6: 진료 동물 칩 = 「{동물} 진료」(시안 「✓ 골든햄스터 진료」 — ✓ 는 선택 시 CSS).
-    expect(page).toContain('<button type="button" class="ws-filter-chip" aria-pressed="false">골든햄스터 진료</button>');
-    expect(page).toContain(`<button type="button" class="ws-filter-chip" aria-pressed="false">${COPY.vet.night}</button>`);
-    expect(page).toContain(`<button type="button" class="ws-filter-chip" aria-pressed="false">${COPY.vet.emergency}</button>`);
-  });
-  it('지역 칩: 전체 + 지역, 현재 aria-current, 지역 페이지 제목 템플릿', () => {
-    const all = html(list, '/vet');
-    expect(all).toContain(`<li><a href="/vet" aria-current="page">${COPY.vet.all}</a></li>`);
-    const mapo = html(list, '/vet/서울-마포구');
-    expect(mapo).toContain(`<li><a href="/vet">${COPY.vet.all}</a></li>`);
-    expect(mapo).toContain(`href="/vet/${encodeURIComponent('서울-마포구')}" aria-current="page">서울 마포구</a>`);
-    expect(mapo).toContain('<h1>서울 마포구 · 우리 동네 병원</h1>');
-    expect(mapo).toContain(COPY.vet.visitNote);
-  });
-  it('R4-6: 제목 바로 다음 = 방문 안내 한 줄(시안 원문), 그다음 「지역 선택」 줄 — 병원 목록보다 앞', () => {
-    expect(COPY.vet.visitNote).toBe('방문 전 진료 여부를 병원에 문의해 주세요.');
-    expect(COPY.vet.regionsTitle).toBe('지역 선택');
-    const page = html(list, '/vet');
-    expect(page).toContain(`</h1>\n<p class="ws-vet-note">${COPY.vet.visitNote}</p>`);
-    expect(page.indexOf('ws-vet-note')).toBeLessThan(page.indexOf('ws-vet-row--regions'));
-    expect(page.indexOf('ws-vet-row--regions')).toBeLessThan(page.indexOf('<ul class="ws-vets">'));
-    expect(page.match(/class="ws-vet-note"/g)).toHaveLength(1);
-    expect(page).not.toContain('ws-state--empty');
-  });
-  it('R4-6: 병원 0 → 상태 머리 h2 「확인된 병원이 아직 없어요」 + emptyAll, 허구 병원·지도·필터·지역 0', () => {
-    const s0 = promoted();
-    s0.vetClinics = [];
-    const page = html(build(s0), '/vet');
     const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'));
-    expect(main).toContain(
-      `<div class="ws-state ws-state--empty" data-ws-state-kind="empty"><h2 class="ws-state-title">${COPY.vet.emptyTitle}</h2><p class="ws-state-body">${COPY.vet.emptyAll}</p></div>`,
-    );
-    expect(COPY.vet.emptyTitle).toBe('확인된 병원이 아직 없어요');
-    for (const x of ['ws-vets', 'ws-vet-map', 'ws-vet-filters', 'ws-region-chips', 'vetClinics#', 'ws-vet-row']) expect(main).not.toContain(x);
     expect(main).toContain(COPY.vet.visitNote);
+    expect(main).toContain(COPY.vet.searchPrivacy);
+    expect(main).not.toMatch(/geolocation|latitude|longitude|km|거리|진료 가능/);
+  });
+  it('ws-data vets 는 이전과 같다(병원 데이터 보존 — 마크업에만 없음)', () => {
+    const page = html(list, '/vet/서울-마포구');
+    expect(page).toContain('vc-1');
+    expect(page).not.toMatch(/data-ws-id="vetClinics#/);
   });
 });
 

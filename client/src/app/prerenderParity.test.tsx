@@ -280,6 +280,11 @@ const CASES: Array<[RouteKind, string]> = [
   ['NOT_FOUND', '/404'],
   // 94 FE-privacy: /privacy 는 StaticMain 이 프리렌더 main 을 그대로 유지(차이 0).
   ['PRIVACY', '/privacy'],
+  // S15: /vet 서버 마크업 = client VetPage(시·군·구 입력 + 지도 검색 링크 2) — 하이드레이션 전후 차이 0.
+  ['VET', '/vet'],
+  ['VET_REGION', '/vet/서울-마포구'],
+  // S7: 새 라우트는 클라 StaticMain(서버 main 유지) — 동작은 S9.
+  ['SEARCH', '/search'],
 ];
 
 // ---- 허용 차이(레인 A 수용, _workspace/decisions.md 2026-10-13 레인 A 행) ----
@@ -321,6 +326,9 @@ const DWARF_CASES: Array<[RouteKind, string]> = [
   ['TYPE', '/hamster/dwarf/check/cage'],
   ['TYPE', '/hamster/dwarf/products/cp-dw-001'],
   ['TYPE', '/hamster/dwarf/supplies/sand-bath-box'],
+  // S7: 세트 상세·공용 리스트(StaticMain).
+  ['SET_DETAIL', '/hamster/dwarf/setup/sb-dwarf-balanced'],
+  ['ITEM_LIST', '/hamster/dwarf/list/cage'],
 ];
 
 describe('레인 T 프리렌더 ↔ 하이드레이션 main 골격', () => {

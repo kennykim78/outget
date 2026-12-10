@@ -195,6 +195,14 @@ const ymdOf = (ms: number): string => {
   return `${String(d.year).padStart(4, '0')}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 };
 
+/**
+ * S7: 공용 상품 리스트(/{slug}/list/{item})가 세트와 같은 행 모델을 쓰도록 CURATED 표시 모델만 연다.
+ *   노출 판정은 하지 않는다 — 호출부는 orderExposableProducts 를 통과한 상품(프리렌더 RequirementModel.products)만 넘긴다.
+ */
+export function curatedProductView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED'): SetProductView {
+  return curatedView(p, verdict);
+}
+
 function curatedView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED'): SetProductView {
   return {
     source: 'CURATED',

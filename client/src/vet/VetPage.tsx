@@ -4,7 +4,7 @@
 //   불변식 ⑤: 의료 판단 문구 0 — 안내는 「병원에 문의」(COPY.vet.visitNote)까지만.
 //   기존 병원 목록·지도·필터·제보(vets 데이터, VetMap, VetReportForm)는 화면에서 쓰지 않는다(데이터·모듈은 보존).
 //   /vet/{region} 은 그 지역 이름을 입력칸 처음 값으로만 채운다(URL 텍스트, 저장 아님).
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { naverMapSearchUrl, type WsPageData } from '@ws/engine';
 import { copyAt } from '../ui/copyText';
 import { VET_SEARCH_COPY as C } from './searchCopy';
@@ -22,9 +22,11 @@ export function vetSearchUrl(region: string, query: string): string {
   return naverMapSearchUrl(r ? `${r} ${query}` : query);
 }
 
+/** 지역 입력칸 id — 프리렌더 renderVet 와 같은 고정 값(페이지당 1개, 하이드레이션 전후 마크업 동일). */
+export const VET_REGION_INPUT_ID = 'ws-vet-region';
+
 export default function VetPage({ page }: VetPageProps) {
   const { kind, region } = page.route;
-  const uid = useId();
   const [text, setText] = useState(region ?? '');
   const newWindow = copyAt('a11y.newWindow');
   const visitNote = copyAt('vet.visitNote');
@@ -42,9 +44,9 @@ export default function VetPage({ page }: VetPageProps) {
       <p className="ws-vet-note">{C.lead}</p>
       <div className="ws-vet-search">
         <p className="ws-vet-search-field">
-          <label htmlFor={`${uid}-region`}>{C.regionLabel}</label>
+          <label htmlFor={VET_REGION_INPUT_ID}>{C.regionLabel}</label>
           <input
-            id={`${uid}-region`}
+            id={VET_REGION_INPUT_ID}
             type="text"
             name="region"
             value={text}

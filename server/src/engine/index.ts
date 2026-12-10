@@ -169,7 +169,7 @@ export {
 } from './set-picks.js';
 export type { CuratedOffer, OfferShop, SetPickFeedProvider, SetPickProductRef, SetPickRec, SetPickRefKind } from './set-picks.js';
 // S6 — 세트 상세·구매 목록 표시 모델(노출 판정은 exposure.ts 경유, 결제 0).
-export { SET_CANDIDATES_MAX, SET_TIERS, feedRowPickKey, resolveSetPicks, setPicksAt, setTotals } from './set-resolve.js';
+export { SET_CANDIDATES_MAX, SET_TIERS, curatedProductView, feedRowPickKey, resolveSetPicks, setPicksAt, setTotals } from './set-resolve.js';
 export type {
   ResolveSetPicksInput,
   ResolvedSetView,

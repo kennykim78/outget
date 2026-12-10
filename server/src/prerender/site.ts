@@ -13,6 +13,7 @@ import {
   type PublicFeedRailCard,
   type RouteKind,
   type SeedBundle,
+  type SetPickRec,
   type WsFeedData,
   type WsLayer,
   type WsPageData,
@@ -29,6 +30,8 @@ import { injectTemplate } from './template.js';
 import { COLOR_SCHEME_META, type PageContext, type RenderedPage } from './pages/common.js';
 import { renderCredits, renderFamily, renderHome, renderNotFound, renderPick, renderPrivacy, renderSave, renderSupplies, renderSupplyItem, renderVet } from './pages/misc.js';
 import { renderSetupPage, renderTipsPage, renderTypePage } from './pages/type.js';
+import { renderItemList, renderSearch, renderSetBuy, renderSetDetail } from './pages/set.js';
+import { projectSets } from './sets.js';
 
 export interface BuildSiteOptions {
   /** client/dist/index.html 원문(마커 2개). */
@@ -72,6 +75,11 @@ export interface BuildSiteOptions {
   productFeed?: ProductFeedInput;
   /** 01 plan D6(S4): 데모 픽스처 피드로 만든 비운영 빌드 → manifest.demoFixture true(compliance C10-FIXTURE 가 운영 dist 에서 FAIL). 기본 키 없음(바이트 불변). */
   demoFixture?: boolean;
+  /**
+   * S7 set-picks.json(validate SP00~SP08 통과분, cli.ts setPicksOf). 없으면 빈 목록 — 세트 상세는 그대로(빈자리 + 참고 범위),
+   *   구매 목록 라우트 0(서명 전). 세트 화면은 피드 없이 그린다(피드 변형 0 — 가정, 보고서 참조).
+   */
+  setPicks?: readonly SetPickRec[];
 }
 
 /** 294: /privacy 비노출 빌드의 #root 표식 — 클라이언트(client/src/app/privacyPage.ts)가 푸터·L8 처리방침 링크를 숨긴다. */
@@ -88,6 +96,7 @@ export interface ManifestRoute {
   itemId?: string;
   productId?: string;
   region?: string;
+  bundleId?: string;
   layer?: Exclude<WsLayer, null>;
 }
 
@@ -207,6 +216,14 @@ function render(m: SiteModel, ctx: PageContext, policy: PrivacyPolicy): Rendered
       return renderSave(m, ctx);
     case 'PICK':
       return renderPick(m, ctx);
+    case 'SET_DETAIL':
+      return renderSetDetail(m, ctx);
+    case 'SET_BUY':
+      return renderSetBuy(m, ctx);
+    case 'ITEM_LIST':
+      return renderItemList(m, ctx);
+    case 'SEARCH':
+      return renderSearch(m, ctx);
     case 'NOT_FOUND':
       return renderNotFound(m, ctx);
   }
@@ -219,6 +236,7 @@ function manifestRoute(r: RoutePlan): ManifestRoute {
   if (r.itemId !== undefined) out.itemId = r.itemId;
   if (r.productId !== undefined) out.productId = r.productId;
   if (r.region !== undefined) out.region = r.region;
+  if (r.bundleId !== undefined) out.bundleId = r.bundleId;
   if (r.layer) out.layer = r.layer;
   return out;
 }
@@ -228,6 +246,9 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
   const origin = normalizeOrigin(opts.origin);
   const siteIndexable = opts.indexable === true;
   const model = projectSite(seed, opts.asOf, opts.affiliate);
+  const ss = projectSets(seed, model, opts.asOf, opts.setPicks ?? []);
+  model.sets = ss.sets;
+  model.lists = ss.lists;
   const policy = opts.privacyPolicy ?? PRIVACY_POLICY;
   const privacyPage = privacyPagePublished(opts.production === true, policy);
   const routes = planRoutes(model, { privacyPage });

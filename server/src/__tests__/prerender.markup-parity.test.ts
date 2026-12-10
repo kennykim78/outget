@@ -237,23 +237,17 @@ describe('404 복귀 링크', () => {
   });
 });
 
-describe('/vet 지역 칩 줄(P5 레인 E)', () => {
-  it('p#ws-vet-regions-label + ul.ws-region-chips[aria-labelledby], aria-label 0', () => {
-    const s = promoted();
-    const b = build(s);
+describe('/vet 검색(S15 — client VetPage 와 같은 마크업)', () => {
+  it('label[for=ws-vet-region] + input#ws-vet-region(고정 id — 클라 VET_REGION_INPUT_ID), 지역 칩·병원 카드 0', () => {
+    const b = build(promoted());
     const page = html(b, '/vet');
-    if (b.model.vets.length === 0) return expect(page).not.toContain('ws-region-chips');
-    expect(page).toContain(`<p class="ws-vet-row-label" id="ws-vet-regions-label">${COPY.vet.regionsTitle}</p>`);
-    expect(page).toContain('<ul class="ws-region-chips" aria-labelledby="ws-vet-regions-label">');
-    expect(page).not.toMatch(/<ul class="ws-region-chips" aria-label=/);
+    expect(page).toContain(`<label for="ws-vet-region">${COPY.vet.regionLabel}</label><input id="ws-vet-region" type="text" name="region" value=""`);
+    for (const x of ['ws-region-chips', 'ws-vet-regions-label', '<li class="ws-vet"']) expect(page).not.toContain(x);
   });
 
-  it('병원 카드 제목 레벨(P3 D10): /vet = h2, 홈 B 레일 = h3', () => {
+  it('병원 카드 제목 레벨(P3 D10): 홈 B 레일 = h3', () => {
     const b = build(promoted());
     expect(b.model.vets.length).toBeGreaterThan(0);
-    const vetPage = html(b, '/vet');
-    expect(vetPage).toMatch(/<li class="ws-vet" data-ws-id="vetClinics#[^"]+">\n<h2>/);
-    expect(vetPage).not.toMatch(/<li class="ws-vet"[^>]*>\n<h3>/);
     const typePage = mainOf(html(b, '/hamster/golden'));
     if (typePage.includes('class="ws-vet"')) {
       expect(typePage).toMatch(/<li class="ws-vet" data-ws-id="vetClinics#[^"]+">\n<h3>/);

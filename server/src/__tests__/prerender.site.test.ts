@@ -103,8 +103,9 @@ describe('(a) 노출 0 시드(서명 전 기준 실시드 — 4 패킷 미서명
 
   it('고정 라우트(R4 D6: /credits 항상 noindex · 86 P8: /privacy 항상 색인)', () => {
     // 51 레인 A(K1): /pick 항상(noindex·sitemap 제외).
-    expect(paths(b)).toEqual(['/', '/supplies', '/vet', '/save', '/pick', '/credits', '/privacy', '/404']);
-    expect(b.routes.map((r) => r.kind)).toEqual(['HOME', 'SUPPLIES', 'VET', 'SAVE', 'PICK', 'CREDITS', 'PRIVACY', 'NOT_FOUND']);
+    // S7: /search 항상(noindex·sitemap 제외).
+    expect(paths(b)).toEqual(['/', '/supplies', '/search', '/vet', '/save', '/pick', '/credits', '/privacy', '/404']);
+    expect(b.routes.map((r) => r.kind)).toEqual(['HOME', 'SUPPLIES', 'SEARCH', 'VET', 'SAVE', 'PICK', 'CREDITS', 'PRIVACY', 'NOT_FOUND']);
     expect(b.routes.find((r) => r.kind === 'CREDITS')?.indexable).toBe(false);
     expect(b.routes.find((r) => r.kind === 'NOT_FOUND')?.file).toBe('404.html');
   });
@@ -136,13 +137,14 @@ describe('(a) 노출 0 시드(서명 전 기준 실시드 — 4 패킷 미서명
     expect(html).toContain('<div id="root" data-ws-prerendered="1">');
   });
 
-  it('/supplies 는 노출 카테고리만(0개 → 그룹 0, D-49)·링크 0·빈 상태, /vet 은 빈 상태 문구', () => {
+  it('/supplies 는 노출 카테고리만(0개 → 그룹 0, D-49)·링크 0·빈 상태, /vet 은 병원 0 이어도 지도 검색(S15)', () => {
     const sup = b.pages.find((x) => x.route.path === '/supplies')?.html as string;
     expect(sup).not.toContain('data-ws-category=');
     expect(sup).toContain(COPY.supplies.empty);
     expect(sup).not.toMatch(/href="\/supplies\//);
     const vet = b.pages.find((x) => x.route.path === '/vet')?.html as string;
-    expect(vet).toContain('전화로 확인한 병원을 준비하고 있어요');
+    expect(vet).toContain(COPY.vet.searchTitle);
+    expect(vet).toContain('<input id="ws-vet-region"');
   });
 
   it('공개 카탈로그·ws-data 모두 비어 있다(노출 0)', () => {
@@ -220,17 +222,21 @@ describe('(b) golden 체인 승격(메모리) → §4 전체 트리', () => {
       '/hamster',
       '/hamster/golden',
       '/hamster/golden/setup',
+      '/hamster/golden/setup/sb-syrian-budget', // S7 세트 상세(승격 픽스처에서 노출되는 SET_TIERS 안만 — set-picks 0 이라 /buy 없음)
       // 315 총괄 11/22: 실시드 팁은 검수 기록(summaryCheck·vetReview) null → /hamster/golden/tips 없음(308 의 +1 되돌림 — 팁 라우트는 prerender.tips 시험이 시험용 기록으로 본다)
       '/hamster/golden/supplies/cage',
       '/hamster/golden/check/cage',
+      '/hamster/golden/list/cage', // S7 공용 리스트(노출 요구사항마다)
       '/hamster/golden/supplies/wheel',
       '/hamster/golden/check/wheel',
+      '/hamster/golden/list/wheel',
       '/hamster/golden/products/cp-001',
       '/supplies',
       '/supplies/cage',
       '/supplies/cage/hamster-golden',
       '/supplies/wheel',
       '/supplies/wheel/hamster-golden',
+      '/search', // S7
       '/vet',
       '/vet/서울-마포구',
       '/save',
@@ -419,7 +425,7 @@ describe('(c) 같은 승격에서 type 만 DRAFT → 타입 라우트 0', () => 
   it('TYPE·SETUP·FAMILY·SUPPLY_ITEM* 라우트 없음, typeId 0', () => {
     expect(b.routes.filter((r) => ['FAMILY', 'TYPE', 'SETUP', 'SUPPLY_ITEM', 'SUPPLY_ITEM_TYPE'].includes(r.kind))).toEqual([]);
     expect(b.routes.filter((r) => r.typeId !== undefined)).toEqual([]);
-    expect(paths(b)).toEqual(['/', '/supplies', '/vet', '/vet/서울-마포구', '/save', '/pick', '/credits', '/privacy', '/404']);
+    expect(paths(b)).toEqual(['/', '/supplies', '/search', '/vet', '/vet/서울-마포구', '/save', '/pick', '/credits', '/privacy', '/404']);
     expect(b.catalog.animalTypes).toEqual([]);
     expect(b.catalog.supplyRequirements).toEqual([]);
   });

@@ -25,6 +25,10 @@ export function navCurrentFor(kind: RouteKind): NavCurrent {
     case 'FAMILY':
     case 'TYPE':
     case 'SETUP':
+    // S7: 세트 상세·구매 목록·공용 리스트는 동물 홈 하위(서버 pages/common.ts navCurrent 와 같은 표). /search 는 null.
+    case 'SET_DETAIL':
+    case 'SET_BUY':
+    case 'ITEM_LIST':
       return 'home';
     case 'SUPPLIES':
     case 'SUPPLY_ITEM':

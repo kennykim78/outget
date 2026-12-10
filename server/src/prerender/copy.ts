@@ -581,6 +581,76 @@ export const COPY = deepFreeze({
     /** 278(Kenny ORDERS §46-3): 하루 한도 초과(429 REPORT_DAILY_LIMIT) 정직한 안내. */
     reportDaily: sent('오늘 제보가 많아요, 내일 다시 보내 주세요'),
     reportInvalid: sent('입력한 내용을 다시 확인해 주세요'),
+    /**
+     * S15 「주변 병원·소동물 샵 찾기」(/vet · /vet/{region}) — 프리렌더 renderVet·client VetPage 공용(이전 client vet/searchCopy.ts).
+     *   시·군·구 텍스트 → 네이버 지도 검색 딥링크(engine naverMapSearchUrl). 위치 권한·입력 저장 0(불변식 ⑧), 의료 판단 0(⑤).
+     */
+    searchTitle: '주변 병원·소동물 샵 찾기',
+    searchLead: sent('사는 곳의 시·군·구를 적으면 네이버 지도에서 바로 찾아볼 수 있어요.'),
+    regionLabel: '시·군·구',
+    regionPlaceholder: '예: 서울 마포구',
+    searchPrivacy: sent('적은 지역은 저장하지 않아요. 현재 위치도 쓰지 않아요.'),
+    vetLink: '특수동물 병원 찾기',
+    shopLink: '소동물 용품점 찾기',
+    /** 네이버 지도 검색어(지역 뒤에 붙는다). 「분양·펫샵」 금지(D-S12, 불변식 ②). */
+    vetQuery: '특수동물병원',
+    shopQuery: '소동물 용품점',
+  },
+  /**
+   * S7 세트 상세·구매 목록·공용 리스트·검색(05 spec §2). 「세트」 낱말은 브리프 금지 목록(K7 개정 전)이라 쓰지 않는다 —
+   *   화면 제목은 시드 구성안 이름(bundle.name). 가격은 피드 행 단가만(운영자 offers.priceKrw 보류), 결제는 각 판매처(불변식 ④).
+   */
+  set: {
+    itemsFilled: '상품 담긴 품목 {n}/{total}',
+    total: '합계 {amount}',
+    totalUnknown: '가격 확인 필요 {n}개 제외',
+    finalDiffers: sent('최종 결제액과 다를 수 있어요'),
+    payAtShop: sent('결제는 각 판매처에서 해요'),
+    reasonLabel: '이 제품을 넣은 이유',
+    candidates: '다른 후보 {n}개',
+    candidatesAll: '{item} 전체 보기 ›',
+    owned: '이미 있어요',
+    ownedNote: '가진 것 · 합계에서 빠져요',
+    emptySlot: sent('아직 고른 상품이 없어요'),
+    goShop: '{shop}에서 보기',
+    toBuy: '구매 목록 보기',
+    priceNeeded: '가격 확인 필요',
+    fixtureBanner: sent('화면 시연용 예시 상품이 들어 있어요. 실제로 파는 상품이 아니에요'),
+    fixtureChip: '예시',
+    unsigned: sent('상품을 채우는 중이에요. 지금은 품목과 참고 범위만 보여 드려요'),
+    shops: { COUPANG: '쿠팡', NAVER: '네이버', ALIEXPRESS: '알리익스프레스' },
+  },
+  buy: {
+    title: '구매 목록',
+    openNext: '다음 상품 열기 {n}/{total}',
+    nextIs: '다음: {shop} · {item}',
+    allOpened: sent('모두 열었어요'),
+    restart: '처음부터 다시',
+    opened: '열어 봤어요',
+    shopHead: '{shop} · {n}개 · 소계 {amount}',
+    shopHeadNoPrice: '{shop} · {n}개',
+    emptyGroup: '아직 상품이 없는 품목',
+    unlinkedGroup: '판매처 링크가 없는 품목',
+    empty: sent('열 수 있는 상품이 아직 없어요'),
+    back: '{name} 보기 ›',
+  },
+  list: {
+    title: '{animal} {item}',
+    curatedHead: '운영자가 확인한 상품',
+    empty: sent('기준을 통과한 상품이 아직 없어요'),
+  },
+  search: {
+    title: '준비물 찾기',
+    label: '준비물 찾기',
+    placeholder: '준비물 이름으로 찾기',
+    submit: '찾기',
+    none: sent('「{q}」에 맞는 준비물을 찾지 못했어요'),
+    animalItems: '{animal} 준비물',
+  },
+  /** 세트 상세 맨 끝 「주변에서 찾기」 축약(05 spec §3.8) — 링크 문구·검색어는 COPY.vet 것 그대로. */
+  find: {
+    title: '주변에서 찾기',
+    note: sent('지도 검색 결과는 우리가 확인한 곳이 아니에요'),
   },
   supplies: {
     title: '용품으로 찾기',
@@ -790,12 +860,15 @@ export function allCopyStrings(opts: { sentencesOnly?: boolean } = {}): string[]
 }
 
 const TOKEN_RE = /\{([a-zA-Z]+)\}/g;
-const ALLOWED_TOKENS = new Set(['animal', 'n', 'total', 'alias', 'name', 'unit']);
+const ALLOWED_TOKENS = new Set(['animal', 'n', 'total', 'alias', 'name', 'unit', 'amount', 'shop', 'item', 'q']);
 
-/** `{animal}`·`{n}`·`{total}`(숫자)·`{alias}`·`{name}`·`{unit}`(단위 — 빈 문자열 허용) 토큰을 채운다. 미지 토큰·값 누락은 throw. 결과는 호출부가 escapeHtml. */
+/**
+ * `{animal}`·`{n}`·`{total}`(숫자)·`{alias}`·`{name}`·`{unit}`(단위 — 빈 문자열 허용) 토큰을 채운다. 미지 토큰·값 누락은 throw. 결과는 호출부가 escapeHtml.
+ *   S7: `{amount}`(feedPriceText 로 만든 금액 문자열)·`{shop}`(판매처 표시명)·`{item}`(용품 이름)·`{q}`(검색어) 추가.
+ */
 export function formatCopy(
   template: string,
-  vars: { animal?: string; n?: number; total?: number; alias?: string; name?: string; unit?: string },
+  vars: { animal?: string; n?: number; total?: number; alias?: string; name?: string; unit?: string; amount?: string; shop?: string; item?: string; q?: string },
 ): string {
   return template.replace(TOKEN_RE, (_m, name: string) => {
     if (!ALLOWED_TOKENS.has(name)) throw new Error(`copy: 알 수 없는 토큰 {${name}}`);

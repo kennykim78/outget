@@ -32,6 +32,7 @@ import {
 import { lintText } from '../seed/lint.js';
 import { BODY_MARKER, HEAD_MARKER } from './template.js';
 import { seoulToday } from '../config/dates.js';
+import { setPicksOf } from '../seed/validate-setpicks.js';
 
 // seoulToday 는 config/dates.ts 로 이동(277 B) — 기존 import 경로 호환용 재 export.
 export { seoulToday };
@@ -377,7 +378,7 @@ export async function runPrerenderCli(argv: readonly string[], io: PrerenderIo):
   try {
     // G-4: 지도 키는 존재 여부만 넘긴다(값은 프리렌더 산출물에 들어가지 않는다).
     const vetMap = (io.env.VITE_NAVER_MAP_CLIENT_ID ?? '').trim() !== '';
-    b = buildSite(asSeedBundle(raw), { template, origin, indexable, seedDigest: seedDigest(args.seedDir), asOf, mascots, vetMap, production, affiliate, productFeed, ...(fixtureGate.on ? { demoFixture: true } : {}) });
+    b = buildSite(asSeedBundle(raw), { template, origin, indexable, seedDigest: seedDigest(args.seedDir), asOf, mascots, vetMap, production, affiliate, productFeed, ...(fixtureGate.on ? { demoFixture: true } : {}), setPicks: setPicksOf(setPicks) });
   } catch (e) {
     io.stderr(`prerender: ${(e as Error).message}`);
     return 1;

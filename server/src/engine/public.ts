@@ -40,6 +40,12 @@ export const ROUTE_KINDS = [
   'SAVE',
   // K1(51 레인 A): /pick — 홈 셸 + L1(친구 선택) 정적 본문, noindex·sitemap 제외, canonical /.
   'PICK',
+  // S7(01 plan · 05 spec §4.2~4.4): /{slug}/setup/{bundleId} 상세 · …/buy 판매처별 목록 · /{slug}/list/{item} 공용 상품 리스트 · /search.
+  //   클라이언트는 정적 본문(StaticMain) — 세트 동작(보유 체크·다음 상품 열기)은 마크업 훅만(S9).
+  'SET_DETAIL',
+  'SET_BUY',
+  'ITEM_LIST',
+  'SEARCH',
   'NOT_FOUND',
 ] as const;
 export type RouteKind = (typeof ROUTE_KINDS)[number];

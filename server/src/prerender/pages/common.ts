@@ -137,6 +137,9 @@ export function navCurrent(route: Pick<RoutePlan, 'kind'>): NavCurrent {
     case 'FAMILY':
     case 'TYPE':
     case 'SETUP':
+    case 'SET_DETAIL':
+    case 'SET_BUY':
+    case 'ITEM_LIST':
       return 'home';
     case 'SUPPLIES':
     case 'SUPPLY_ITEM':
