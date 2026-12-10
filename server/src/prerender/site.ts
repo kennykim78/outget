@@ -70,6 +70,8 @@ export interface BuildSiteOptions {
    *   피드는 ws-data 에 싣지 않는다(C1) — 정적 JSON {slug}/feed/{item}(.noprice).json + feed-manifest.json(feed-out.ts).
    */
   productFeed?: ProductFeedInput;
+  /** 01 plan D6(S4): 데모 픽스처 피드로 만든 비운영 빌드 → manifest.demoFixture true(compliance C10-FIXTURE 가 운영 dist 에서 FAIL). 기본 키 없음(바이트 불변). */
+  demoFixture?: boolean;
 }
 
 /** 294: /privacy 비노출 빌드의 #root 표식 — 클라이언트(client/src/app/privacyPage.ts)가 푸터·L8 처리방침 링크를 숨긴다. */
@@ -97,6 +99,8 @@ export interface PrerenderManifest {
   mode: 'production' | 'development';
   /** 294: /privacy 를 내보내지 않은 빌드만 false(내보낸 빌드는 키 없음 — 기존 manifest 바이트 그대로). 기동 검사(config/env.ts)·compliance C9 가 읽는다. */
   privacyPage?: false;
+  /** 01 plan D6: 데모 픽스처 빌드만 true(그 밖은 키 없음). */
+  demoFixture?: true;
   routes: ManifestRoute[];
 }
 
@@ -262,6 +266,7 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
     indexable: siteIndexable,
     mode: opts.production === true ? 'production' : 'development',
     ...(privacyPage ? {} : { privacyPage: false as const }),
+    ...(opts.demoFixture === true && opts.production !== true ? { demoFixture: true as const } : {}),
     routes: routes.map(manifestRoute),
   };
   files.set(

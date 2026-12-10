@@ -16,7 +16,19 @@ import { seedDigest } from './digest.js';
 import { loadMascots } from './mascot.js';
 import { buildSite, type SiteBuild } from './site.js';
 import { FEED_MANIFEST_FILE, type ProductFeedInput } from './feed-out.js';
-import { DEFAULT_PRODUCT_FEED_DIR, feedGeneratedAt, feedRowsOf, feedSortsOf, loadProductFeeds, productFeedGate } from './product-feed.js';
+import {
+  DEFAULT_PRODUCT_FEED_DIR,
+  FIXTURE_FEED_PROVIDER,
+  FIXTURE_FEED_SUBDIR,
+  PRODUCT_FEED_FILES,
+  demoFixtureGate,
+  feedGeneratedAt,
+  feedRowsOf,
+  feedSortsOf,
+  loadProductFeeds,
+  parseFixtureFeedText,
+  productFeedGate,
+} from './product-feed.js';
 import { lintText } from '../seed/lint.js';
 import { BODY_MARKER, HEAD_MARKER } from './template.js';
 import { seoulToday } from '../config/dates.js';
@@ -250,6 +262,13 @@ export async function runPrerenderCli(argv: readonly string[], io: PrerenderIo):
   // 비운영은 기존 의미 그대로(미설정 → 기본값). 운영은 검사 통과 값(끝 슬래시 제거).
   const origin = production ? (explicitOrigin ?? '').trim().replace(/\/$/, '') : (explicitOrigin ?? DEFAULT_ORIGIN);
 
+  // 01 plan D6(S4): 데모 픽스처 피드는 비운영 전용 — 운영에서 WS_DEMO_FIXTURE=1 이면 입력 오류(시드·파일을 읽기 전에 멈춘다).
+  const fixtureGate = demoFixtureGate(io.env, production);
+  if (fixtureGate.problem !== null) {
+    io.stderr(`prerender: ${fixtureGate.problem}`);
+    return 2;
+  }
+
   // L-B(S-R4): 운영 빌드는 오늘(서울)만 — 과거·미래 --now 로 강등을 늦추지 못하게. 테스트·재현은 --allow-past-now.
   if (production && args.now !== null && !args.allowPastNow && args.now !== io.today()) {
     io.stderr(`prerender: NODE_ENV=production 에서 --now(${args.now}) 는 오늘(Asia/Seoul ${io.today()})만 — 의도한 재현이면 --allow-past-now`);
@@ -267,10 +286,10 @@ export async function runPrerenderCli(argv: readonly string[], io: PrerenderIo):
   }
 
   // D20 — 시드 검증 선행.
-  const { raw, issues, signatures } = readSeedDirRaw(args.seedDir);
+  const { raw, issues, signatures, setPicks } = readSeedDirRaw(args.seedDir);
   // --now = 시드 검증 기준일이자 노출 기준일(M-1 검수 나이). 산출물에는 쓰지 않는다.
   const asOf = args.now ?? io.today();
-  const res = validateSeed(raw, { now: asOf, strict: false, signatures });
+  const res = validateSeed(raw, { now: asOf, strict: false, signatures, setPicks });
   const errors = [...issues, ...res.errors];
   if (errors.length > 0) {
     for (const i of errors) io.stderr(formatIssue(i));
@@ -333,12 +352,32 @@ export async function runPrerenderCli(argv: readonly string[], io: PrerenderIo):
   } else if ((io.env.WS_PRODUCT_FEED ?? '').trim() !== '') {
     io.stderr(`prerender: 상품 피드 꺼짐(${feedGate.reason})`);
   }
+  // 01 plan D6(S4): 데모 픽스처(비운영 ∧ WS_DEMO_FIXTURE=1 만). 실제 피드 게이트는 운영 전용이라 둘이 함께 켜지지 않는다.
+  if (fixtureGate.on && productFeed === undefined) {
+    const fixturePath = join(args.productFeedDir, FIXTURE_FEED_SUBDIR, PRODUCT_FEED_FILES[FIXTURE_FEED_PROVIDER]);
+    try {
+      const buildAtMs = io.nowMs ? io.nowMs() : Date.now();
+      const feeds = [parseFixtureFeedText(readFileSync(fixturePath, 'utf8'), buildAtMs)];
+      productFeed = {
+        rows: feedRowsOf(feeds),
+        sorts: feedSortsOf(feeds),
+        generatedAt: feedGeneratedAt(feeds),
+        buildAtMs,
+        isTitleBanned: (t) => lintText(t).length > 0,
+      };
+      io.stderr(`prerender: 데모 픽스처 피드 켜짐(비운영, 행 ${feeds[0].rows.length}) — 운영 산출물에 쓰지 않는다`);
+    } catch (e) {
+      const msg = (e as { code?: string }).code === 'ENOENT' ? `데모 픽스처 켜짐인데 파일 없음: ${fixturePath}` : (e as Error).message;
+      io.stderr(`prerender: ${msg}`);
+      return 2;
+    }
+  }
 
   let b: SiteBuild;
   try {
     // G-4: 지도 키는 존재 여부만 넘긴다(값은 프리렌더 산출물에 들어가지 않는다).
     const vetMap = (io.env.VITE_NAVER_MAP_CLIENT_ID ?? '').trim() !== '';
-    b = buildSite(asSeedBundle(raw), { template, origin, indexable, seedDigest: seedDigest(args.seedDir), asOf, mascots, vetMap, production, affiliate, productFeed });
+    b = buildSite(asSeedBundle(raw), { template, origin, indexable, seedDigest: seedDigest(args.seedDir), asOf, mascots, vetMap, production, affiliate, productFeed, ...(fixtureGate.on ? { demoFixture: true } : {}) });
   } catch (e) {
     io.stderr(`prerender: ${(e as Error).message}`);
     return 1;

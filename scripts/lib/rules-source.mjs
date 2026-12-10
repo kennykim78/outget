@@ -19,6 +19,7 @@ import {
   ccLicenseOfUrl,
   dayNumber,
   isPhotoUsableRow,
+  offerUrlAllowed,
   photoSourceUrlAllowed,
   tipReferenceUrlAllowed,
 } from './seed-exposure.mjs';
@@ -83,11 +84,16 @@ export const DEV_SEARCH_CHECK_FILE = 'scripts/dev/check-search-keywords.mjs';
 //   2026-10-31(작업 247, 계획 243 K-1 — Kenny 승인 ORDERS §22-3): gitleaks 고정 버전 바이너리 설치 도구 한 파일만(개발 전용,
 //   CI·빌드·서버 비포함). 받는 것은 GitHub Releases 의 공식 아카이브 1개, 저장소 핀 sha256 검증 후에만 디스크에 쓴다.
 export const GITLEAKS_INSTALL_FILE = 'scripts/dev/install-gitleaks.mjs';
+//   2026-12-10(S2, 01 architect plan — 불변식 1: 운영자 dev 스크립트에서만 외부 호출): AliExpress Affiliate 공식 API transport 한 파일만
+//   (scripts/dev/gen-product-feed.mjs --live 가 import, 출력은 _workspace 시험 디렉터리 — server/product-feed 쓰기 0. CI·빌드·서버·클라 비포함).
+//   키 발급(K1)·약관 확인(K4)은 Kenny — 키·terms.checkedAt 없으면 호출 0.
+export const ALIEXPRESS_TRANSPORT_FILE = 'scripts/lib/shop-transport-aliexpress.mjs';
 const FETCH_HOST_ALLOW = Object.freeze({
   'api.resend.com': Object.freeze(['server/src/save/mail.ts']),
   'openapi.naver.com': Object.freeze([DEV_SEARCH_CHECK_FILE]),
   'api-gateway.coupang.com': Object.freeze([DEV_SEARCH_CHECK_FILE]),
   'github.com': Object.freeze([GITLEAKS_INSTALL_FILE]),
+  'api-sg.aliexpress.com': Object.freeze([ALIEXPRESS_TRANSPORT_FILE]),
 });
 /** ABS_URL_RE 매치 m(문자열 txt 안)이 허용목록 호출인가. */
 function fetchHostAllowed(rel, txt, m) {
@@ -1396,7 +1402,9 @@ function scanSeedFile(rel, text, ctx) {
       // 301·312: 팁 원문 링크는 budget-tips.json references[i].url 에만, 글 사이트 허용 목록(TIP_ARTICLE_HOSTS) ∧ 글 페이지 규칙(IP 리터럴·판매처·상품 경로·제휴 쿼리 거부) 통과분만.
       //   총괄 ORDERS 11/22 18:4x: summaryCheck.sources[i](원문 대조 기록 — 같은 행 참조 URL)도 같은 규칙.
       const tipRef = file === SEED_FILES.budgetTips && /^(?:references\[\d+\]\.url|summaryCheck\.sources\[\d+\])$/.test(n.path) && tipReferenceUrlAllowed(n.value);
-      if (/(?:https?|wss?|ftp):\/\//i.test(n.value) && !/(^|\.)source\[\d+\]\.url$/.test(n.path) && key !== 'sourceUrl' && !ccLicense && !tipRef) {
+      // 01 plan D3: 운영자 직접 입력 판매처 링크는 curated-products.json offers[i].url 에만, 판매처 허용 호스트(OFFER_HOSTS) 통과분만.
+      const offerRef = file === SEED_FILES.curatedProducts && /^offers\[\d+\]\.url$/.test(n.path) && offerUrlAllowed(n.value);
+      if (/(?:https?|wss?|ftp):\/\//i.test(n.value) && !/(^|\.)source\[\d+\]\.url$/.test(n.path) && key !== 'sourceUrl' && !ccLicense && !tipRef && !offerRef) {
         add('C1-SEEDURL', 'FAIL', rel, null, `${where} ${safeLabel(n.path)}: 외부 URL 은 source[].url·sourceUrl 에만(사진 licenseUrl 은 CC 증서만)`);
       }
       // C4-BANNED — 제외: id/url/sourceUrl/source.title/verifiedBy/slug, photos.query·scene

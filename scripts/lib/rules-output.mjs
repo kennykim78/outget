@@ -1,4 +1,4 @@
-// 산출물 규칙(client/dist) — C3-OUT-ID, C3-OUT-ROUTE, C3-OUT-SRC, C3-OUT-TAXON, C3-OUT-DRAFTSRC, C3-OUT-REVIEWMETA, C4-BANNED(산출물), C6-IMG(산출물), C8-OUT-SAFE, C9-PRIVACY, C9-TIPS, C9-GENERAL, C6-IMG-SPECIES.
+// 산출물 규칙(client/dist) — C3-OUT-ID, C3-OUT-ROUTE, C3-OUT-SRC, C3-OUT-TAXON, C3-OUT-DRAFTSRC, C3-OUT-REVIEWMETA, C4-BANNED(산출물), C6-IMG(산출물), C8-OUT-SAFE, C9-PRIVACY, C9-TIPS, C9-GENERAL, C6-IMG-SPECIES, C10-FIXTURE(01 plan D6 — 데모 픽스처 피드 산출물 0).
 //   + 시드 노출 규칙 C3-TAXON(scanSeedExposure, 산출물 유무와 무관).
 //   노출 판단은 seed-exposure.mjs(원시 시드 독립 재구현, D9)만 쓴다.
 //   C9-GENERAL: 고정 6종 중 시드+asOf 로 노출된 타입의 타입·프로필·노출 요구사항·용품에 GENERAL_INFO 가 있으면 고지 1회, 없으면 0회.
@@ -372,6 +372,42 @@ function checkRoutes(m, dist, ex, add) {
 }
 
 const OUT_TEXT_EXT = /\.(?:html?|m?js|cjs|json|xml|txt|css|webmanifest|svg|map)$/i;
+
+// ── 01 plan D6(S4) C10-FIXTURE: 데모 픽스처 피드가 배포 산출물에 섞이지 않는다 ─────────────
+//   ① manifest.demoFixture 키(WS_DEMO_FIXTURE=1 비운영 빌드 표지)가 있으면 FAIL.
+//   ② 픽스처 파일(server/product-feed/__fixture__/aliexpress.json)의 행 url·title 이 산출물 텍스트 파일 어디든 있으면 FAIL.
+//   픽스처 파일 형식(source FIXTURE·price null·imageUrl null·「예시」)은 소스 쪽 C10-FIXTURE(rules-affiliate.mjs checkFeedFiles)가 본다.
+export const FIXTURE_FEED_FILE = 'server/product-feed/__fixture__/aliexpress.json';
+/** 픽스처 행의 url·title(산출물 바늘). 파일 없음·무효 = [](형식 위반은 소스 규칙이 FAIL). */
+export function fixtureNeedles(root) {
+  const abs = join(root, ...FIXTURE_FEED_FILE.split('/'));
+  if (!existsSync(abs)) return [];
+  let doc;
+  try {
+    doc = JSON.parse(stripBom(readFileSync(abs, 'utf8')));
+  } catch {
+    return [];
+  }
+  if (!isObj(doc) || !Array.isArray(doc.rows)) return [];
+  const out = new Set();
+  for (const r of doc.rows) {
+    if (!isObj(r)) continue;
+    for (const k of ['url', 'title']) if (typeof r[k] === 'string' && r[k].trim().length >= 8) out.add(r[k]);
+  }
+  return [...out];
+}
+export function checkFixtureOut({ root, dist, m, all, add }) {
+  if (isObj(m) && Object.hasOwn(m, 'demoFixture')) {
+    add('C10-FIXTURE', 'FAIL', 'prerender-manifest.json', null, 'manifest.demoFixture — 데모 픽스처 피드 빌드(WS_DEMO_FIXTURE=1, 비운영)는 배포 산출물이 아니다');
+  }
+  const needles = fixtureNeedles(root);
+  if (needles.length === 0) return;
+  for (const abs of all.filter((f) => OUT_TEXT_EXT.test(f))) {
+    const text = readFileSync(abs, 'utf8');
+    const hit = needles.find((n) => text.includes(n) || text.includes(n.replace(/[&<>"']/g, (c) => HTML_ESC[c])));
+    if (hit !== undefined) add('C10-FIXTURE', 'FAIL', relPosix(root, abs), null, `데모 픽스처 피드 행(${L(hit.slice(0, 40))})이 산출물에 있다 — 픽스처는 WS_DEMO_FIXTURE=1 비운영 빌드 전용`);
+  }
+}
 /** C3-OUT-REVIEWMETA 바늘 — 시드 공통 필드 reviewBasis 와 그 값, 서명 매니페스트 키·파일명. */
 export const REVIEW_META_NEEDLES = Object.freeze(['reviewBasis', 'ROW_CHECKED', 'AI_RESEARCH_BULK', 'factHash', 'review-signatures']);
 /** C3-OUT-REVIEWMETA 데이터 산출물 바늘(356 단계 10) — 검수자 유형 AI_DRAFT(카탈로그 GENERAL_INFO 행 누출 점검). 코드 번들 제외. */
@@ -1198,6 +1234,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
   const routeFiles = new Set(routes.filter((r) => typeof r.file === 'string').map((r) => resolve(dist, r.file)));
   const all = walk(dist);
   checkPrivacy({ root, dist, m, routes, routeFiles, all, add });
+  checkFixtureOut({ root, dist, m, all, add });
   checkTips({ root, dist, routes, all, ex, add, seed });
   // 398 C2: 피드 변형 HTML(index.feed[-noprice].html)도 실제 제공 파일 — 기본 라우트와 같은 문맥으로 고지·종별 사진을 본다.
   const pageRoutes = [...routes, ...feedVariantRoutes({ root, dist, routes, all, add })];

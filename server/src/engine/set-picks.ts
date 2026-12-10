@@ -1,0 +1,86 @@
+// 세트 고르기(set-picks.json)·운영자 판매처 링크(CuratedProduct.offers) 공용 상수·순수 판정(01 architect plan D1·D3).
+//   시계·난수·I/O·네트워크 0. 노출 판정(exposure.ts)·규격 판정(spec-check.ts)은 이 파일을 import 하지 않는다 —
+//   여기는 형식(모양·호스트)만, 노출·규격 결정은 S6 resolveSetPicks 가 exposure 경로로 한다(불변식 3·7).
+//   providers.ts 를 import 하지 않는다(C10-AFF-IMPORT — 제휴 레지스트리와 분리).
+
+/** 세트 고르기 상품 참조 종류. CURATED = curated-products.json 행, FEED = 공식 API 피드 행(공급자+상품 식별자). */
+export const SET_PICK_REF_KINDS = Object.freeze(['CURATED', 'FEED'] as const);
+export type SetPickRefKind = (typeof SET_PICK_REF_KINDS)[number];
+
+/** FEED 참조 공급자 — engine/feed-types.ts FEED_PROVIDERS 와 같은 값(시험으로 패리티 고정). */
+export const SET_PICK_FEED_PROVIDERS = Object.freeze(['COUPANG', 'ALIEXPRESS'] as const);
+export type SetPickFeedProvider = (typeof SET_PICK_FEED_PROVIDERS)[number];
+
+/** 고른 이유 상한(글자 수, D1). */
+export const SET_PICK_REASON_MAX = 40;
+/** 수량 상한(정수 1~). */
+export const SET_PICK_QTY_MAX = 20;
+/** FEED productId 형식 — 공급자 상품 번호(영숫자·_·-), 값 자체는 표시하지 않는다. */
+export const SET_PICK_FEED_PRODUCT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export type SetPickProductRef =
+  | { kind: 'CURATED'; id: string }
+  | { kind: 'FEED'; provider: SetPickFeedProvider; productId: string };
+
+/** server/seed/set-picks.json 한 행(서명된 SetupBundle 행은 고치지 않는다 — D1). */
+export interface SetPickRec {
+  id: string;
+  bundleId: string;
+  supplyItemId: string;
+  productRef: SetPickProductRef;
+  qty: number;
+  /** 고른 이유 한 줄(≤ SET_PICK_REASON_MAX 자). */
+  reason: string;
+  /** 고른 사람(운영자). AI_DRAFT 표지는 validate SP05 ERROR(불변식 7). */
+  pickedBy: string;
+  /** YYYY-MM-DD. */
+  pickedAt: string;
+}
+
+// ── 운영자 판매처 링크(D3) ─────────────────────────────────────
+/** 판매처(운영자가 직접 확인해 입력 — 자동 수집 0, 불변식 1). */
+export const OFFER_SHOPS = Object.freeze(['COUPANG', 'NAVER', 'ALIEXPRESS'] as const);
+export type OfferShop = (typeof OFFER_SHOPS)[number];
+
+/**
+ *   상품 페이지 호스트만 — 제휴 리디렉터·단축 링크·검색 결과는 받지 않는다(제휴 링크는 PROVIDERS 경로, C10-AFF-HOST).
+ *   검색 결과·리디렉터·단축 URL 외 호스트는 받지 않는다.
+ */
+export const OFFER_HOSTS: Readonly<Record<OfferShop, readonly string[]>> = Object.freeze({
+  COUPANG: Object.freeze(['www.coupang.com']),
+  NAVER: Object.freeze(['smartstore.naver.com', 'brand.naver.com']),
+  ALIEXPRESS: Object.freeze(['ko.aliexpress.com', 'www.aliexpress.com']),
+});
+
+/** 가격 상한(원) — 오타 방어(형식 검사용, 표시·정렬 입력 아님). */
+export const OFFER_PRICE_MAX_KRW = 10_000_000;
+
+export interface CuratedOffer {
+  shop: OfferShop;
+  url: string;
+  /** 운영자가 확인한 가격(원) 또는 null. 정렬·노출 판정 입력 아님(불변식 3). */
+  priceKrw: number | null;
+  /** 가격 확인일 YYYY-MM-DD 또는 null(priceKrw 와 함께 null/비null). */
+  priceCheckedAt: string | null;
+}
+
+export const OFFER_KEYS = Object.freeze(['shop', 'url', 'priceKrw', 'priceCheckedAt'] as const);
+
+/** 판매처 링크 문제(없으면 null). https ∧ 자격증명·포트 없음 ∧ 호스트 정확 일치 ∧ 경로 있음. */
+export function offerUrlProblem(shop: unknown, url: unknown): string | null {
+  if (typeof shop !== 'string' || !(OFFER_SHOPS as readonly string[]).includes(shop)) return `shop 은 ${OFFER_SHOPS.join('·')} 중 하나`;
+  if (typeof url !== 'string') return 'url 은 문자열';
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return 'url 파싱 실패';
+  }
+  if (u.protocol !== 'https:') return 'https 만';
+  if (u.username !== '' || u.password !== '') return '사용자 정보(userinfo) 금지';
+  if (u.port !== '') return '포트 지정 금지';
+  const hosts = OFFER_HOSTS[shop as OfferShop];
+  if (!hosts.includes(u.hostname) || !url.startsWith(`https://${u.hostname}/`)) return `${shop} 허용 호스트(${hosts.join('·')}) 밖`;
+  if (u.pathname === '/' || u.pathname === '') return '상품 경로 없음(호스트만)';
+  return null;
+}

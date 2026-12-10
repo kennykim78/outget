@@ -210,7 +210,7 @@ describe('R07c 표본 — 접기 경계·폴백 경계(QA210 권장, 작업 215)
 //   골든 wheel 요구사항: 최소 diameterCm·surface, 권장 diameterCm(최소와 겹침) → 실시드에는 권장 전용 키가 없다.
 //   §1.1 재현을 위해 메모리 사본에만 권장 `silent eq true` 를 더한다(자리표시, 사실값 아님).
 describe('R07e — 최소·권장 키 혼합 && / ||', () => {
-  const BANNED = ['괜찮다', '안전하다', '최저가', '판매순', '베스트', '정확도', '회원가입', '구매'];
+  const BANNED = ['괜찮다', '안전하다', '최저가', '판매순', '베스트', '정확도', '회원가입'];
   const r07e = (s: RawSeed) => {
     const res = validateSeed(s, { now: NOW });
     const w = res.warnings.filter((i) => i.rule === 'R07e');

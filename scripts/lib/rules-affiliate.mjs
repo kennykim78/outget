@@ -1371,6 +1371,36 @@ export function feedImageOk(provider, url) {
   return u.protocol === 'https:' && u.port === '' && u.username === '' && (FEED_IMG_HOSTS[provider] ?? []).includes(u.hostname);
 }
 
+/** 01 plan D6: 데모 픽스처 피드(피드 디렉터리 상대). 서버 product-feed.ts FIXTURE_FEED_SUBDIR/aliexpress.json 과 같은 경로. */
+export const FIXTURE_FEED_NAME = '__fixture__/aliexpress.json';
+/** 픽스처 형식(독립 구현): 최상위 키는 실제 피드와 같고 provider ALIEXPRESS·source FIXTURE·terms.checkedAt null, 행마다 price null·imageUrl null·제목 「예시」·링크 형태. */
+export function checkFixtureFeedFile(rel, abs, add, bw) {
+  const bad = (msg) => add('C10-FIXTURE', 'FAIL', rel, null, msg);
+  let doc;
+  try {
+    doc = JSON.parse(stripBom(readFileSync(abs, 'utf8')));
+  } catch {
+    return bad(`픽스처 JSON 파싱 실패(${jsonErrorWhere(readFileSync(abs, 'utf8'))})`);
+  }
+  walkKeys(doc, '', (k) => {
+    if (FORBIDDEN_JSON_KEYS.has(k)) bad(`금지 키 ${L(k)}`);
+    if (feeName(k) || /수수료|affiliate|^sub[_-]?id$/i.test(k)) bad(`픽스처에 제휴·수수료 키 ${L(k)}`);
+  });
+  if (!exactKeySet(doc, FEED_TOP_KEYS)) return bad(`최상위 키는 ${FEED_TOP_KEYS.join('·')} 만`);
+  if (doc.provider !== 'ALIEXPRESS') bad('provider 는 ALIEXPRESS');
+  if (doc.source !== 'FIXTURE') bad('source 는 FIXTURE 만(실제 피드 OFFICIAL_API 와 구분)');
+  if (!isObj(doc.terms) || doc.terms.checkedAt !== null) bad('terms.checkedAt 은 null(픽스처는 약관 확인 기록이 아니다)');
+  if (!Array.isArray(doc.rows)) return bad('rows 배열 아님');
+  doc.rows.forEach((r, i) => {
+    const at = `rows[${i}]`;
+    if (!exactKeySet(r, FEED_ROW_KEYS)) return bad(`${at} 키는 ${FEED_ROW_KEYS.join('·')} 만`);
+    if (r.price !== null) bad(`${at}.price 는 null 만(픽스처 가격 0)`);
+    if (r.imageUrl !== null) bad(`${at}.imageUrl 은 null 만(픽스처 외부 이미지 0)`);
+    if (typeof r.title !== 'string' || !r.title.includes('예시')) bad(`${at}.title 에 「예시」 필수`);
+    else if (bw) for (const h of lintText(r.title, bw)) bad(`${at}.title 금지어 ${L(h.term)}`);
+    if (typeof r.url !== 'string' || !FEED_LINK_RES.ALIEXPRESS.test(r.url)) bad(`${at}.url 이 ALIEXPRESS 상품 링크 형태가 아니다`);
+  });
+}
 function checkFeedFiles(root, add, bw) {
   const dir = join(root, ...AFF_PATHS.feedDir.split('/'));
   if (!isDir(dir)) return;
@@ -1378,6 +1408,11 @@ function checkFeedFiles(root, add, bw) {
     const rel = relPosix(root, abs);
     const name = rel.slice(AFF_PATHS.feedDir.length + 1);
     const fail = (line, msg) => add('C11-FEED', 'FAIL', rel, line, msg);
+    // 01 plan D6(S4): 데모 픽스처 한 파일만 하위 폴더 허용 — 실제 피드 규칙 대신 픽스처 규칙(C10-FIXTURE)으로 잠근다.
+    if (name === FIXTURE_FEED_NAME) {
+      checkFixtureFeedFile(rel, abs, add, bw);
+      continue;
+    }
     if (!Object.hasOwn(FEED_FILES, name)) {
       fail(null, `피드 디렉터리에는 ${Object.keys(FEED_FILES).join('·')} 만(하위 폴더·다른 파일 0)`);
       continue;

@@ -33,7 +33,7 @@ const bySales = j('판', '매순');
 const best = j('베', '스트');
 const accuracy = j('정', '확도');
 const signup = j('회원', '가입');
-const purchase = j('구', '매');
+const purchase = j('할', '인'); // 구매·가성비는 금지어에서 제외됨(S1) — 2자 금지어 대표로 할인 사용
 const expert = j('전문', '가');
 
 // 25문장 코퍼스

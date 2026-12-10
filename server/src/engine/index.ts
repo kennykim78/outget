@@ -154,3 +154,17 @@ export { WS_WIRE_VERSION, WS_WIRE_VERSION_AFF, decodeWsPage, encodeWsPage, toWsP
 export type { WsPageWire, WsWireAff, WsWireRequirement, WsWireSource } from './ws-wire.js';
 /** K1(51 레인 A): 친구 선택 정적 URL — 홈 A 부모 + L1 정적 본문(noindex·sitemap 제외). client shell/pickLink.ts PICK_PATH 와 같은 값. */
 export const PICK_PATH = '/pick';
+// 01 plan D1·D3 — 세트 고르기(set-picks.json)·운영자 판매처 링크(offers) 형식 상수·판정(노출 판정 아님).
+export {
+  OFFER_HOSTS,
+  OFFER_KEYS,
+  OFFER_PRICE_MAX_KRW,
+  OFFER_SHOPS,
+  SET_PICK_FEED_PRODUCT_ID_RE,
+  SET_PICK_FEED_PROVIDERS,
+  SET_PICK_QTY_MAX,
+  SET_PICK_REASON_MAX,
+  SET_PICK_REF_KINDS,
+  offerUrlProblem,
+} from './set-picks.js';
+export type { CuratedOffer, OfferShop, SetPickFeedProvider, SetPickProductRef, SetPickRec, SetPickRefKind } from './set-picks.js';

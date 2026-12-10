@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { SeedBundle } from '../engine/types.js';
 import { asSeedBundle, Collector, SEED_FILES, SEED_KEYS, type Issue, type RawSeed } from './common.js';
 import { SIGNATURE_FILE, type SignatureInput } from './signatures.js';
+import { SET_PICKS_FILE, type SetPicksInput } from './validate-setpicks.js';
 
 export { asSeedBundle };
 
@@ -13,6 +14,8 @@ export interface SeedReadResult {
   issues: Issue[];
   /** 서명 매니페스트(review-signatures.json). 없음 = { missing: true } → validateSeed G01. 파싱 실패는 issues(G01). */
   signatures: SignatureInput;
+  /** 01 plan D1: set-picks.json. 없음 = { missing: true }(고른 상품 0). 파싱 실패는 issues(SP00). */
+  setPicks: SetPicksInput;
 }
 
 export function readSeedDirRaw(dir: string): SeedReadResult {
@@ -46,7 +49,18 @@ export function readSeedDirRaw(dir: string): SeedReadResult {
       signatures = { missing: false, data: [] };
     }
   }
-  return { raw, issues: out.issues, signatures };
+  let setPicks: SetPicksInput = { missing: true };
+  const pickPath = join(dir, SET_PICKS_FILE);
+  if (existsSync(pickPath)) {
+    try {
+      const text = readFileSync(pickPath, 'utf8');
+      setPicks = { missing: false, data: JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text) };
+    } catch (e) {
+      out.error('SP00', null, null, SET_PICKS_FILE, `JSON 파싱 실패: ${(e as Error).message}`);
+      setPicks = { missing: false, data: [] };
+    }
+  }
+  return { raw, issues: out.issues, signatures, setPicks };
 }
 
 /** 계획 §B 시그니처: 읽기 실패·누락이 있으면 throw. 내용 검증은 하지 않는다(validateSeed 사용). */
