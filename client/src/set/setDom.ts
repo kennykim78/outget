@@ -107,7 +107,7 @@ function fromHtml(html: string): Element {
   return t.content.firstElementChild as Element;
 }
 
-const unknownPriceHtml = `<p class="ws-t-meta ws-set-price ws-set-price--unknown">${esc(COPY.set.priceNeeded)}</p>`;
+const unknownPriceHtml = `<p class="ws-t-meta ws-set-price ws-set-price--unknown"><span class="ws-glyph" data-ws-glyph="check" aria-hidden="true">△</span>${esc(COPY.set.priceNeeded)}</p>`;
 
 /**
  * 런타임 강등(엔진 setPicksAt): 가격 만료 → FEED 가격 줄을 「가격 확인 필요」로, 피드 만료·미래 → FEED 상품을 빼고 빈자리로.

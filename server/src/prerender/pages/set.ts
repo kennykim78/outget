@@ -4,7 +4,7 @@
 //   구매 목록은 판매처 묶음 + 「다음 상품 열기 1/N」 한 개씩(타이머 0 — 동작은 클라 S9, 여기서는 data-* 훅만).
 //   결제·장바구니·담기 0(불변식 4). 위치 0(불변식 8): 주변 찾기는 지역 없는 네이버 지도 검색 링크만.
 //   ws-data 키는 6개 고정(C3-OUT-ID) — 세트 모델은 ws-data 에 싣지 않고 마크업 data-* 로만 둔다.
-import { feedCheckedParts, feedPriceText, specLine, type ResolvedSetView, type SetItemView, type SetProductView, type SetShop } from '../../engine/index.js';
+import { buildSearchLinks, feedCheckedParts, feedPriceText, figureValueText, minSpecFigure, specLine, type ResolvedSetView, type SetItemView, type SetProductView, type SetShop } from '../../engine/index.js';
 import { COPY, feedCheckedText, formatCopy } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
 import type { RequirementModel, SiteModel, TypeModel } from '../project.js';
@@ -12,7 +12,9 @@ import { listKey, type SetModel } from '../sets.js';
 import {
   affNote,
   allTypes,
+  externalLink,
   emptyData,
+  glyphSpan,
   hrefOf,
   imageTile,
   mainOpen,
@@ -75,7 +77,7 @@ function openerLink(p: SetProductView, where: string, label: string): string {
 
 function priceLine(p: SetProductView): string {
   if (p.fixture) return '';
-  if (p.price === null) return `<p class="ws-t-meta ws-set-price ws-set-price--unknown">${h(COPY.set.priceNeeded)}</p>`;
+  if (p.price === null) return `<p class="ws-t-meta ws-set-price ws-set-price--unknown">${glyphSpan('check')}${h(COPY.set.priceNeeded)}</p>`;
   const parts = feedCheckedParts(p.price.checkedOn);
   const checked = parts ? ` · ${feedCheckedText(parts.month, parts.day)}` : '';
   return `<p class="ws-set-price" data-ws-price="${p.price.amountKrw}" data-ws-checked-on="${a(p.price.checkedOn)}">${h(`${feedPriceText(p.price.amountKrw)}${checked}`)}</p>`;
@@ -343,6 +345,15 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
   });
 }
 
+/** 리스트 끝 보조 「이 조건으로 찾기」 — buildSearchLinks 를 제휴 코드 없이 호출해 일반 검색 링크(쿠팡·네이버)만. 고지 0(제휴 링크 없음). 검색어 없으면 생략. */
+function plainSearch(r: RequirementModel): string {
+  const kw = r.pub.searchKeyword;
+  const text = { COUPANG: COPY.supplyLayer.findCoupang, NAVER: COPY.supplyLayer.findNaver } as const;
+  const links = buildSearchLinks(kw).flatMap((l) => (l.kind === 'SEARCH' && (l.provider === 'COUPANG' || l.provider === 'NAVER') ? [externalLink(l.href, text[l.provider])] : []));
+  if (links.length === 0) return '';
+  return ['<div class="ws-search">', `<h3>${h(COPY.supplyLayer.findWithCondition)}</h3>`, `<p>${h(COPY.supplyLayer.searchKeyword)}: <span class="ws-keyword">${h(kw)}</span></p>`, ...links, '</div>'].join('\n');
+}
+
 /** /{slug}/list/{item} — 공용 상품 리스트(05 §4.4): 최소 규격 → 운영자 확인 상품(규격→검수→선호 순) → 조건 검색. */
 export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
   const t = typeOf(m, ctx);
@@ -354,17 +365,26 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     return text === null ? [] : [`<li>${h(text)}${x.reason ? ` — ${h(x.reason)}` : ''}</li>`];
   });
   const title = formatCopy(COPY.list.title, { animal: t.pub.displayName, item: r.item.name });
-  // 제휴 링크·고지 a 는 L4/L7 에만 둔다(prerender.affiliate-toggle) — 목록 페이지는 검색 블록을 생략한다.
+  // 제휴 링크·고지 a 는 L4/L7 에만 둔다(prerender.affiliate-toggle) — 목록 페이지의 「이 조건으로 찾기」는 제휴 코드 없는 일반 검색 링크만(항상 같은 출력).
+  const fig = minSpecFigure(r.item.specSchema, r.pub.minSpec);
+  const figureLine = fig
+    ? [
+        `<p class="ws-list-base"><span class="ws-t-meta">${h(fig.base ? formatCopy(COPY.list.minBase, { name: fig.base }) : COPY.list.minOnly)}</span> <span class="ws-t-spec-lg ws-list-figure">${h(`${figureValueText(fig)}${fig.unit}`)}</span></p>`,
+        `<p class="ws-list-check"><a href="${a(hrefOf(`${base(t)}/check/${r.item.id}`))}">${h(formatCopy(COPY.list.checkMine, { item: r.item.name }))}<span aria-hidden="true"> →</span></a></p>`,
+      ].join('\n')
+    : '';
   const main = [
     mainOpen(ctx, t.id, { 'data-ws-item': r.item.id }, 'ws-list-page'),
     `<h1>${h(title)}</h1>`,
     ...(generalInfoNote(t) ? [generalInfoNote(t)] : []),
+    figureLine,
     minRows.length ? `<h2>${h(COPY.supplyLayer.min)}</h2>\n<ul class="ws-list-rules">\n${minRows.join('\n')}\n</ul>` : '',
     `<h2>${h(COPY.list.curatedHead)}</h2>`,
     rows.length
       ? `<ul class="ws-set-items">\n${rows.map((p) => `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="${a(r.item.id)}" data-ws-source="${p.source}">${productBody(t, r, p, `${t.id}/${r.item.id} 리스트`)}</li>`).join('\n')}\n</ul>`
       : `<p class="ws-list-empty">${h(COPY.list.empty)}</p>`,
     `<p class="ws-list-more"><a href="${a(hrefOf(`${base(t)}/supplies/${r.item.id}`))}">${h(r.item.name)} ›</a></p>`,
+    plainSearch(r),
     '</main>',
   ].filter((x) => x !== '');
   return typePage(m, ctx, t, { title: `${title}${COPY.site.titleSuffix}`, description: r.pub.why, crumbName: r.item.name, main, aff: rows.some((p) => p.link?.affiliate === true) });
@@ -389,7 +409,7 @@ export function renderSearch(m: SiteModel, ctx: PageContext): RenderedPage {
     renderHeader(null, navCurrent(ctx.route), data),
     mainOpen(ctx, undefined, {}, 'ws-search-page'),
     `<h1>${h(COPY.search.title)}</h1>`,
-    `<form class="ws-search-form" role="search" action="${a(hrefOf('/search'))}" method="get"><label for="ws-search-q">${h(COPY.search.label)}</label><input id="ws-search-q" type="search" name="q" placeholder="${a(COPY.search.placeholder)}" autocomplete="off" maxlength="40"><button type="submit">${h(COPY.search.submit)}</button></form>`,
+    `<form class="ws-search-form" role="search" action="${a(hrefOf('/search'))}" method="get"><label for="ws-search-q">${h(COPY.search.label)}</label><input id="ws-search-q" type="search" name="q" placeholder="${a(COPY.search.placeholder)}" autocomplete="off" maxlength="40"><button type="submit" class="ws-btn ws-btn--outline">${h(COPY.search.submit)}</button></form>`,
     ...sections,
     '</main>',
     renderFooter(false, ctx.privacyPage !== false),

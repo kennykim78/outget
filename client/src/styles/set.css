@@ -207,6 +207,19 @@ main.ws-page[data-ws-route='SET_DETAIL'] h2.ws-set-row-item {
   flex-basis: 100%;
 }
 
+.ws-search-form .ws-btn {
+  flex: none;
+  align-self: stretch;
+  min-height: var(--ws-btn-h);
+}
+
+/* 용품 이름 목록 — 행 전체가 누를 자리(≥44, 단일 열 유지). */
+.ws-search-items a {
+  display: flex;
+  align-items: center;
+  min-height: var(--ws-touch);
+}
+
 .ws-search-form input {
   flex: 1 1 0;
   min-width: 0;
@@ -216,6 +229,29 @@ main.ws-page[data-ws-route='SET_DETAIL'] h2.ws-set-row-item {
   border-radius: var(--ws-radius-sm);
   font: inherit;
   font-size: var(--ws-type-body-size);
+}
+
+/* 44 터치: 세트 상세·구매 목록·공용 리스트의 텍스트 링크(전체 보기·검색 링크·상품 제목·용품 링크) + /setup 비교 제목 링크 */
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST']) :is(.ws-set-all, .ws-search, .ws-list-more, .ws-list-check, .ws-buy-back, .ws-buy-group li) a,
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST']) a.ws-set-title,
+main.ws-page[data-ws-route='SETUP'] .ws-bundle > h2 > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch);
+}
+
+.ws-list-base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ws-space-2);
+}
+
+.ws-list-figure {
+  font-size: var(--ws-type-spec-lg-size);
+  line-height: var(--ws-type-spec-lg-lh);
+  font-weight: var(--ws-type-spec-lg-weight);
+  font-variant-numeric: tabular-nums;
 }
 
 .ws-search-type {

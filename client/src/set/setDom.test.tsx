@@ -324,7 +324,7 @@ describe('S9 런타임 강등(엔진 setPicksAt)', () => {
     expect(applyDemotion(main, T + 10 * H)).toBe(false);
     const m2 = build(T);
     enhanceSetDetail(m2, { ...store(), nowMs: () => T + 100 * H });
-    expect(m2.querySelector('.ws-set-product .ws-set-price--unknown')?.textContent).toBe(COPY.set.priceNeeded);
+    expect(m2.querySelector('.ws-set-product .ws-set-price--unknown')?.textContent).toBe(`△${COPY.set.priceNeeded}`);
     expect(m2.querySelector('[data-ws-price]')).toBeNull();
     expect(m2.querySelector('[data-ws-total]')).toBeNull();
     expect(m2.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.totalUnknown, { n: 1 }));

@@ -1,9 +1,10 @@
 // 구성안 카드(스펙22 §2.6). 글리프(🌿 BUDGET · ☁ BALANCED · ♻ USED_MIX) → 이름 → 목적 → 개수 → 범위 → 면책(범위 있으면).
 //   묶음 판매 표현·상품 이미지 없음. 개수 문구는 copy(bundle.itemCount / bundle.newCount) — 없으면 줄 생략.
 //   S8(05 spec §3.1, D-S1): 카드 전체가 세트 상세(/{slug}/setup/{bundleId}) 링크 — li > a.ws-bundle-link(프리렌더 type.ts bundleCard 와 같은 마크업).
-//   세트 요약 줄(상품 담긴 품목·합계)은 세트 서명(K2) 전이라 그리지 않는다 — 숫자를 만들지 않는다.
+//   세트 요약 줄(상품 담긴 품목·합계)은 세트 서명(K2) 전이라 그리지 않는다 — 숫자를 만들지 않는다. 대신 사진 슬롯(빈 블록, 05 §3.1) + 한 줄 set.unsigned.
 import type { PublicBundle } from '@ws/engine';
 import { COPY } from '@ws/copy';
+import PhotoTile from '../ui/PhotoTile';
 import { copyFmt } from '../ui/copyText';
 
 const TIER_GLYPH: Record<PublicBundle['tier'], string> = { BUDGET: '\u{1F33F}', BALANCED: '☁', USED_MIX: '♻' };
@@ -24,6 +25,7 @@ export default function BundleCard({ bundle, href, remainingCount }: BundleCardP
   return (
     <li className="ws-bundle" data-ws-id={`setupBundles#${bundle.id}`} data-ws-tier={bundle.tier}>
       <a className="ws-bundle-link" href={href}>
+        <PhotoTile className="ws-bundle-photo" />
         <span className="ws-bundle-glyph" aria-hidden="true">
           {TIER_GLYPH[bundle.tier]}
         </span>
@@ -36,6 +38,7 @@ export default function BundleCard({ bundle, href, remainingCount }: BundleCardP
             <p className="ws-range-note ws-t-meta ws-muted">{COPY.setup.priceNote}</p>
           </>
         ) : null}
+        <p className="ws-bundle-unsigned ws-t-meta ws-muted">{COPY.set.unsigned}</p>
       </a>
     </li>
   );

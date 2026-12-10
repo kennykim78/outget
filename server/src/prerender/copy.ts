@@ -638,6 +638,10 @@ export const COPY = deepFreeze({
     title: '{animal} {item}',
     curatedHead: '운영자가 확인한 상품',
     empty: sent('기준을 통과한 상품이 아직 없어요'),
+    /** 기준 한 줄(05 §4.4): 「최소 {base}」 + 큰 숫자 + 「내 {item} 크기 확인하기 →」. */
+    minBase: '최소 {name}',
+    minOnly: '최소',
+    checkMine: '내 {item} 크기 확인하기',
   },
   search: {
     title: '준비물 찾기',

@@ -1143,6 +1143,12 @@ ul.ws-bundles > li {
   flex: none;
 }
 
+/* S8(05 §3.1): 세트 카드 사진 슬롯 3:2 — 사진 없으면 bg-100 빈 블록(.ws-photo). */
+.ws-bundle-photo {
+  aspect-ratio: 3 / 2;
+  border-radius: var(--ws-radius-sm);
+}
+
 .ws-bundle-glyph {
   color: var(--ws-brand-text);
   font-size: var(--ws-type-title-size);
