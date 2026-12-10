@@ -75,7 +75,8 @@ describe('set-picks — 디스크·기본', () => {
 describe('set-picks — 형식 SP00', () => {
   it('알 수 없는 키·누락 키·id 형식·중복 id', () => {
     expect(rules(run(data(pick({ price: 1000 }))), 'SP00').map((e) => e.message)).toContain('알 수 없는 키 price');
-    const { qty: _q, ...noQty } = pick();
+    const noQty: Record<string, unknown> = { ...pick() };
+    delete noQty.qty;
     expect(rules(run(data(noQty)), 'SP00').map((e) => e.message)).toContain('필수 키 누락 qty');
     expect(rules(run(data(pick({ id: 'Bad_ID' }))), 'SP00')).not.toHaveLength(0);
     expect(rules(run(data(pick(), pick({ supplyItemId: 'wheel', productRef: { kind: 'CURATED', id: 'cp-dw-003' } }))), 'SP00').map((e) => e.message)).toContain('중복 id');
