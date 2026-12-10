@@ -2,8 +2,12 @@
 
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
 
-export function decodeEntities(s) {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+|#39);/gi, (m, e) => {
+export function decodeEntities(s, { requireSemicolon = false } = {}) {
+  // 숫자는 세미콜론 없이도 최대한 소비한다(&#47assets → /assets, &#x2Fassets → U+02FA + ssets).
+  return s.replace(/&(?:(#x[0-9a-f]+|#\d+);?|([a-z]+);)/gi, (m, numeric, named) => {
+    // HTML 이 아닌 원문(소스·맵)을 훑는 쪽은 세미콜론 없는 해석이 뒤 글자를 삼키지 않게 끈다.
+    if (requireSemicolon && numeric && !m.endsWith(';')) return m;
+    const e = numeric ?? named;
     if (e[0] === '#') {
       const cp = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       try {
@@ -21,14 +25,16 @@ export function parseAttrs(str) {
   const re = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+)))?/g;
   let m;
   while ((m = re.exec(str)) !== null) {
-    out[m[1].toLowerCase()] = decodeEntities(m[2] ?? m[3] ?? m[4] ?? '');
+    const name = m[1].toLowerCase();
+    // HTML과 같이 첫 속성을 유지한다. 빈 값·불리언 속성도 뒤의 값으로 덮어쓰지 않는다.
+    if (!Object.hasOwn(out, name)) out[name] = decodeEntities(m[2] ?? m[3] ?? m[4] ?? '');
   }
   return out;
 }
 
 /**
  * 같은 이름(대소문자 무시)이 두 번 이상 나온 속성 이름 목록(소문자·첫 등장 순). parseAttrs 와 같은 토큰화.
- *   parseAttrs 는 마지막 값을 쓰지만 브라우저는 첫 값을 쓴다 — 판정이 갈릴 수 있으므로 호출 쪽이 fail-closed 로 쓴다(C10-AFF-OUT).
+ *   parseAttrs 는 브라우저처럼 첫 값을 쓴다. 별도로 중복 자체를 금지하는 호출 쪽의 fail-closed 판정에 쓴다(C10-AFF-OUT).
  */
 export function dupAttrNames(str) {
   const seen = new Set();
@@ -60,7 +66,10 @@ export function tags(html) {
   const out = [];
   const re = /<([a-zA-Z][\w:-]*)\b([^>]*)>/g;
   let m;
-  while ((m = re.exec(masked)) !== null) out.push({ name: m[1].toLowerCase(), attrs: parseAttrs(html.slice(m.index + 1 + m[1].length, m.index + m[0].length - 1)), index: m.index });
+  while ((m = re.exec(masked)) !== null) {
+    const raw = html.slice(m.index + 1 + m[1].length, m.index + m[0].length - 1);
+    out.push({ name: m[1].toLowerCase(), attrs: parseAttrs(raw), dupAttrs: dupAttrNames(raw), index: m.index });
+  }
   return out;
 }
 

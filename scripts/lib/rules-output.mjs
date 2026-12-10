@@ -10,8 +10,8 @@
 //     privacyPage?: false(294 — 운영 빌드 ∧ 처리방침 자리표시 남음으로 /privacy 를 뺀 빌드만, C9-PRIVACY 비노출 규칙),
 //     routes: [{ path: "/hamster/golden", file: "hamster/golden/index.html", kind: RouteKind, indexable: boolean,
 //                typeId?, family?, itemId?, productId?, region?, layer?: { kind, typeId, itemId?|productId? } }] }
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve, sep, posix } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { lineIndex, relPosix, stripBom, walk } from './files.mjs';
 import { decodeEntities, maskNonMarkup, scripts, tags, textNodes } from './html.mjs';
@@ -34,7 +34,7 @@ const TYPE_KINDS = new Set(['TYPE', 'SETUP', 'TIPS']);
 const WS_DATA_KEYS = { types: 'animalTypes', products: 'curatedProducts', bundles: 'setupBundles', vets: 'vetClinics', testimonials: 'testimonials' };
 const JSON_TEXT_SKIP = /^(id|slug|href|url|sourceUrl|path|catalogUrl|imageAsset|reviewerImage|seedDigest|file|item|@context|@type|@id|kind|provider|reviewerType|priority|orderHint|category|tier|verdict|reasonCodes|situation|linkedAction|group|imageLicense)$|Id$|Ids$|At$/;
 const TEXT_ATTRS = ['title', 'alt', 'aria-label', 'aria-description', 'placeholder'];
-const isExternal = (u) => /^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('//') || u.startsWith('\\');
+const isExternal = (u) => /^[a-z][a-z0-9+.-]*:/i.test(u) || u.replace(/\\/g, '/').startsWith('//') || u.startsWith('\\');
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 // 233(QA231): 진단 메시지에 넣는 산출물·manifest 값은 모두 safeLabel(비밀 형태면 ‹가림 N자›, 120자 초과면 ‹생략 N자›) — 파일·줄·규칙 id 는 그대로.
 const L = safeLabel;
@@ -718,7 +718,7 @@ function checkGeneralInfo({ root, dist, routes, ex, seed, add }) {
 
 /**
  * C6-IMG-SPECIES(359 단계 6, D-1 A) — 사진 id 가 라우트 종·프로필·품목 범위와 맞는지(「앵무 라우트 햄스터 사진 id 0」).
- *   manifest 라우트 HTML 마다
+ *   산출물의 모든 HTML 마다(manifest·피드 변형은 기존 라우트 문맥 유지)
  *   ① 수집: 마크업 data-ws-photo · img src(시드 행 asset 역매핑) · ws-data types[i].photos/homeScenes · requirements[i].photo · 그 밖 photoId.
  *   ② 판정(사진 하나 × 문맥 타입 전부):
  *      시드에 없음·사용 불가(isPhotoUsableRow 아님) → FAIL. 문맥 타입 없음(타입 없는 라우트) → FAIL.
@@ -761,7 +761,23 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
     return [...s];
   }
 
-  for (const r of routes) {
+  // 417: walk()의 소스용 제외 폴더(coverage 등)도 산출물 사진 검사에서는 제외하지 않는다.
+  // manifest 밖 HTML은 라우트 타입을 추측하지 않고 기존의 문맥 없음 FAIL 규칙을 적용한다.
+  const photoRoutes = [...routes];
+  const routeFiles = new Set(routes.filter((r) => typeof r.file === 'string').map((r) => resolve(dist, r.file)));
+  const dirs = [dist];
+  while (dirs.length) {
+    const dir = dirs.pop();
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = join(dir, entry.name);
+      if (entry.isDirectory()) dirs.push(abs);
+      else if (entry.isFile() && /\.html$/i.test(entry.name) && !routeFiles.has(resolve(abs))) {
+        const file = relPosix(dist, abs);
+        photoRoutes.push({ file, path: `/${file}` });
+      }
+    }
+  }
+  for (const r of photoRoutes) {
     if (typeof r.file !== 'string') continue;
     const abs = join(dist, r.file);
     if (!existsSync(abs)) continue; // 파일 없음은 C3-OUT-ROUTE
@@ -839,20 +855,26 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
       for (const f of frames) if (f.index < i && i < f.end && (!best || f.index > best.index)) best = f;
       return best;
     };
+    // 인라인 숨김 선언: CSS 주석을 제거하고 선언·값 경계를 지킨다(opacity:0.5 는 숨김 아님).
+    const hiddenStyle = (style = '') => /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?%?)\s*(?:!\s*important\s*)?(?:;|$)/i
+      .test(style.replace(/\/\*[\s\S]*?\*\//g, ''));
     // hidden 은 값과 무관한 불리언 속성. 빈 요소는 뒤의 고지를 감싸지 않는다.
+    // prerender 21개 파일 확인: 사진을 숨긴 닫힌 레이어·template 출력은 없다.
+    // 사진까지 함께 숨겨도 고지로 인정하지 않으며 틀 밖 조상도 같은 기준으로 검사한다.
+    // aria-hidden 은 common.ts photoTile 의 정상 계약(링크 이름에서 제외)이므로 허용한다.
     const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
-    const hiddenRanges = all.filter((t) => !voidTags.has(t.name) && (t.name === 'template' || Object.hasOwn(t.attrs, 'hidden')))
+    const hiddenRanges = all.filter((t) => !voidTags.has(t.name) && (t.name === 'template' || Object.hasOwn(t.attrs, 'hidden') || hiddenStyle(t.attrs.style)))
       .map((t) => ({ ...t, end: endOf(t) }));
-    const hiddenAt = (i, frame) => hiddenRanges.some((t) => t.index <= i && i < t.end && (t.name === 'template' || t.index >= frame.index));
+    const hiddenAt = (i) => hiddenRanges.some((t) => t.index <= i && i < t.end);
     const noticeText = textNodes(masked);
     for (const t of all) {
       const frame = frameAt(t.index);
       if (!frame) continue;
       if (t.name === 'img') frame.images.push(t);
-      if (t.name === 'span' && hasClass(t, 'ws-photo-notice') && !hiddenAt(t.index, frame)) {
+      if (t.name === 'span' && hasClass(t, 'ws-photo-notice') && !hiddenAt(t.index)) {
         const end = endOf(t);
         // 안쪽 사진 틀의 텍스트는 그 틀의 고지에만 속한다.
-        frame.notices.push(noticeText.filter((n) => t.index < n.index && n.index < end && frameAt(n.index) === frame && !hiddenAt(n.index, frame))
+        frame.notices.push(noticeText.filter((n) => t.index < n.index && n.index < end && frameAt(n.index) === frame && !hiddenAt(n.index))
           .map((n) => n.text).join('').trim());
       }
     }
@@ -867,7 +889,35 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
         fail(lineOf(t.index), `사진 ${L(id)}: 사진별 AI 고지 누락·불일치(기대 ${notice})`);
       }
     };
-    const photoPath = (value) => decodePath(value.trim().split(/[?#]/, 1)[0]);
+    // URL 해석만 수행한다(네트워크 접근 없음). 상대 경로는 실제 제공 라우트 기준.
+    // 메타의 절대 URL도 호스트와 무관하게 시드 asset 경로로 같은 사진을 찾는다.
+    let baseUrl = new URL('https://photo.invalid/');
+    baseUrl.pathname = `/${relPosix(dist, abs)}`;
+    const setBaseUrl = (value) => {
+      try {
+        const url = new URL(value, baseUrl);
+        if (/^https?:$/.test(url.protocol)) baseUrl = url;
+      } catch { /* 해석 불가 URL은 기존 기준 유지 — 사진 검사를 중단하지 않는다. */ }
+    };
+    if (typeof r.path === 'string') setBaseUrl(r.path);
+    const baseHref = all.find((t) => t.name === 'base' && typeof t.attrs.href === 'string')?.attrs.href;
+    if (baseHref !== undefined) setBaseUrl(baseHref);
+    const photoPath = (value) => {
+      try {
+        const url = new URL(value.trim(), baseUrl);
+        if (!/^https?:$/.test(url.protocol)) return null;
+        let path = url.pathname;
+        // 이중 인코딩·인코딩된 구분자/점 경로도 같은 사진. 줄어드는 동안만 반복한다.
+        for (;;) {
+          const decoded = decodePath(path);
+          if (decoded === path) break;
+          path = decoded;
+        }
+        return posix.normalize(path.replace(/\\/g, '/'));
+      } catch {
+        return null;
+      }
+    };
     const assetRef = (value, types, line, where, t = null) => {
       const asset = photoPath(value);
       const ids = idsByAsset.get(asset);
@@ -914,6 +964,27 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
       if ((t.name === 'img' || t.name === 'source') && typeof t.attrs.srcset === 'string') {
         for (const candidate of t.attrs.srcset.split(',')) {
           assetRef(candidate.trim().split(/\s+/)[0], types, line, `<${L(t.name)} srcset>`, t);
+        }
+      }
+      // 메타는 화면 사진이 아니므로 JSON-LD와 같이 사용권·종 범위를 검사한다.
+      // 메타의 문구는 img의 사진별 고지를 충족시키지 않는다.
+      if (t.name === 'meta' && typeof t.attrs.content === 'string') {
+        const keys = [t.attrs.property, t.attrs.name, t.attrs.itemprop].filter((v) => typeof v === 'string')
+          .flatMap((v) => v.toLowerCase().trim().split(/\s+/));
+        const key = keys.find((v) => /^(?:og:image(?::(?:url|secure_url))?|twitter:image(?::src)?|image|thumbnailurl|contenturl)$/.test(v));
+        if (key) assetRef(t.attrs.content, types, line, `<meta ${key}>`);
+      }
+      if (t.name === 'link') {
+        const rels = (t.attrs.rel ?? '').toLowerCase().split(/\s+/);
+        const imagePreload = rels.includes('preload') && (t.attrs.as ?? '').trim().toLowerCase() === 'image';
+        if ((rels.includes('image_src') || imagePreload) && typeof t.attrs.href === 'string') {
+          assetRef(t.attrs.href, types, line, imagePreload ? '<link preload href>' : '<link image_src>');
+        }
+        // preload는 화면 사진이 아니므로 고지는 요구하지 않고 모든 후보의 사용권·범위를 검사한다.
+        if (imagePreload && typeof t.attrs.imagesrcset === 'string') {
+          for (const candidate of t.attrs.imagesrcset.split(',')) {
+            assetRef(candidate.trim().split(/\s+/)[0], types, line, '<link preload imagesrcset>');
+          }
         }
       }
     }
@@ -1177,6 +1248,8 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
       const line = lineOf(t.index);
       const a = t.attrs;
       if (['iframe', 'frame', 'frameset', 'object', 'embed'].includes(t.name)) add('C8-OUT-SAFE', 'FAIL', rel, line, `<${L(t.name)}> 금지`);
+      // 중복 속성은 파서와 브라우저의 해석이 갈릴 수 있어(깨진 이름 `=href` 등) 그 자체를 FAIL.
+      if (t.dupAttrs.length) add('C8-OUT-SAFE', 'FAIL', rel, line, `<${L(t.name)}> 중복 속성: ${L(t.dupAttrs.join(','))}`);
       // B3-4(SEC L4): 인라인 이벤트 핸들러 속성(on*=)·모든 속성의 javascript:/vbscript: 값 0 — CSP 'unsafe-inline' 없이 동작해야 한다.
       for (const [k, v] of Object.entries(a)) {
         if (/^on/i.test(k)) add('C8-OUT-SAFE', 'FAIL', rel, line, `<${L(t.name)} ${L(k)}=> 인라인 핸들러`);
@@ -1184,6 +1257,12 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
       }
       if (t.name === 'link' && a.href !== undefined && isExternal(a.href.trim()) && (a.rel ?? '').toLowerCase().trim() !== 'canonical') {
         add('C8-OUT-SAFE', 'FAIL', rel, line, `외부 <link href>: ${L(a.href)}`);
+      }
+      if (t.name === 'base' && a.href !== undefined && isExternal(a.href.trim())) {
+        add('C8-OUT-SAFE', 'FAIL', rel, line, `외부 <base href>: ${L(a.href)}`);
+      }
+      if (t.name === 'link' && a.imagesrcset !== undefined && a.imagesrcset.split(',').some((u) => isExternal(u.trim().split(/\s+/)[0] ?? ''))) {
+        add('C8-OUT-SAFE', 'FAIL', rel, line, `외부 <link imagesrcset>: ${L(a.imagesrcset)}`);
       }
       if (t.name === 'a' && a.href !== undefined) {
         const href = a.href.trim();

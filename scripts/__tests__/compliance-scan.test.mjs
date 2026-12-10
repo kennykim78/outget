@@ -1,7 +1,10 @@
 // scripts/compliance-scan.mjs — 규칙별 주입(exit 1 + 규칙 ID) / 깨끗(exit 0) 양방향 테스트.
 //   R3 계획 §5 C1-FETCH ~ C8-OUT-SAFE, §6-1 정규화, D8/D9/D10.
 //   이 파일도 실트리 스캔 대상이다(scripts/__tests__ 제외 안 함) — 위반 문자열은 전부 j(...)로 런타임 조립한다.
-import { test, after } from 'node:test';
+// Vitest 이름 필터에서도 node:test 전체 시험이 별도로 실행되지 않게 한다.
+const { test, after } = process.env.VITEST
+  ? await import('vitest').then(({ test, afterAll }) => ({ test, after: afterAll }))
+  : await import('node:test');
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, unlinkSync, readdirSync } from 'node:fs';
@@ -4504,6 +4507,262 @@ for (const slot of ['photos', 'homeScenes']) {
   }
 }
 const spNoNotice = (html) => html.replace(/<span class="ws-photo-notice[^>]*>[^<]*<\/span>/g, '');
+// 417: manifest 밖 파일도 검사하고, URL 표기가 달라도 같은 시드 사진으로 판정한다.
+for (const file of ['extra.html', 'nested/extra.html', 'coverage/extra.html']) {
+  test(`C6-IMG-SPECIES 417 unlisted: ${file}`, async () => {
+    const res = scan(await makeRoot({ source: spFiles, seed: spSeed(), manifest: spManifest, output: (o) => {
+      spOut()(o);
+      o[file] = page(`<div data-ws-id="animalTypes#hamster-golden">${spNoNotice(spImg('ph-08'))}</div>`);
+    } }));
+    expectSp(res, /고지/, file);
+    assert.ok(spOf(res).some((f) => f.file === `client/dist/${file}` && /고지/.test(f.message) && f.line > 0));
+  });
+}
+// 417-url-review regression begin: 기존 시험/단언은 그대로 두고 재현만 추가한다.
+test('417-url-review parser: 중복 속성은 대소문자 무관 첫 값·빈 값 보존', async () => {
+  const { parseAttrs, tags, scripts } = await import('../lib/html.mjs');
+  assert.deepEqual(parseAttrs('CONTENT="first" content="last" hidden HIDDEN="false"'), { content: 'first', hidden: '' });
+  assert.equal(tags('<meta property="og:image" content="first" CONTENT="last">')[0].attrs.content, 'first');
+  assert.equal(scripts('<script type="application/ld+json" TYPE="application/json">{}</script>')[0].attrs.type, 'application/ld+json');
+});
+test('417-url-review parser: 숫자 엔티티 경계·세미콜론·단일 해제', async () => {
+  const { decodeEntities, textNodes } = await import('../lib/html.mjs');
+  assert.equal(decodeEntities('&#47assets &#x2F&#97ssets &#X2f;assets'), '/assets /assets /assets');
+  // 16진수는 a까지 소비한다. 이 문자열을 /assets로 오해석하면 안 된다.
+  assert.equal(decodeEntities('&#x2Fassets'), '\u02fassets');
+  assert.equal(decodeEntities('&amp;#47assets &unknown; &#xZ;'), '&#47assets &unknown; &#xZ;');
+  assert.equal(textNodes('<p>&#65I 생성 이미지</p>')[0].text, 'AI 생성 이미지');
+});
+for (const [label, body] of [
+  ['meta content 중복', '<meta property="og:image" content="/assets/photos/ph-budgie-spec.webp" CONTENT="/mascots/budgie.svg">'],
+  ['meta property 중복', '<meta PROPERTY="og:image" property="description" content="/assets/photos/ph-budgie-spec.webp">'],
+  ['img src 중복', '<img src="/assets/photos/ph-budgie-spec.webp" SRC="/mascots/budgie.svg" alt="">'],
+  ['link href 중복', '<link rel="image_src" href="/assets/photos/ph-budgie-spec.webp" HREF="/mascots/budgie.svg">'],
+  ['십진 무세미콜론', '<meta property="og:image" content="&#47assets/photos/ph-budgie-spec.webp">'],
+  ['16진 무세미콜론', '<meta name="twitter:image" content="&#x2F&#97ssets/photos/ph-budgie-spec.webp">'],
+  ['preload href', '<link rel="preload" as="image" href="/assets/photos/ph-budgie-spec.webp">'],
+  ['preload rel·as 대소문자', '<link rel="alternate PRELOAD" as="IMAGE" href="/assets/photos/ph-budgie-spec.webp">'],
+  ['preload imagesrcset 후속 후보', '<link rel="preload" as="image" href="/mascots/budgie.svg" imagesrcset="/mascots/budgie.svg 1x, /assets/photos/ph-budgie-spec.webp 2x">'],
+  ['preload href 없는 imagesrcset', '<link rel="preload" as="image" imagesrcset="&#47assets/photos/ph-budgie-spec.webp 640w">'],
+]) {
+  test(`417-url-review photo: ${label}`, async () => {
+    const res = await spScan({ 'lovebird-peach': [body] });
+    expectSp(res, /범위 animalTypeId=budgie 밖/, label);
+    assert.ok(spOf(res).some((f) => f.file === `client/dist/${SP_PAGES['lovebird-peach']}` && f.line > 0));
+  });
+}
+test('417-url-review photo: 정상 첫 메타 값은 C6 통과·기존 C10 중복 금지는 유지', async () => {
+  const res = await spScan({ budgie: ['<meta property="og:image" content="/mascots/budgie.svg" content="/assets/photos/missing.webp">'] });
+  assert.deepEqual(spOf(res), []);
+  expectFail(res, 'C10-AFF-OUT');
+});
+test('417-url-review clean: 같은 종 preload·비사진·로컬 base', async () => {
+  expectClean(await spScan({ budgie: [
+    '<base href="/">'
+    + '<link rel="preload" as="image" href="/assets/photos/ph-budgie-spec.webp" imagesrcset="/assets/photos/ph-budgie-spec.webp 1x, /mascots/budgie.svg 2x">'
+    + '<link rel="preload" as="font" href="/assets/font.woff2">',
+  ] }));
+});
+test('417-url-review photo: preload는 화면 img 고지를 대신하지 않는다', async () => {
+  expectSp(await spScan({ budgie: ['<link rel="preload" as="image" href="/assets/photos/ph-budgie-spec.webp"><img src="/assets/photos/ph-budgie-spec.webp" alt="">'] }), /고지/, 'preload 고지');
+});
+const external417 = j('/', '\\', 'evil.example/x.webp');
+for (const [label, body, message] of [
+  ['혼합 img', `<img src="${external417}" alt="">`, /외부 리소스 img\[src\]/],
+  ['혼합 srcset', `<img src="/safe.webp" srcset="/safe.webp 1x, ${external417} 2x" alt="">`, /외부 리소스 img\[srcset\]/],
+  ['혼합 link', `<link rel="preload" as="image" href="${external417}">`, /외부 <link href>/],
+  ['외부 base', `<base href="${HTTPS}evil.example/"><img src="/safe.webp" alt="">`, /외부 <base href>/],
+  ['혼합 base', `<base href="${external417}">`, /외부 <base href>/],
+  ['프로토콜 상대 base', '<base href="//evil.example/">', /외부 <base href>/],
+  ['외부 imagesrcset', `<link rel="preload" as="image" href="/safe.webp" imagesrcset="/safe.webp 1x, ${HTTPS}evil.example/x.webp 2x">`, /외부 <link imagesrcset>/],
+  ['혼합 imagesrcset', `<link rel="preload" as="image" imagesrcset="/safe.webp 640w, ${external417} 1280w">`, /외부 <link imagesrcset>/],
+]) {
+  test(`417-url-review external: ${label}`, async () => {
+    const res = await spScan({ budgie: [body] });
+    expectFail(res, 'C8-OUT-SAFE');
+    assert.ok(res.json.findings.some((f) => f.rule === 'C8-OUT-SAFE' && message.test(f.message)
+      && f.file === `client/dist/${SP_PAGES.budgie}` && f.line > 0));
+  });
+}
+test('417-url-review impact: source HTML 첫 속성·숫자 엔티티 위험 URL', async () => {
+  for (const value of [j('java', 'script:alert(1)'), j('&#106ava', 'script:alert(1)')]) {
+    expectFail(scan(await makeRoot({ source: (s) => { s['client/index.html'] = `<a href="${value}" href="/">x</a>`; } })), 'C8-SRC-SAFE');
+  }
+});
+test('417-url-review impact: 제휴 호스트 숫자 엔티티 정규화', async () => {
+  const { normalizeHostText } = await import('../lib/rules-affiliate.mjs');
+  assert.equal(normalizeHostText('link&#46coupang'), j('link.', 'coupang'));
+});
+test('417-url-review impact: 세미콜론 없는 16진 엔티티 뒤 제휴 호스트를 삼키지 않는다', async () => {
+  const { normalizeHostText } = await import('../lib/rules-affiliate.mjs');
+  const host = j('coupa', '.ng');
+  assert.ok(normalizeHostText(j('&#x41', host)).includes(host));
+  assert.ok(normalizeHostText(j('&#4', '1', host)).includes(host));
+});
+for (const [label, body] of [
+  ['중복 href', `<a href="/privacy" href="${HTTPS}evil.example/">x</a>`],
+  ['= 로 시작하는 깨진 속성', `<a =href="/privacy" href="${HTTPS}evil.example/">x</a>`],
+  ['따옴표 섞인 깨진 속성', `<a x"href="/privacy" href="${HTTPS}evil.example/">x</a>`],
+]) {
+  test(`417-url-review external: C8 ${label} 은 FAIL`, async () => {
+    const res = await spScan({ budgie: [body] });
+    assert.ok(res.json.findings.some((f) => f.rule === 'C8-OUT-SAFE' && /중복 속성/.test(f.message)
+      && f.file === `client/dist/${SP_PAGES.budgie}` && f.line > 0));
+  });
+}
+test('417-url-review clean: prerender 소스 템플릿 속성 정적 대조', async () => {
+  // 렌더러를 실행하지 않는다. 동적 값은 빈 슬롯으로 두고 모든 TS 문자열/템플릿의 정적 태그를 대조한다.
+  // 실제 생성된 전체 HTML 검증을 대신하지 않는다.
+  const { default: ts } = await import('typescript');
+  const { parseAttrs, dupAttrNames } = await import('../lib/html.mjs');
+  const dir = join(REPO_ROOT, 'server/src/prerender');
+  const files = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.ts'));
+  let count = 0;
+  const check = (text, file) => {
+    for (const m of text.matchAll(/<[a-zA-Z][\w:-]*\b([^>]*)>/g)) {
+      count++;
+      assert.deepEqual(dupAttrNames(m[1]), [], `${file}: ${m[0]}`);
+      // 변경 전 파서/디코더로 해석한 정상 정적 속성과 동일해야 한다.
+      const old = {};
+      for (const a of m[1].matchAll(/([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+)))?/g)) {
+        old[a[1].toLowerCase()] = (a[2] ?? a[3] ?? a[4] ?? '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (raw, entity) => {
+          if (entity[0] !== '#') return ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' })[entity.toLowerCase()] ?? raw;
+          try { return String.fromCodePoint(/^#x/i.test(entity) ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10)); } catch { return raw; }
+        });
+      }
+      assert.deepEqual(parseAttrs(m[1]), old, `${file}: 정상 속성 해석 변화`);
+    }
+  };
+  for (const file of files) {
+    const source = ts.createSourceFile(file, readFileSync(join(dir, file), 'utf8'), ts.ScriptTarget.Latest, true);
+    const visit = (node) => {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) check(node.text, file);
+      else if (ts.isTemplateExpression(node)) check(node.head.text + node.templateSpans.map((s) => s.literal.text).join(''), file);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  check(readFileSync(join(REPO_ROOT, 'client/index.html'), 'utf8'), 'client/index.html');
+  assert.ok(files.length >= 21 && count >= 300, `정적 대조 범위 축소: ${files.length} 파일, ${count} 태그`);
+  console.log(`417-url-review 정적 대조: prerender ${files.length}파일 + client/index.html, ${count}태그, 중복·속성 해석 변화 0`);
+});
+// 417-url-review regression end.
+const SP_URL_417 = [
+  ['절대', j(HTTPS, 'photos.example/assets/photos/ph-budgie-spec.webp?x=1#x')],
+  ['프로토콜 상대', '//photos.example/assets/photos/ph-budgie-spec.webp'],
+  ['상대', '../assets/photos/ph-budgie-spec.webp'],
+  ['점 경로', '../../assets/photos/./tmp/../ph-budgie-spec.webp'],
+  ['퍼센트', '/assets/%70hotos/%70h-budgie-spec.webp'],
+  ['인코딩 구분자', '/assets%2Fphotos%2F%70h-budgie-spec.webp'],
+  ['이중 인코딩', '/assets/%2570hotos/%2570h-budgie-spec.webp'],
+];
+const SP_META_417 = [
+  ['JSON-LD', (url) => `<script type="application/ld+json">${JSON.stringify({ image: [{ contentUrl: url }] })}</script>`],
+  ['og:image', (url) => `<meta property="og:image" content="${url}">`],
+  ['twitter:image', (url) => `<meta name="twitter:image" content="${url}">`],
+];
+for (const [surface, markup] of SP_META_417) {
+  for (const [label, url] of SP_URL_417) {
+    test(`C6-IMG-SPECIES 417 URL ${surface}: ${label}`, async () => {
+      const res = await spScan({ 'lovebird-peach': [markup(url)] });
+      expectSp(res, /범위 animalTypeId/, `${surface} ${label}`);
+      assert.ok(spOf(res).some((f) => f.message.includes(surface) && /ph-budgie-spec/.test(f.message)));
+    });
+  }
+}
+for (const [label, url] of SP_URL_417) {
+  test(`C6-IMG-SPECIES 417 notice URL: ${label}`, async () => {
+    const body = spNoNotice(spImg('ph-budgie-spec', url)).replace(' data-ws-photo="ph-budgie-spec"', '');
+    expectSp(await spScan({ budgie: [body] }), /고지/, label);
+  });
+}
+test('C6-IMG-SPECIES 417 clean: 같은 종 메타 URL·비사진·고지 있는 img', async () => {
+  const body = SP_URL_417.flatMap(([, url]) => [
+    ...SP_META_417.map(([, markup]) => markup(url)),
+    // 외부 img는 별도 C8 규칙이 금지한다. 정상 fixture의 화면 사진은 로컬 URL만.
+    /^(?:https?:)?\/\//.test(url) ? '' : spImg('ph-budgie-spec', url),
+  ]).join('') + '<meta property="og:image" content="https://photos.example/mascots/budgie.svg">';
+  expectClean(await spScan({ budgie: [body] }));
+});
+test('C6-IMG-SPECIES 417 clean: manifest 밖 빈 셸·정상 고지·실사', async () => {
+  expectClean(scan(await makeRoot({ source: spFiles, seed: spSeed((d) => spRealPhoto(d['photos.json'].find((p) => p.id === 'ph-budgie-spec'))), manifest: spManifest, output: (o) => {
+    spOut()(o);
+    o['extra/empty.html'] = page('<main></main>');
+    o['extra/ai.html'] = page(`<div data-ws-id="animalTypes#hamster-golden">${spImg('ph-08')}</div>`);
+    o['extra/real.html'] = page('<div data-ws-id="animalTypes#budgie"><img src="/assets/photos/ph-budgie-spec.webp" alt=""></div>');
+  } })));
+});
+for (const [label, body, re] of [
+  ['메타 엔티티', '<meta property="og:image:secure_url" content="/assets/photos/&#x70;h-budgie-spec.webp">', /범위 animalTypeId/],
+  ['JSON 유니코드', '<script type="application/ld+json">{"image":"/assets/photos/\\u0070h-budgie-spec.webp"}</script>', /범위 animalTypeId/],
+  ['인코딩 점 경로', '<meta name="twitter:image:src" content="/assets/tmp/%2e%2e/photos/%70h-budgie-spec.webp">', /범위 animalTypeId/],
+  ['image microdata', '<meta itemprop="image" content="../assets/photos/ph-budgie-spec.webp">', /범위 animalTypeId/],
+  ['image_src link', '<link rel="image_src" href="../assets/photos/ph-budgie-spec.webp">', /범위 animalTypeId/],
+  ['base 상대 경로', '<base href="/assets/photos/"><meta property="og:image" content="ph-budgie-spec.webp">', /범위 animalTypeId/],
+  ['미등록 메타 사진', '<meta property="og:image" content="../assets/photos/missing.webp">', /시드에 없는 사진 파일/],
+]) {
+  test(`C6-IMG-SPECIES 417 edge: ${label}`, async () => {
+    expectSp(await spScan({ 'lovebird-peach': [body] }), re, label);
+  });
+}
+test('C6-IMG-SPECIES 417 unlisted: 문맥 없는 메타도 검사', async () => {
+  const res = scan(await makeRoot({ source: spFiles, seed: spSeed(), manifest: spManifest, output: (o) => {
+    spOut()(o);
+    o['nested/meta.html'] = page('<meta property="og:image" content="../assets/photos/%70h-budgie-spec.webp">');
+  } }));
+  expectSp(res, /타입 문맥 없는 라우트/, 'manifest 밖 메타');
+  assert.ok(spOf(res).some((f) => f.file === 'client/dist/nested/meta.html' && /<meta og:image>/.test(f.message)));
+});
+for (const invalidRoute of [false, true]) {
+  test(`C6-IMG-SPECIES 417 URL fallback: ${invalidRoute ? '잘못된 라우트' : '비HTTP base'}`, async () => {
+    const res = scan(await makeRoot({ source: spFiles, seed: spSeed(), manifest: (digest) => {
+      const m = spManifest(digest);
+      if (invalidRoute) m.routes.find((r) => r.typeId === 'budgie').path = 'https://[';
+      return m;
+    }, output: spOut({ budgie: [
+      (invalidRoute ? '' : '<base href="data:text/plain,fixture">')
+      + '<img src="/assets/photos/%70h-budgie-spec.webp" alt="">',
+    ] }) }));
+    expectSp(res, /고지/, '잘못된 URL도 사진 검사를 중단하지 않는다');
+  });
+}
+test('C6-IMG-SPECIES 417 clean: 실제 renderHead 메타 전 분기', async () => {
+  const { default: ts } = await import('typescript');
+  const { runInNewContext } = await import('node:vm');
+  const read = (file) => readFileSync(join(REPO_ROOT, 'server/src/prerender', file), 'utf8');
+  const compile = (source, bindings = {}) => {
+    const exports = {};
+    runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, ...bindings });
+    return exports;
+  };
+  const declaration = (file, name) => {
+    const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true);
+    const node = source.statements.find((s) => ts.isFunctionDeclaration(s) && s.name?.text === name);
+    assert.ok(node, `${file}: ${name}`);
+    return node.getText(source);
+  };
+  const html = compile(read('html.ts'));
+  const { encodeSitemapPath } = compile(declaration('sitemap.ts', 'encodeSitemapPath'));
+  const { urlOf, renderHead } = compile(['urlOf', 'renderHead'].map((name) => declaration('pages/common.ts', name)).join('\n'), {
+    encodeSitemapPath, a: html.escapeAttr, h: html.escapeHtml, jsonForScript: html.jsonForScript,
+    COLOR_SCHEME_META: '<meta name="color-scheme" content="light">',
+  });
+  assert.equal(typeof urlOf, 'function');
+  const pages = {};
+  for (const [i, tid] of Object.keys(SP_PAGES).entries()) {
+    const path = `/${SP_PAGES[tid].replace('/index.html', '')}`;
+    const ctx = { origin: j(HTTPS, 'withsmall.example'), route: {
+      path, canonicalPath: i < 2 ? path : '/', indexable: i === 0, kind: i === 3 ? 'PICK' : 'TYPE',
+    } };
+    const head = renderHead(ctx, { title: '픽스처', description: '동물 안내',
+      crumbs: [{ name: '홈', path: '/' }, { name: '타입', path }],
+      ...(i % 2 ? { itemList: [{ name: '용품', path: '/supplies/cage' }] } : {}),
+    });
+    assert.ok(head.includes('application/ld+json') && head.includes('og:url'));
+    pages[tid] = [head];
+  }
+  expectClean(await spScan(pages));
+});
 // 416 c2: 중첩 틀의 문구와 표시되지 않는 고지는 해당 사진의 고지가 아니다.
 const spWrapNotice = (html, tag) => html.replace(/(<span class="ws-photo-notice[^>]*>[\s\S]*?<\/span>)/, `<${tag}>$1</${tag.split(' ')[0]}>`);
 for (const [label, body] of [
@@ -4529,6 +4788,58 @@ for (const [label, body] of [
   ['template 형제 요소', spImg('ph-08').replace('<img ', '<template>비표시</template><img ')],
 ]) {
   test(`C6-IMG-SPECIES 416 clean: ${label}`, async () => {
+    expectClean(await spScan({ 'hamster-golden': [body] }));
+  });
+}
+
+// 417: 같은 숨김을 고지·텍스트 자식·조상·사진 틀·틀 밖에 각각 주입한다.
+const spNoticeStyleAt = [
+  ['고지', (body, style) => body.replace('aria-hidden="true"', `STYLE="${style}" aria-hidden="true"`)],
+  ['고지 자식', (body, style) => body.replace('AI 생성 이미지', `<b style="${style}">AI 생성 이미지</b>`)],
+  ['고지 조상', (body, style) => spWrapNotice(body, `span style="${style}"`)],
+  ['사진 틀', (body, style) => body.replace('<span ', `<span style="${style}" `)],
+  ['사진 틀 밖', (body, style) => `<section style="${style}"><div>${body}</div></section>`],
+];
+const spHiddenNoticeCases = spNoticeStyleAt.flatMap(([place, wrap]) => [
+  'display:none', 'visibility:hidden', 'opacity:0',
+  ' DISPLAY : NONE !IMPORTANT ; ', ' VISIBILITY : HIDDEN ! important ; ', ' OPACITY : 0.0 !IMPORTANT ; ',
+  'color:red;display/**/:/**/none/**/!/**/important;',
+  'visibility:/**/hidden/* ; opacity:0.5 */!important',
+  'opacity:/* zero */.0/**/!/**/IMPORTANT;',
+].map((style) => [`${place} ${style}`, wrap(spImg('ph-08'), style)]));
+for (const attr of ['hidden', 'HIDDEN="false"', 'data-label="outer" hidden="hidden"']) {
+  spHiddenNoticeCases.push([`사진 틀 밖 ${attr}`, `<section ${attr}><div>${spImg('ph-08')}</div></section>`]);
+}
+for (const [label, body] of spHiddenNoticeCases) {
+  test(`C6-IMG-SPECIES 417 hidden notice: ${label}`, async () => {
+    // 뒤의 정상 사진은 앞의 숨김 범위에 포함되거나 고지를 빌려주면 안 된다.
+    const res = await spScan({ 'hamster-golden': [body + spImg('ph-03')] });
+    expectSp(res, /고지/, label);
+    const notices = spOf(res).filter((f) => /고지/.test(f.message));
+    assert.equal(notices.length, 1, `${label}: 숨긴 고지의 사진만 실패`);
+    assert.match(notices[0].message, /ph-08/);
+    assert.ok(!notices[0].message.includes('ph-03'));
+  });
+}
+for (const [place, wrap] of spNoticeStyleAt) {
+  for (const style of [
+    'opacity:0.5', 'opacity:.05', ' OPACITY : 0.5 !IMPORTANT ; ',
+    'display:inline;visibility:visible;opacity:1',
+    '/* display:none;visibility:hidden;opacity:0 */opacity:0.5',
+    '--display:none;--visibility:hidden;--opacity:0',
+  ]) {
+    test(`C6-IMG-SPECIES 417 visible notice: ${place} ${style}`, async () => {
+      expectClean(await spScan({ 'hamster-golden': [wrap(spImg('ph-08'), style)] }));
+    });
+  }
+}
+for (const [label, body] of [
+  ['바깥 aria-hidden 계약', `<section aria-hidden="true">${spImg('ph-08')}</section>`],
+  ['display 숨긴 형제', spImg('ph-08').replace('<img ', '<span style="display:none">숨김</span><img ')],
+  ['visibility 숨긴 형제', spImg('ph-08').replace('<img ', '<span style="visibility:hidden">숨김</span><img ')],
+  ['opacity 숨긴 빈 요소', spImg('ph-08').replace('<img ', '<input style="opacity:0"><img ')],
+]) {
+  test(`C6-IMG-SPECIES 417 visible notice: ${label}`, async () => {
     expectClean(await spScan({ 'hamster-golden': [body] }));
   });
 }
