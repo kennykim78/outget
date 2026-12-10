@@ -354,7 +354,7 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     return text === null ? [] : [`<li>${h(text)}${x.reason ? ` — ${h(x.reason)}` : ''}</li>`];
   });
   const title = formatCopy(COPY.list.title, { animal: t.pub.displayName, item: r.item.name });
-  const sb = searchBlock(r);
+  // 제휴 링크·고지 a 는 L4/L7 에만 둔다(prerender.affiliate-toggle) — 목록 페이지는 검색 블록을 생략한다.
   const main = [
     mainOpen(ctx, t.id, { 'data-ws-item': r.item.id }, 'ws-list-page'),
     `<h1>${h(title)}</h1>`,
@@ -364,11 +364,10 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     rows.length
       ? `<ul class="ws-set-items">\n${rows.map((p) => `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="${a(r.item.id)}" data-ws-source="${p.source}">${productBody(t, r, p, `${t.id}/${r.item.id} 리스트`)}</li>`).join('\n')}\n</ul>`
       : `<p class="ws-list-empty">${h(COPY.list.empty)}</p>`,
-    sb,
     `<p class="ws-list-more"><a href="${a(hrefOf(`${base(t)}/supplies/${r.item.id}`))}">${h(r.item.name)} ›</a></p>`,
     '</main>',
   ].filter((x) => x !== '');
-  return typePage(m, ctx, t, { title: `${title}${COPY.site.titleSuffix}`, description: r.pub.why, crumbName: r.item.name, main, aff: searchAffiliate(r) });
+  return typePage(m, ctx, t, { title: `${title}${COPY.site.titleSuffix}`, description: r.pub.why, crumbName: r.item.name, main, aff: rows.some((p) => p.link?.affiliate === true) });
 }
 
 /** /search — 준비물 찾기(05 §4.4). 정적 파일 하나: 폼(GET /search?q=) + 타입별 준비물 → 공용 리스트 링크. 결과 거르기는 클라(S9). */
