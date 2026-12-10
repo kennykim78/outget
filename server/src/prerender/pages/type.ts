@@ -95,7 +95,7 @@ function bundleCard(t: TypeModel, b: TypeModel['bundles'][number]): string {
   return [
     `<li class="ws-bundle" data-ws-id="setupBundles#${a(b.id)}" data-ws-tier="${a(b.tier)}">`,
     `<a class="ws-bundle-link" href="${a(hrefOf(`${base(t)}/setup/${b.id}`))}">`,
-    photoTile(undefined, 'ws-bundle-photo'),
+    photoTile(b.photo, 'ws-bundle-photo'),
     `<span class="ws-bundle-glyph" aria-hidden="true">${h(TIER_GLYPH[b.tier] ?? '')}</span>`,
     `<h3 class="ws-t-section">${h(b.name)}</h3>`,
     `<p class="ws-t-meta ws-muted">${h(b.purpose)}</p>`,

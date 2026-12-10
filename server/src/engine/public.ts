@@ -199,6 +199,8 @@ export interface PublicBundle {
   itemIds: string[];
   estimatedRangeText: string | null;
   note: string | null;
+  /** 세트 카드 사진 자리: itemIds 중 첫 사진 있는 품목의 PublicItem.photo(resolvePhoto use=item) 재사용. 없으면 키 없음(맨 뒤). */
+  photo?: PublicPhoto;
 }
 
 export interface PublicVet {

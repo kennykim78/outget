@@ -25,7 +25,7 @@ export default function BundleCard({ bundle, href, remainingCount }: BundleCardP
   return (
     <li className="ws-bundle" data-ws-id={`setupBundles#${bundle.id}`} data-ws-tier={bundle.tier}>
       <a className="ws-bundle-link" href={href}>
-        <PhotoTile className="ws-bundle-photo" />
+        <PhotoTile photo={bundle.photo} className="ws-bundle-photo" />
         <span className="ws-bundle-glyph" aria-hidden="true">
           {TIER_GLYPH[bundle.tier]}
         </span>

@@ -300,3 +300,25 @@ describe('품목 89행 공개 후 페이지 범위', () => {
     expect(itemCount).toBeGreaterThan(0);
   });
 });
+
+describe('세트(번들) 카드 사진 — 첫 사진 있는 품목의 item 사진 재사용', () => {
+  const PATH = '/hamster/dwarf/setup';
+  it('사진 SLOT: 번들 photo 키 0', () => {
+    const d = page(build(realSeedPhotosSlot()), PATH).data;
+    expect(d.data.bundles.length).toBeGreaterThan(0);
+    for (const bd of d.data.bundles) expect('photo' in bd, bd.id).toBe(false);
+  });
+  it('실시드(공개): 번들 photo = itemIds 순서상 첫 사진 품목의 photo, 없으면 키 없음, 장면 id(골든 전용) 혼입 0', () => {
+    const d = page(build(realSeed()), PATH).data;
+    for (const bd of d.data.bundles) {
+      const first = bd.itemIds.find((id) => d.data.requirements.find((r) => r.supplyItemId === id)?.photo);
+      if (first === undefined) {
+        expect('photo' in bd, bd.id).toBe(false);
+      } else {
+        expect(bd.photo, bd.id).toEqual(d.data.requirements.find((r) => r.supplyItemId === first)?.photo);
+        expect(Object.keys(bd).at(-1)).toBe('photo');
+        expect(bd.photo?.photoId, bd.id).not.toMatch(SCENE_ID_RE);
+      }
+    }
+  });
+});

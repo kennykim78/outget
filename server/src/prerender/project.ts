@@ -359,15 +359,23 @@ export function projectSite(seed: SeedBundle, asOf: string, affiliate?: Readonly
     });
 
     const bundleRows = seed.setupBundles.filter((b) => isBundleExposable(cat, at.id, b, asOf));
-    const bundles: PublicBundle[] = bundleRows.map((b) => ({
-      id: b.id,
-      tier: b.tier,
-      name: b.name,
-      purpose: b.purpose,
-      itemIds: [...b.itemIds],
-      estimatedRangeText: b.estimatedRangeText,
-      note: b.note,
-    }));
+    // 품목 자리 사진(resolvePhoto use=item, 종 가드 포함)을 그대로 재사용 — 번들 전용 사진 로직 없음.
+    const itemPhotoById = new Map<string, PublicPhoto>();
+    for (const r of requirements) if (r.pub.photo) itemPhotoById.set(r.item.id, r.pub.photo);
+    const bundles: PublicBundle[] = bundleRows.map((b) => {
+      const firstId = b.itemIds.find((id) => itemPhotoById.has(id));
+      const photo = firstId === undefined ? undefined : itemPhotoById.get(firstId);
+      return {
+        id: b.id,
+        tier: b.tier,
+        name: b.name,
+        purpose: b.purpose,
+        itemIds: [...b.itemIds],
+        estimatedRangeText: b.estimatedRangeText,
+        note: b.note,
+        ...(photo ? { photo } : {}),
+      };
+    });
     const products = requirements.flatMap((r) => r.products);
     const productRows = seed.curatedProducts.filter((p) => products.some((x) => x.id === p.id));
 
