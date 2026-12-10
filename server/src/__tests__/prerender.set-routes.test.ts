@@ -8,6 +8,7 @@ import type { CuratedProductRec, SeedBundle, SetPickRec } from '../engine/index.
 import { naverMapSearchUrl } from '../engine/index.js';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
 import { COPY } from '../prerender/copy.js';
+import { renderSetBuy, renderSetDetail } from '../prerender/pages/set.js';
 import { lintText } from '../seed/lint.js';
 import { realSeed } from './fixtures/prerender-seed.js';
 
@@ -188,5 +189,22 @@ describe('S15 /vet 검색 마크업(client VetPage 와 같은 마크업)', () =>
       ].join(''),
     );
     expect(main).not.toMatch(/geolocation|ws-vet-map/);
+  });
+});
+
+describe('알리 FEED 행 — 세트 상세·구매 목록 마크업은 빌드 오류(알리 고지 문안 Kenny 결정 전)', () => {
+  const b = build(withOffer(), [pick('cage', 'cp-dw-001')]);
+  const dw = b.model.types.find((t) => t.id === DW)!;
+  const picked = (b.model.sets!.get(DW) ?? []).find((s) => s.bundle.id === 'sb-dwarf-balanced')!.view.items.find((i) => i.supplyItemId === 'cage')!.picked!;
+  const ctxOf = (path: string) => ({ origin: 'http://localhost:3001', route: b.routes.find((x) => x.path === path)!, catalogUrl: '/data/catalog.json', mascots: new Map<string, string>() });
+  it('FEED+ALIEXPRESS 로 바뀐 고른 상품 → renderSetDetail·renderSetBuy 가 throw', () => {
+    const orig = { ...picked };
+    Object.assign(picked, { source: 'FEED', provider: 'ALIEXPRESS', productId: null, link: { shop: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_Abcd1234', affiliate: true } });
+    try {
+      expect(() => renderSetDetail(b.model, ctxOf(`/${dw.slug}/setup/sb-dwarf-balanced`))).toThrow(/알리 고지/);
+      expect(() => renderSetBuy(b.model, ctxOf(`/${dw.slug}/setup/sb-dwarf-balanced/buy`))).toThrow(/알리 고지/);
+    } finally {
+      Object.assign(picked, orig);
+    }
   });
 });

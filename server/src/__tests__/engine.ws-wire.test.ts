@@ -97,7 +97,8 @@ describe.each(FIXTURES)('ws-wire round-trip — %s', (_name, seedOf, asOf) => {
       const v1Json = WS_RE.exec(o.html)?.[1];
       // 273: v1 은 SEARCH 링크의 kind 를 싣지 않는다(제휴 코드 이전 바이트) — 그 밖은 메모리 data 그대로.
       expect(v1Json).toBe(jsonForScript(toWsPageV1(o.data)));
-      expect(v1Json).not.toContain('"kind":"SEARCH"');
+      // 링크 객체({provider,href,kind}) 안의 kind:SEARCH 만 본다 — S7 경로 종류 SEARCH 와 구분.
+      expect(v1Json).not.toMatch(/"provider":"[^"]*"[^{}]*"kind":"SEARCH"|"kind":"SEARCH"[^{}]*"provider"/);
       expect(JSON.stringify(decodeWsPage(wireOf(p.html)))).toBe(JSON.stringify(o.data));
       // 요구사항 없는 페이지는 `,"sources":[]` 13B 만 늘고, 요구사항이 있으면 줄어든다.
       if (p.data.data.requirements.length > 0) expect(p.wsDataBytes, p.route.path).toBeLessThan(o.wsDataBytes);

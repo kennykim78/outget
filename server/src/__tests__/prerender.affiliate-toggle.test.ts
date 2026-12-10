@@ -7,7 +7,7 @@
 //             (위치·개수·라벨·class·target·그 밖 속성이 바이트 비교에 남는다), ws-data 는 parse → aff 삭제·v3→v2 → 재직렬화.
 //         (3) 라우트 동일 + 페이지별 requirements·products·types·bundles id 순서 동일. 빈 맵은 정규화 없이 바이트 동일.
 //   T-③b: 홈을 그리는 /·/pick·/save ws-data 의 homeVetListed 만 제거한 off 빌드 sha256 = 보존된 off-baseline.sha256.json(기준선 덮어쓰기 없음).
-//         388 D3에서 42파일은 25cafa6+overlay(제휴 코드 포함 리비전)로 갱신했고, 갱신 전과의 연속성은 prerender.baseline-continuity-388.test.ts가 본다.
+//         388 D3에서 42파일은 25cafa6+overlay(제휴 코드 포함 리비전)로 갱신했고, 갱신 전과의 연속성 시험(baseline-continuity-388)은 S8 홈 세트·검색·병원 구획 변경으로 42파일이 바뀌어, 시험 주석 지침대로 증거(old/new 비교: 차이 = 홈 검색 폼·세트 카드·병원 구획뿐)를 남기고 지웠다.
 //   T-③b-v1(273 Codex·QA D8): wsDataWire:1 off 빌드 ws-data JSON sha256 = off-baseline-v1.sha256.json(HEAD c03f3d2 코드로 생성) + ws-data 밖 HTML = v2 빌드.
 //   + 고지 위치·문구 원문·rel, 고지 없는 화면, ws-data 크기.
 //

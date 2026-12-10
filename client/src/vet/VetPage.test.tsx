@@ -107,7 +107,7 @@ describe('S15 /vet 「주변 병원·소동물 샵 찾기」', () => {
     const [vetA, shopA] = links();
     expect(vetA).toHaveAttribute('href', naverMapSearchUrl(`서울 마포구 ${VET_SEARCH_COPY.vetQuery}`));
     expect(shopA).toHaveAttribute('href', naverMapSearchUrl(`서울 마포구 ${VET_SEARCH_COPY.shopQuery}`));
-    expect(vetA.getAttribute('href')).toBe(`https://map.naver.com/p/search/${encodeURIComponent(`서울 마포구 ${VET_SEARCH_COPY.vetQuery}`)}`);
+    expect(vetA.getAttribute('href')).toBe(naverMapSearchUrl(`서울 마포구 ${VET_SEARCH_COPY.vetQuery}`));
     expect(setItem).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
@@ -118,7 +118,7 @@ describe('S15 /vet 「주변 병원·소동물 샵 찾기」', () => {
   it('vetSearchUrl: 빈 지역이면 검색어만, "/"·"?"·"#" 도 한 세그먼트로 인코딩', () => {
     expect(vetSearchUrl('   ', '특수동물병원')).toBe(naverMapSearchUrl('특수동물병원'));
     const u = vetSearchUrl('a/b?c#d', 'q');
-    expect(u.slice('https://map.naver.com/p/search/'.length)).not.toMatch(/[/?#]/);
+    expect(u.slice(naverMapSearchUrl('').length)).not.toMatch(/[/?#]/);
   });
 
   it('/vet/{region}: 지역 이름을 입력칸 처음 값으로만 채운다', () => {
