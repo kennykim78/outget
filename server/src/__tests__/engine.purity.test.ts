@@ -79,6 +79,8 @@ describe('engine purity', () => {
         'search-links.ts',
         // 01 plan D1·D3: 세트 고르기·운영자 판매처 링크 형식 상수·판정(노출 판정 아님, 순수).
         'set-picks.ts',
+        // S6: 세트 상세·구매 목록 표시 모델(resolveSetPicks — 노출 판정은 exposure 경유, 순수).
+        'set-resolve.ts',
         'spec-check.ts',
         'spec-text.ts',
         // 301: 저렴 대체 팁 참조 규칙(REFERENCE — URL·참조 유효성, 순수).
