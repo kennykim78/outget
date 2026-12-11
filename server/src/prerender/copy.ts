@@ -786,15 +786,7 @@ export const COPY = deepFreeze({
       AGY: 'Antigravity 생성 이미지',
     },
   },
-  /**
-   * 354(Kenny 2026-11-23 「빈 이미지 칸 0」, 351 K1 권장 유지) — 생성 이미지 자리의 작은 표기, 상품 대체 타일의 품목 그림 표기.
-   *   표기 위치·크기는 design-liaison 스펙, 연결은 프리렌더 마크업(351 단계 6)·클라(단계 7)에서.
-   */
-  photoNotice: {
-    aiGenerated: 'AI 생성 이미지',
-    aiGeneratedItem: 'AI 생성 · 용품 예시 그림',
-    exampleIllustration: '예시 그림',
-  },
+  // Kenny 2026-12-11 지시: 화면의 AI 제작 이미지 표기(photoNotice) 전부 제거.
   /**
    * PRD US-001 그룹, US-008 카테고리 그리드(SupplyCategory 순서).
    * 287 S4(Kenny 2026-11-16 결정 4 · ORDERS 11/16 O3) — PARROT 그룹명 「조류」 단일 출처(L1·홈 A 병원 행 공용). AnimalGroup 누락 = 타입 오류.
@@ -934,10 +926,4 @@ export function aliasWithParticle(word: string): string {
 export function feedCheckedText(month: number, day: number): string {
   if (!Number.isInteger(month) || !Number.isInteger(day)) throw new Error('copy: feedCheckedText 정수만');
   return COPY.feed.priceChecked.replace('{M}', String(month)).replace('{D}', String(day));
-}
-
-/** 생성 이미지 표기만 분류한다. 사진 선택은 엔진의 PublicPhoto 그대로 유지한다. */
-export function photoNoticeForAsset(asset: string, slotClass = ''): string {
-  // 피드 96px 썸네일은 긴 문구가 말줄임된다 — 짧은 AI 표기 유지(스캐너 C11-FEED-OUT 피드 구조와 같다).
-  return asset.startsWith('/assets/items/') && slotClass !== 'ws-feed-photo' ? COPY.photoNotice.aiGeneratedItem : COPY.photoNotice.aiGenerated;
 }

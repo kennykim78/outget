@@ -110,7 +110,7 @@ describe('L4 SupplyLayer', () => {
     const frame = d.querySelector('.ws-photo-frame.ws-supply-photo') as HTMLElement;
     expect(frame.querySelector('img.ws-photo')?.getAttribute('src')).toBe('/assets/items/fx-wheel.webp');
     expect(frame.querySelector('img.ws-photo')?.getAttribute('data-ws-photo')).toBe('ph-fx-wheel');
-    expect(d.querySelectorAll('.ws-photo-notice')).toHaveLength(1);
+    expect(d.querySelectorAll('.ws-photo-notice')).toHaveLength(0);
   });
 
   it('R4-4 머리: 「{동물} · {용품}」 → 메타 → 사진 자리(빈 블록, img 0) — 마지막 검수는 메타가 아니라 「검수 내용」 섹션에만', () => {

@@ -111,7 +111,7 @@ export interface PublicAnimalType {
 
 /**
  * 359 공개 사진(ws-data) — 자리 하나의 고른 결과. id 키 이름은 photoId(C3-OUT-ID 의 타입 id 검사와 섞이지 않게).
- *   speciesCheck(사람 이름)·promptPath·source·author 는 싣지 않는다. aiGenerated 는 「AI 생성 이미지」 표기 대상일 때만 키.
+ *   speciesCheck(사람 이름)·promptPath·source·author 는 싣지 않는다. aiGenerated 는 생성 이미지일 때만 키(화면 표기 없음, Kenny 12/11).
  */
 export interface PublicPhoto {
   photoId: string;

@@ -2457,7 +2457,7 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     const photo = either(
       node('span', 'ws-photo ws-feed-photo', '', { 'aria-hidden': 'true' }),
       localImg('ws-photo ws-feed-photo'),
-      node('span', 'ws-photo-frame ws-feed-photo', [localImg('ws-photo'), node('span', 'ws-photo-notice ws-t-meta', 'AI 생성 이미지', { 'aria-hidden': 'true' })]),
+      node('span', 'ws-photo-frame ws-feed-photo', [localImg('ws-photo')]),
       node('img', 'ws-feed-thumb', [], { src: /^https:\/\/.+$/, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }),
     );
     const listed = node('span', 'ws-t-label ws-feed-badge ws-feed-badge--listed', '표기 규격 통과');

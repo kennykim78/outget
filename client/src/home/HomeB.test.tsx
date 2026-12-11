@@ -146,8 +146,8 @@ describe('홈 B(R4-2)', () => {
     const spec = document.querySelector('[data-ws-section="spec"]') as HTMLElement;
     const frame = spec.querySelector('.ws-photo-frame.ws-spec-sec-photo') as HTMLElement;
     expect(frame.querySelector('img.ws-photo')?.getAttribute('data-ws-photo')).toBe('ph-fx-spec');
-    expect(spec.querySelectorAll('.ws-photo-notice')).toHaveLength(1);
-    expect(document.querySelectorAll('main .ws-photo-notice')).toHaveLength(1);
+    expect(spec.querySelectorAll('.ws-photo-notice')).toHaveLength(0);
+    expect(document.querySelectorAll('main .ws-photo-notice')).toHaveLength(0);
   });
 
   it('L3 후: 요약 「필수 3가지 중 2가지가 남았어요.」, 주 버튼 「남은 준비 2개 살펴보기」 → L2, 카드 = 남은 필수(입력 순서, ! 먼저 준비), 줄 = ✓ 준비완료 / 아직 준비 중(링크)', () => {

@@ -958,27 +958,18 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
     const hiddenRanges = all.filter((t) => !voidTags.has(t.name) && (t.name === 'template' || Object.hasOwn(t.attrs, 'hidden') || hiddenStyle(t.attrs.style)))
       .map((t) => ({ ...t, end: endOf(t) }));
     const hiddenAt = (i) => hiddenRanges.some((t) => t.index <= i && i < t.end);
-    const noticeText = textNodes(masked);
     for (const t of all) {
       const frame = frameAt(t.index);
       if (!frame) continue;
       if (t.name === 'img') frame.images.push(t);
-      if (t.name === 'span' && hasClass(t, 'ws-photo-notice') && !hiddenAt(t.index)) {
-        const end = endOf(t);
-        // 안쪽 사진 틀의 텍스트는 그 틀의 고지에만 속한다.
-        frame.notices.push(noticeText.filter((n) => t.index < n.index && n.index < end && frameAt(n.index) === frame && !hiddenAt(n.index))
-          .map((n) => n.text).join('').trim());
-      }
     }
     const checkNotice = (id, t) => {
       const p = rowsById.get(id);
       if (p?.license !== 'AI_GENERATED') return;
       const frame = frameAt(t.index);
-      // copy.ts photoNoticeForAsset: 피드 슬롯은 품목 사진도 짧은 문구.
-      const notice = p.asset?.startsWith('/assets/items/') && !hasClass(frame ?? { attrs: {} }, 'ws-feed-photo')
-        ? 'AI 생성 · 용품 예시 그림' : 'AI 생성 이미지';
-      if (!frame || frame.images.length !== 1 || frame.notices.length !== 1 || frame.notices[0] !== notice) {
-        fail(lineOf(t.index), `사진 ${L(id)}: 사진별 AI 고지 누락·불일치(기대 ${notice})`);
+      // Kenny 12/11: AI 표기 요구 삭제 — 틀(span.ws-photo-frame) 안에 사진 1개 구조만 확인한다.
+      if (!frame || frame.images.length !== 1) {
+        fail(lineOf(t.index), `사진 ${L(id)}: 사진 틀 구조 불일치(틀 1개 안에 img 1개)`);
       }
     };
     // URL 해석만 수행한다(네트워크 접근 없음). 상대 경로는 실제 제공 라우트 기준.
