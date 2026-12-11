@@ -21,7 +21,7 @@ import {
   seoulDate,
   seoulIso,
 } from '../engine/feed-types.js';
-import { FEED_IMAGE_HOSTS, FEED_LINK_RE } from '../engine/providers.js';
+import { FEED_ALI_CODE_MAX, FEED_ALI_URL_MAX, FEED_IMAGE_HOSTS, FEED_LINK_RE } from '../engine/providers.js';
 
 const GEN = '2026-11-23T09:12:00+09:00';
 
@@ -181,9 +181,23 @@ describe('feed-types 순수 함수', () => {
     expect(feedPriceText(1234567)).toBe('1,234,567원');
     expect(feedPriceText(900)).toBe('900원');
   });
-  it('ALIEXPRESS 링크: 허용은 정확히 /e/_코드 · /s/코드 두 형식', () => {
+  it('ALIEXPRESS 링크: 허용은 정확히 /a/코드 · /s/코드 · /e/_코드 세 형식(코드 4~1200자)', () => {
     const H = 'https://s.click.aliexpress.com';
-    for (const u of [`${H}/e/_abcd`, `${H}/e/_${'a'.repeat(64)}`, `${H}/s/abcd`, `${H}/s/_abcd`, `${H}/s/${'A-_9'.repeat(16)}`, `${H}/s/AbCd1234`]) {
+    for (const u of [
+      `${H}/e/_abcd`,
+      `${H}/e/_${'a'.repeat(64)}`,
+      `${H}/e/_${'a'.repeat(65)}`,
+      `${H}/e/_${'a'.repeat(1200)}`,
+      `${H}/s/abcd`,
+      `${H}/s/_abcd`,
+      `${H}/s/${'A-_9'.repeat(16)}`,
+      `${H}/s/AbCd1234`,
+      `${H}/s/${'a'.repeat(1200)}`,
+      `${H}/a/abcd`,
+      `${H}/a/_a-b`,
+      `${H}/a/${'Ab9_-'.repeat(206)}Zz`, // 실제 응답 전체 1065자
+      `${H}/a/${'a'.repeat(1200)}`,
+    ]) {
       expect(FEED_LINK_RE.ALIEXPRESS.test(u), u).toBe(true);
     }
     for (const u of [
@@ -205,9 +219,25 @@ describe('feed-types 순수 함수', () => {
       `${H}/x/abcd`,
       `${H}/e/abcd`,
       `${H}/s/abc`,
-      `${H}/s/${'a'.repeat(65)}`,
+      `${H}/s/${'a'.repeat(1201)}`,
       `${H}/e/_abc`,
-      `${H}/e/_${'a'.repeat(65)}`,
+      `${H}/e/_${'a'.repeat(1201)}`,
+      `${H}/a/abc`,
+      `${H}/a/`,
+      `${H}/a`,
+      `${H}/a/${'a'.repeat(1201)}`,
+      `${H}/A/abcd`,
+      `${H}/a/abcd/efgh`,
+      `${H}/a/abcd?a=1`,
+      `${H}/a/abcd#f`,
+      `${H}/a/abcd\n`,
+      `${H}/a/ab\ncd`,
+      `\n${H}/a/abcd`,
+      'https://s.click.aliexpress.com.evil.com/a/abcd',
+      'https://x.s.click.aliexpress.com/a/abcd',
+      'https://s.click.aliexpress.com:443/a/abcd',
+      'https://u@s.click.aliexpress.com/a/abcd',
+      'http://s.click.aliexpress.com/a/abcd',
       `${H}/s/ab%20cd`,
       `${H}/s/ab.cd`,
       `${H}/s/한글한글`,
@@ -215,6 +245,39 @@ describe('feed-types 순수 함수', () => {
       `${H}/s/abcd\n`,
     ]) {
       expect(FEED_LINK_RE.ALIEXPRESS.test(u), u).toBe(false);
+    }
+  });
+  it('ALIEXPRESS 링크 상한: 코드 1200(FEED_ALI_CODE_MAX)·전체 1300(FEED_ALI_URL_MAX) — 정규식 원문과 상수가 같다', () => {
+    expect(FEED_ALI_CODE_MAX).toBe(1200);
+    expect(FEED_ALI_URL_MAX).toBe(1300);
+    const src = FEED_LINK_RE.ALIEXPRESS.source;
+    expect(src.startsWith(`^(?=[\\s\\S]{1,${FEED_ALI_URL_MAX}}$)`)).toBe(true);
+    expect(src.match(/\{4,(\d+)\}/g)).toEqual([`{4,${FEED_ALI_CODE_MAX}}`, `{4,${FEED_ALI_CODE_MAX}}`, `{4,${FEED_ALI_CODE_MAX}}`]);
+    // 전체 길이 lookahead 경계: 같은 꼬리 패턴에 대해 1300자 통과·1301자 거부(코드 상한이 먼저 막지 않도록 lookahead 만 떼어 본다).
+    const look = new RegExp(src.slice(0, src.indexOf(')') + 1));
+    expect(look.test('x'.repeat(1300))).toBe(true);
+    expect(look.test('x'.repeat(1301))).toBe(false);
+    expect(look.test(`${'x'.repeat(10)}\n`)).toBe(true); // [\s\S] 는 길이만 센다 — 개행 거부는 본문 패턴 몫(위 \n 사례)
+    // 가장 긴 허용 URL(/e/_ + 1200)도 1300 안
+    const longest = `https://s.click.aliexpress.com/e/_${'a'.repeat(FEED_ALI_CODE_MAX)}`;
+    expect(longest.length).toBeLessThanOrEqual(FEED_ALI_URL_MAX);
+    expect(FEED_LINK_RE.ALIEXPRESS.test(longest)).toBe(true);
+  });
+  it('ALIEXPRESS 이미지 호스트: ae01.alicdn.com · ae-pic-a1.aliexpress-media.com 정확 일치만', () => {
+    expect([...FEED_IMAGE_HOSTS.ALIEXPRESS]).toEqual(['ae01.alicdn.com', 'ae-pic-a1.aliexpress-media.com']);
+    expect(() => parseProductFeed(ali({}, [row({ imageUrl: 'https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg' })]), 'ALIEXPRESS')).not.toThrow();
+    expect(() => parseProductFeed(ali({}, [row({ url: `https://s.click.aliexpress.com/a/${'Ab9_-'.repeat(206)}Zz` })]), 'ALIEXPRESS')).not.toThrow();
+    for (const imageUrl of [
+      'https://x.ae-pic-a1.aliexpress-media.com/kf/S1.jpg',
+      'https://ae-pic-a1.aliexpress-media.com.evil.com/kf/S1.jpg',
+      'https://ae-pic-a2.aliexpress-media.com/kf/S1.jpg',
+      'https://aliexpress-media.com/kf/S1.jpg',
+      'http://ae-pic-a1.aliexpress-media.com/kf/S1.jpg',
+      'https://ae-pic-a1.aliexpress-media.com:443/kf/S1.jpg',
+      'https://u@ae-pic-a1.aliexpress-media.com/kf/S1.jpg',
+      'https://AE-PIC-A1.aliexpress-media.com/kf/S1.jpg',
+    ]) {
+      expect(() => parseProductFeed(ali({}, [row({ imageUrl })]), 'ALIEXPRESS'), imageUrl).toThrow(/imageUrl/);
     }
   });
   it('링크·호스트 상수는 https 정확 패턴', () => {

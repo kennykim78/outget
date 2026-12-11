@@ -11,14 +11,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AE_FIELDS, AE_GATEWAY, AE_METHOD, AE_SORT_LABEL, buildRequest, createAliexpressTransport, parseResponse, signBaseString, signParams } from '../lib/shop-transport-aliexpress.mjs';
 import { DEFAULT_TRIAL_OUT_DIR, collectTargets, generateFeeds, main, outDirProblem, readEnvNames } from '../dev/gen-product-feed.mjs';
-import { feedTitleHasPriceOrDate } from '../lib/rules-affiliate.mjs';
+import { FEED_IMG_HOSTS, FEED_LINK_RES, feedTitleHasPriceOrDate } from '../lib/rules-affiliate.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BANNED = JSON.parse(readFileSync(join(ROOT, 'server', 'src', 'seed', 'banned-words.json'), 'utf8'));
 const FAKE = { appKey: 'ALIKEYzzFAKE1234', appSecret: 'ALISECzzFAKE56', trackingId: 'TRACKzzFAKE' };
 const FAKE_ENV = { ALIEXPRESS_APP_KEY: FAKE.appKey, ALIEXPRESS_APP_SECRET: FAKE.appSecret, ALIEXPRESS_TRACKING_ID: FAKE.trackingId };
-const LINK_RE = /^https:\/\/s\.click\.aliexpress\.com\/(?:e\/_[A-Za-z0-9_-]{4,64}|s\/[A-Za-z0-9_-]{4,64})$/;
-const RULES = { ALIEXPRESS: { linkRe: LINK_RE, imageHosts: ['ae01.alicdn.com'] } };
+const LINK_RE = FEED_LINK_RES.ALIEXPRESS; // server/src/engine/providers.ts FEED_LINK_RE 원문 대조 미러
+const IMG_HOSTS = [...FEED_IMG_HOSTS.ALIEXPRESS];
+const RULES = { ALIEXPRESS: { linkRe: LINK_RE, imageHosts: IMG_HOSTS } };
 const TERMS = { checkedAt: '2026-12-01', displayFields: ['title', 'url', 'imageUrl', 'price'] };
 const made = [];
 const tmp = () => {
@@ -174,6 +175,30 @@ test('generateFeeds + 실제 transport(가짜 fetch): FOOD/HEALTH 호출 0, 금�
   assert.match(out.log.join('\n'), /행 2 · 제외 6/);
 });
 
+test('12/11 16:3x: 실제 응답 형태(/a/<긴 코드> 전체 1065자 링크·ae-pic-a1.aliexpress-media.com 이미지) 행이 남는다', async () => {
+  const realLink = `https://s.click.aliexpress.com/a/${'Ab9_-'.repeat(206)}Zz`;
+  assert.equal(realLink.length, 1065);
+  const products = [
+    product(1, { promotion_link: realLink, product_main_image_url: 'https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg' }),
+    product(2, { promotion_link: `${realLink}x`, product_main_image_url: 'https://ae-pic-a1.aliexpress-media.com.evil.example/kf/S2.jpg' }),
+    product(3, { promotion_link: `https://s.click.aliexpress.com/a/${'x'.repeat(1201)}` }),
+  ];
+  const out = await generateFeeds({
+    targets: [{ animalTypeId: 'a', supplyItemId: 'wheel', keyword: 'k' }],
+    env: FAKE_ENV,
+    transport: createAliexpressTransport({ fetch: fakeFetch([], () => products), now: () => 1_765_000_000_000 }),
+    providers: ['ALIEXPRESS'],
+    nowMs: 1_765_000_000_000,
+    banned: BANNED,
+    existingTerms: { ALIEXPRESS: TERMS },
+    rules: RULES,
+  });
+  const rows = out.files[0].rows;
+  assert.deepEqual(rows.map((r) => r.url), [realLink, `${realLink}x`]);
+  assert.equal(rows[0].imageUrl, 'https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg');
+  assert.equal(rows[1].imageUrl, null); // 접미 위장 호스트 → 이미지만 null(행은 링크 규칙으로 판단)
+});
+
 test('generateFeeds: transport 오류는 코드만(키 값 0)', async () => {
   const t = createAliexpressTransport({ fetch: fakeFetch([], () => [], { raw: JSON.stringify({ error_response: { code: 'InvalidApiKey' } }) }), now: () => 1 });
   const out = await generateFeeds({ targets: [{ animalTypeId: 'a', supplyItemId: 'wheel', keyword: 'k' }], env: FAKE_ENV, transport: t, providers: ['ALIEXPRESS'], nowMs: 0, banned: BANNED, existingTerms: { ALIEXPRESS: TERMS }, rules: RULES });
@@ -264,7 +289,7 @@ test('main --live: 키·약관 있음 + 가짜 fetch → out-dir/aliexpress.json
   const loadServer = async () => ({
     engine: fakeEngine,
     readSeedDir: () => fakeSeed,
-    providers: { FEED_LINK_RE: { ALIEXPRESS: LINK_RE }, FEED_IMAGE_HOSTS: { ALIEXPRESS: ['ae01.alicdn.com'] } },
+    providers: { FEED_LINK_RE: { ALIEXPRESS: LINK_RE }, FEED_IMAGE_HOSTS: { ALIEXPRESS: IMG_HOSTS } },
   });
   const code = await main(['--live', '--env-file', join(d, '.env'), '--out-dir', outDir, '--feed-dir', feedDir, '--as-of', '2026-12-10'], io, { fetch: fakeFetch(calls, () => [product(1), product(2, { product_title: '판매순 쳇바퀴' })]), now: () => 1_765_000_000_000, loadServer });
   assert.equal(code, 0, o.err.join('\n'));

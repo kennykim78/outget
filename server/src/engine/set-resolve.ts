@@ -21,6 +21,7 @@ import {
   type SetPickRec,
 } from './set-picks.js';
 import { isAiDraftMarker } from './tips.js';
+import { sha256Hex } from './sha256.js';
 import { isoDayNumber, type BundleTier } from './domain.js';
 import type { CuratedProductRec, EngineCatalog, SetupBundleRec, SpecValue } from './types.js';
 
@@ -40,8 +41,22 @@ const HOUR_MS = 3_600_000;
  *   한계(fail-safe): 다음 피드 생성에서 코드가 바뀌면 픽이 어느 행과도 맞지 않아 빈자리(검색 링크)가 된다 — 다른 상품으로 바뀌지 않는다.
  *   공급자 구분은 키가 아니라 productRef.provider == 행 provider 로 한다(코드 이름공간이 공급자별).
  *   호스트는 보지 않는다(제휴 호스트 리터럴을 이 파일에 두지 않는다 — C10-AFF-HOST). 호스트 검사는 로더 몫.
- *   https ∧ userinfo·포트·쿼리·조각 없음 ∧ 경로 정확히 두 마디(/x/code) ∧ code 가 SET_PICK_FEED_PRODUCT_ID_RE 형식일 때만 키, 아니면 null.
+ *   https ∧ userinfo·포트·쿼리·조각 없음 ∧ 경로 정확히 두 마디(/a|e|s/code) ∧ code 형식일 때만 키, 아니면 null.
+ *
+ *   키 이름공간(서로소 — 같은 공급자 안에서 다른 링크가 같은 productId 로 섞이지 않는다):
+ *     코드 ≤ FEED_PICK_SHORT_CODE_MAX(64)자 — 기존 규칙 그대로(저장 픽 호환):
+ *       /a/<영숫자만>   → 코드 그대로        (쿠팡 키. 영숫자뿐이라 `-`·`_` 0 → 아래 접두 키와 겹칠 수 없다)
+ *       /e/_<코드>      → `_<코드>`           (선행 `_`)
+ *       /s/<코드>       → `s-<코드>`
+ *       /a/<`_`·`-` 포함> → `a-<코드>`        (12/11 신설 — 알리 /a/ 짧은 코드가 `_X`·`s-X` 키를 흉내 내지 못하게. 쿠팡 코드는 영숫자뿐이라 해당 없음)
+ *     코드 65~FEED_PICK_LONG_CODE_MAX 자(실제 알리 API /a/ 코드 약 1060자) — `h-` + sha256(`<첫 마디>/<코드>`) 앞 32자 16진(총 34자).
+ *       첫 마디를 해시 입력에 넣어 /a/X·/s/X·/e/X 가 같은 키가 되지 않는다. `h-` 로 시작하는 짧은 키는 위 규칙상 없다
+ *       (영숫자 키엔 `-` 없음, 나머지는 `_`·`s-`·`a-` 로 시작). 128비트 절단 — 충돌 확률은 실무상 0(설령 나더라도 같은 공급자 행끼리이고 그 행도 노출 판정을 통과한 것뿐).
  */
+const FEED_PICK_SHORT_CODE_MAX = 64;
+/** 코드 마디 상한 = 알리 코드 상한 1200(providers.ts FEED_ALI_CODE_MAX) + /e/ 의 선행 `_` 1자. 호스트·형식의 정확 검사는 로더 몫. */
+const FEED_PICK_LONG_CODE_MAX = 1201;
+const FEED_PICK_HASH_HEX = 32;
 export function feedRowPickKey(url: unknown): string | null {
   if (typeof url !== 'string') return null;
   let u: URL;
@@ -53,12 +68,16 @@ export function feedRowPickKey(url: unknown): string | null {
   if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || u.port !== '' || u.search !== '' || u.hash !== '') return null;
   if (!url.startsWith(`https://${u.hostname}/`)) return null;
   const segs = u.pathname.split('/');
-  if (segs.length !== 3 || segs[1] === '') return null;
-  // 키 이름공간: 첫 마디가 `s` 인 링크(알리 /s/<코드>)는 키를 `s-<코드>` 로 접두한다. `/e/_X`(키 `_X`)와 `/s/_X` 가 같은 productId 로
-  //   섞이지 않게 하기 위함 — 접두 키는 `s-` 로 시작하고 기존 키(쿠팡 영숫자, 알리 /e/ 는 선행 `_`)는 `s-` 로 시작할 수 없어 서로소다.
-  //   기존 `/e/`·`/a/` 키는 바뀌지 않아 저장된 픽이 그대로 맞는다. 접두 포함 최대 66자(SET_PICK_FEED_PRODUCT_ID_RE).
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(segs[2])) return null; // 코드 자체는 64자까지(접두는 그 뒤에)
-  const key = segs[1] === 's' ? `s-${segs[2]}` : segs[2];
+  if (segs.length !== 3) return null;
+  const [, kind, code] = segs;
+  if (kind !== 'a' && kind !== 'e' && kind !== 's') return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(code) || code.length > FEED_PICK_LONG_CODE_MAX) return null;
+  if (kind === 'e' && !code.startsWith('_')) return null; // /e/ 는 선행 `_` 형식만(로더 FEED_LINK_RE 와 같음)
+  let key: string;
+  if (code.length > FEED_PICK_SHORT_CODE_MAX) key = `h-${sha256Hex(`${kind}/${code}`).slice(0, FEED_PICK_HASH_HEX)}`;
+  else if (kind === 's') key = `s-${code}`;
+  else if (kind === 'a' && !/^[A-Za-z0-9]+$/.test(code)) key = `a-${code}`;
+  else key = code;
   return SET_PICK_FEED_PRODUCT_ID_RE.test(key) ? key : null;
 }
 

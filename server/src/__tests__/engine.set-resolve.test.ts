@@ -1,6 +1,7 @@
 // S6 — resolveSetPicks(세트 상세·판매처별 구매 목록 모델) + feedRowPickKey + setTotals + setPicksAt.
 //   실제 시드(난쟁이햄스터 VERIFIED 세트 2026-11-16 서명) 메모리 사본 + 손으로 만든 피드 행. 디스크 시드 무변경.
 //   불변식 3(규격 미달·미검수 → 빈자리, specCheck 재계산) · 4(결제 0) · 7(AI_DRAFT 픽 0) · K9 운영자 가격(offers) 표시·신선도(30일)·FEED 가격 0.
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   OFFER_PRICE_FRESH_DAYS,
@@ -106,7 +107,7 @@ describe('feedRowPickKey — FEED 픽 안정 키(url 단축 코드)', () => {
     expect(feedRowPickKey(`${H}/s/${'a'.repeat(64)}`)).toBe(`s-${'a'.repeat(64)}`);
     expect(SET_PICK_FEED_PRODUCT_ID_RE.test(feedRowPickKey(`${H}/s/${'a'.repeat(64)}`)!)).toBe(true);
     for (const u of [
-      `${H}/s/${'a'.repeat(65)}`,
+      `${H}/s/${'a'.repeat(1202)}`,
       `${H}/s/abcd?a=1`,
       `${H}/s/abcd#f`,
       `${H}/s/abcd/efgh`,
@@ -118,8 +119,8 @@ describe('feedRowPickKey — FEED 픽 안정 키(url 단축 코드)', () => {
     ]) {
       expect(feedRowPickKey(u), u).toBeNull();
     }
-    // 정규식 거부 사례(호스트 위장·대소문자·코드 3자/65자)
-    for (const u of ['https://s.click.aliexpress.com.evil.com/s/abcd', 'https://S.click.aliexpress.com/s/abcd', `${H}/s/abc`, `${H}/s/${'a'.repeat(65)}`]) {
+    // 정규식 거부 사례(호스트 위장·대소문자·코드 3자/1201자)
+    for (const u of ['https://s.click.aliexpress.com.evil.com/s/abcd', 'https://S.click.aliexpress.com/s/abcd', `${H}/s/abc`, `${H}/s/${'a'.repeat(1201)}`]) {
       expect(FEED_LINK_RE.ALIEXPRESS.test(u), u).toBe(false);
     }
   });
@@ -137,17 +138,91 @@ describe('feedRowPickKey — FEED 픽 안정 키(url 단축 코드)', () => {
       'https://link.coupang.com/a/b/AbC123',
       'https://link.coupang.com/a/',
       'https://link.coupang.com/a/한글',
-      `https://link.coupang.com/a/${'x'.repeat(65)}`,
+      `https://link.coupang.com/a/${'x'.repeat(1202)}`,
+      'https://link.coupang.com/b/AbC123', // 첫 마디는 a·e·s 만
+      'https://s.click.aliexpress.com/e/abcd', // /e/ 는 선행 _ 만
+      'https://s.click.aliexpress.com/a/ab.cd',
     ]) {
       expect(feedRowPickKey(u), String(u)).toBeNull();
     }
   });
-  it('로더 FEED_LINK_RE 를 통과한 링크는 늘 키가 나온다(쿠팡 전 범위·알리 64자 코드까지)', () => {
+  it('12/11 16:3x 긴 코드(65~1201자) → `h-`+sha256(`<마디>/<코드>`) 앞 32자 — 결정성·마디별 분리·기존 키 불변', () => {
+    const H = 'https://s.click.aliexpress.com';
+    const code = `${'Ab9_-'.repeat(206)}Zz`; // 실제 응답 코드 길이(전체 1065자)
+    const real = `${H}/a/${code}`;
+    expect(real.length).toBe(1065);
+    const k = feedRowPickKey(real)!;
+    expect(k).toBe(`h-${createHash('sha256').update(`a/${code}`).digest('hex').slice(0, 32)}`);
+    expect(k).toMatch(/^h-[0-9a-f]{32}$/);
+    expect(SET_PICK_FEED_PRODUCT_ID_RE.test(k)).toBe(true);
+    expect(feedRowPickKey(real)).toBe(k); // 결정성
+    // 같은 코드라도 마디가 다르면 다른 키, 코드 한 글자 차이도 다른 키
+    const keys = [feedRowPickKey(`${H}/a/${code}`), feedRowPickKey(`${H}/s/${code}`), feedRowPickKey(`${H}/e/_${code}`), feedRowPickKey(`${H}/a/${code.slice(0, -1)}y`)];
+    expect(new Set(keys).size).toBe(4);
+    // 64/65 경계: 64자까지는 기존 키, 65자부터 해시
+    expect(feedRowPickKey(`${H}/s/${'a'.repeat(64)}`)).toBe(`s-${'a'.repeat(64)}`);
+    expect(feedRowPickKey(`${H}/s/${'a'.repeat(65)}`)).toMatch(/^h-[0-9a-f]{32}$/);
+    expect(feedRowPickKey(`${H}/e/_${'a'.repeat(63)}`)).toBe(`_${'a'.repeat(63)}`);
+    expect(feedRowPickKey(`${H}/e/_${'a'.repeat(64)}`)).toMatch(/^h-[0-9a-f]{32}$/); // 마디 65자
+    // 1200(/a/·/s/)·1201(/e/_ + 1200) 코드 마디까지 키, 그 위는 null
+    expect(feedRowPickKey(`${H}/a/${'a'.repeat(1200)}`)).toMatch(/^h-[0-9a-f]{32}$/);
+    expect(feedRowPickKey(`${H}/e/_${'a'.repeat(1200)}`)).toMatch(/^h-[0-9a-f]{32}$/);
+    expect(feedRowPickKey(`${H}/a/${'a'.repeat(1202)}`)).toBeNull();
+    // 기존 키 불변(저장 픽 호환)
+    expect(feedRowPickKey('https://link.coupang.com/a/AbC123')).toBe('AbC123');
+    expect(feedRowPickKey(`https://link.coupang.com/a/${'Z'.repeat(32)}`)).toBe('Z'.repeat(32));
+    expect(feedRowPickKey(`${H}/e/_DlXyZ12`)).toBe('_DlXyZ12');
+    expect(feedRowPickKey(`${H}/s/AbCd12`)).toBe('s-AbCd12');
+    // /a/ 짧은 코드: 영숫자만 → 그대로(쿠팡과 같은 규칙), `_`·`-` 포함 → `a-` 접두(/e/_X·/s/X 키 흉내 차단)
+    expect(feedRowPickKey(`${H}/a/AbCd`)).toBe('AbCd');
+    expect(feedRowPickKey(`${H}/a/_DlXyZ12`)).toBe('a-_DlXyZ12');
+    expect(feedRowPickKey(`${H}/a/_DlXyZ12`)).not.toBe(feedRowPickKey(`${H}/e/_DlXyZ12`));
+    expect(feedRowPickKey(`${H}/a/s-AbCd12`)).toBe('a-s-AbCd12');
+    expect(feedRowPickKey(`${H}/a/s-AbCd12`)).not.toBe(feedRowPickKey(`${H}/s/AbCd12`));
+    expect(feedRowPickKey(`${H}/a/h-${'0'.repeat(32)}`)).toBe(`a-h-${'0'.repeat(32)}`);
+    expect(feedRowPickKey(`${H}/a/${'a'.repeat(64)}`)).toBe('a'.repeat(64));
+    expect(feedRowPickKey(`${H}/a/${'a-'.repeat(32)}`)).toBe(`a-${'a-'.repeat(32)}`);
+    expect(SET_PICK_FEED_PRODUCT_ID_RE.test(`a-${'a-'.repeat(32)}`)).toBe(true); // 66자
+  });
+  it('키 이름공간 서로소(무작위 표본): 짧은 키 접두 분류가 겹치지 않고 해시 키와도 겹치지 않는다', () => {
+    const H = 'https://s.click.aliexpress.com';
+    const ALPHA = 'Ab9_-zQ0';
+    let s = 7;
+    const rnd = (n: number): string => {
+      let out = '';
+      for (let i = 0; i < n; i++) {
+        s = (Math.imul(s, 1103515245) + 12345) >>> 0; // 32비트 LCG — 상위 비트만 쓴다(하위 비트는 주기가 짧다)
+        out += ALPHA[(s >>> 24) % ALPHA.length];
+      }
+      return out;
+    };
+    const seen = new Map<string, string>();
+    for (let i = 0; i < 400; i++) {
+      const c = rnd(4 + (i % 80));
+      for (const u of [`${H}/a/${c}`, `${H}/s/${c}`, `${H}/e/_${c}`]) {
+        const k = feedRowPickKey(u);
+        if (k === null) continue;
+        const prev = seen.get(k);
+        if (prev !== undefined) expect(prev, k).toBe(u);
+        seen.set(k, u);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(1000);
+  });
+  it('로더 FEED_LINK_RE 를 통과한 링크는 늘 키가 나온다(쿠팡 전 범위·알리 세 형식 코드 1200자까지)', () => {
+    const A = 'https://s.click.aliexpress.com';
     const samples = [
       ['COUPANG', 'https://link.coupang.com/a/abcd'],
       ['COUPANG', `https://link.coupang.com/a/${'Z'.repeat(32)}`],
-      ['ALIEXPRESS', 'https://s.click.aliexpress.com/e/_abcd'],
-      ['ALIEXPRESS', `https://s.click.aliexpress.com/e/_${'a'.repeat(63)}`],
+      ['ALIEXPRESS', `${A}/e/_abcd`],
+      ['ALIEXPRESS', `${A}/e/_${'a'.repeat(63)}`],
+      ['ALIEXPRESS', `${A}/e/_${'a'.repeat(1200)}`],
+      ['ALIEXPRESS', `${A}/s/abcd`],
+      ['ALIEXPRESS', `${A}/s/${'a'.repeat(1200)}`],
+      ['ALIEXPRESS', `${A}/a/abcd`],
+      ['ALIEXPRESS', `${A}/a/_a-b`],
+      ['ALIEXPRESS', `${A}/a/${'Ab9_-'.repeat(206)}Zz`],
+      ['ALIEXPRESS', `${A}/a/${'a'.repeat(1200)}`],
     ] as const;
     for (const [p, u] of samples) {
       expect(FEED_LINK_RE[p].test(u), u).toBe(true);

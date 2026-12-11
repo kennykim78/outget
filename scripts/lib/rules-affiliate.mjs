@@ -61,9 +61,9 @@ export const AFF_PATHS = Object.freeze({
 // ── 362 N12: 피드 상수 — 원본은 server/src/engine/providers.ts FEED_LINK_RE·FEED_IMAGE_HOSTS(시험이 원문 대조).
 export const FEED_LINK_RES = Object.freeze({
   COUPANG: /^https:\/\/link\.coupang\.com\/a\/[A-Za-z0-9]{4,32}$/,
-  ALIEXPRESS: /^https:\/\/s\.click\.aliexpress\.com\/(?:e\/_[A-Za-z0-9_-]{4,64}|s\/[A-Za-z0-9_-]{4,64})$/,
+  ALIEXPRESS: /^(?=[\s\S]{1,1300}$)https:\/\/s\.click\.aliexpress\.com\/(?:a\/[A-Za-z0-9_-]{4,1200}|s\/[A-Za-z0-9_-]{4,1200}|e\/_[A-Za-z0-9_-]{4,1200})$/,
 });
-export const FEED_IMG_HOSTS = Object.freeze({ COUPANG: Object.freeze([]), ALIEXPRESS: Object.freeze(['ae01.alicdn.com']) });
+export const FEED_IMG_HOSTS = Object.freeze({ COUPANG: Object.freeze([]), ALIEXPRESS: Object.freeze(['ae01.alicdn.com', 'ae-pic-a1.aliexpress-media.com']) });
 export const FEED_FILES = Object.freeze({ 'coupang.json': 'COUPANG', 'aliexpress.json': 'ALIEXPRESS' });
 // 380 S3: 「많이 찾는 상품」을 쓸 수 있는 인기순 확인 sort — 원본 server/src/engine/feed-types.ts FEED_POPULAR_SORTS(시험 대조). 지금 비어 있다.
 export const FEED_POPULAR_SORTS = Object.freeze({ COUPANG: Object.freeze([]), ALIEXPRESS: Object.freeze([]) });

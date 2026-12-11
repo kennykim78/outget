@@ -5243,6 +5243,26 @@ test('362 N12 C11-FEED: 피드 파일 형식·링크·이미지·제목 린트, 
   expectAff(await affScan({ [CF]: JSON.stringify(feedFile({}, { commissionRate: 3 })) }), 'C10-AFF-FIELD', CF, '행 수수료 키');
 });
 
+test('12/11 16:3x C11-FEED: 알리 실제 API 형식 /a/<긴 코드>·ae-pic-a1 이미지 호스트 허용, 경계·위장 FAIL', async () => {
+  const FIMG2 = j('ae-pic-a1.aliexpress', '-media.com');
+  const ali = (rowOver) => ({ [AF]: JSON.stringify(feedFile({}, rowOver, 'ALIEXPRESS')) });
+  const longA = `${HTTPS}${FAE}/a/${'Ab9_-'.repeat(206)}Zz`; // 전체 1065자
+  assert.equal(longA.length, 1065);
+  expectNoAff(await affScan(ali({ url: longA, imageUrl: `${HTTPS}${FIMG2}/kf/S1.jpg` })), 'C11-FEED', '실제 형식 /a/ 긴 코드 + 새 이미지 호스트');
+  expectNoAff(await affScan(ali({ url: `${HTTPS}${FAE}/a/${'x'.repeat(1200)}` })), 'C11-FEED', '/a/ 코드 1200자');
+  expectNoAff(await affScan(ali({ url: `${HTTPS}${FAE}/s/AbCd12` })), 'C11-FEED', '/s/ 짧은 코드');
+  for (const [label, rowOver] of [
+    ['/a/ 코드 1201자', { url: `${HTTPS}${FAE}/a/${'x'.repeat(1201)}` }],
+    ['/a/ 코드 3자', { url: `${HTTPS}${FAE}/a/abc` }],
+    ['/a/ 쿼리', { url: `${longA}?x=1` }],
+    ['/a/ 개행', { url: `${longA}\n` }],
+    ['위장 링크 호스트', { url: `${HTTPS}${FAE}.evil.example/a/abcd` }],
+    ['이미지 서브도메인 위장', { url: longA, imageUrl: `${HTTPS}x.${FIMG2}/kf/S1.jpg` }],
+    ['이미지 접미 위장', { url: longA, imageUrl: `${HTTPS}${FIMG2}.evil.example/kf/S1.jpg` }],
+    ['이미지 http', { url: longA, imageUrl: `http://${FIMG2}/kf/S1.jpg` }],
+  ]) expectAff(await affScan(ali(rowOver)), 'C11-FEED', AF, label);
+});
+
 test('362 N12 C2-PRICE: 시드 가격류 키(price·amount·currency) FAIL', async () => {
   for (const k of ['price', 'amount', 'currency']) {
     expectAff(scan(await makeRoot({ source: (s) => Object.assign(s, affEngineClient()), seed: (sd) => { sd['curated-products.json'][0][k] = 1; } })), 'C2-PRICE', null, `시드 ${k}`);
