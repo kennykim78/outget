@@ -4,23 +4,24 @@
 //   FEED 는 selectFeedRows(규칙 ≥1 → LISTED_PASS 블록만, MIN 판정 OK 행만) 를 그대로 부른다(불변식 3·7, 엔진 의미 변경 0).
 //   못 넘으면 그 자리는 빈자리(검색 링크) — 규격 미달·미검수 상품으로 채우지 않는다(불변식 3).
 //   결제·장바구니·주문 0(불변식 4): 판매처 링크와 표시용 합계만 내고, 결제는 각 판매처에서 한다.
-//   offers[].priceKrw·priceCheckedAt 은 스키마에만 있고 이 모델에 싣지 않는다(S6 지시 — 보류). CURATED 행 가격은 늘 null(「가격 확인 필요」).
+//   가격(K9, Kenny 12/11): 운영자 입력 offers[].priceKrw·priceCheckedAt 만 표시한다(CURATED, 링크와 같은 첫 유효 offer). FEED 행은 가격 0(칸 자체 없음).
+//   확인일이 OFFER_PRICE_FRESH_DAYS 를 넘으면 stale(「가격 확인 필요」, 합계 제외). 기준일은 입력 asOf — 시계 0.
 //   providers.ts·search-links.ts 를 import 하지 않는다(C10-AFF-IMPORT — 제휴 레지스트리와 분리). 제휴 호스트 리터럴 0(C10-AFF-HOST).
 import { isBundleExposable, orderExposableProducts, selectFeedRows, type SelectedFeedRow } from './exposure.js';
-import {
-  FEED_BLOCK_HOURS,
-  FEED_CLOCK_SKEW_MS,
-  FEED_PRICE_HOURS,
-  feedFreshAt,
-  parseFeedInstant,
-  seoulDate,
-  type FeedProvider,
-  type FeedRowIn,
-} from './feed-types.js';
+import { FEED_BLOCK_HOURS, FEED_CLOCK_SKEW_MS, feedFreshAt, parseFeedInstant, type FeedProvider, type FeedRowIn } from './feed-types.js';
 import { resolveRequirement } from './resolve.js';
-import { SET_PICK_FEED_PRODUCT_ID_RE, SET_PICK_QTY_MAX, offerUrlProblem, type CuratedOffer, type OfferShop, type SetPickRec } from './set-picks.js';
+import {
+  OFFER_PRICE_FRESH_DAYS,
+  OFFER_PRICE_MAX_KRW,
+  SET_PICK_FEED_PRODUCT_ID_RE,
+  SET_PICK_QTY_MAX,
+  offerUrlProblem,
+  type CuratedOffer,
+  type OfferShop,
+  type SetPickRec,
+} from './set-picks.js';
 import { isAiDraftMarker } from './tips.js';
-import type { BundleTier } from './domain.js';
+import { isoDayNumber, type BundleTier } from './domain.js';
 import type { CuratedProductRec, EngineCatalog, SetupBundleRec, SpecValue } from './types.js';
 
 /** 「다른 후보」 상한(05 §3.3 ⑧ — candidate 행 ≤3). */
@@ -64,8 +65,10 @@ export type SetShop = OfferShop;
 export interface SetPriceView {
   /** 단가(원, 정수). 수량 곱은 setTotals 가 한다. */
   amountKrw: number;
-  /** 가격 확인일 YYYY-MM-DD(Asia/Seoul) — 피드 행 fetchedAt 날짜. */
+  /** 가격 확인일 YYYY-MM-DD — 운영자가 offers.priceCheckedAt 에 입력한 날. */
   checkedOn: string;
+  /** 확인일이 신선도 기준(OFFER_PRICE_FRESH_DAYS)을 넘음(또는 미래·기준일 불명) → 「가격 확인 필요」, 금액 미표시·합계 제외. */
+  stale: boolean;
 }
 
 export interface SetLinkView {
@@ -117,7 +120,7 @@ export interface SetShopGroup {
   shop: SetShop;
   /** 세트 품목 순서 그대로. */
   itemIds: string[];
-  /** 소계(가격 있는 품목만, 단가×수량). 가격 있는 품목 0 이면 null(0원 표기 금지). */
+  /** 소계(신선한 가격 있는 품목만, 단가×수량). 그런 품목 0 이면 null(0원 표기 금지). */
   subtotalKrw: number | null;
   /** 이 묶음에서 가격 확인 필요 품목 수. */
   unknownCount: number;
@@ -128,10 +131,14 @@ export interface SetTotals {
   filled: number;
   /** 세트 품목 수. */
   total: number;
-  /** Σ(단가×수량) — 보유·빈자리·가격 미확인·픽스처 제외. 더할 것이 없으면 null(합계 0원 금지). */
+  /** Σ(단가×수량) — 보유·빈자리·가격 없음·가격 확인 필요(stale)·픽스처 제외. 더할 것이 없으면 null(합계 0원 금지). */
   sumKrw: number | null;
-  /** 가격 확인 필요 품목 수(보유·빈자리·픽스처 제외). */
+  /** 가격 없음 또는 확인 필요로 합계에 못 든 품목 수(보유·빈자리·픽스처 제외). */
   unknownCount: number;
+  /** 「가격 확인된 N/M개 합계」의 N — 합계에 든 품목 수. */
+  pricedCount: number;
+  /** 같은 문구의 M — 보유·빈자리·픽스처를 뺀, 상품이 담긴 품목 수(= pricedCount + unknownCount). */
+  pricedOf: number;
   /** 합계에 들어간 가격 중 가장 이른 확인일(YYYY-MM-DD) 또는 null. */
   checkedOn: string | null;
   hasFixture: boolean;
@@ -181,29 +188,42 @@ export interface ResolveSetPicksInput {
   isTitleBanned: (title: string) => boolean;
 }
 
-const firstOfferLink = (offers: readonly CuratedOffer[] | undefined): SetLinkView | null => {
+/** 운영자 입력 순서 그대로 첫 유효 offer(가격은 보지 않고 고르지도 않는다 — 불변식 3). 형식은 validate O01 과 같은 판정으로 다시 본다. */
+const firstOffer = (offers: readonly CuratedOffer[] | undefined): CuratedOffer | null => {
   if (!Array.isArray(offers)) return null;
   for (const o of offers) {
-    // 운영자 입력 순서 그대로 첫 유효 링크(가격은 보지 않는다 — 불변식 3, 보류). 형식은 validate O01 과 같은 판정으로 다시 본다.
-    if (o && offerUrlProblem(o.shop, o.url) === null) return { shop: o.shop, url: o.url, affiliate: false };
+    if (o && offerUrlProblem(o.shop, o.url) === null) return o;
   }
   return null;
 };
 
-const ymdOf = (ms: number): string => {
-  const d = seoulDate(ms);
-  return `${String(d.year).padStart(4, '0')}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
-};
+const linkOf = (o: CuratedOffer | null): SetLinkView | null => (o ? { shop: o.shop, url: o.url, affiliate: false } : null);
+
+/**
+ * 링크와 같은 offer 의 가격. 가격·확인일이 둘 다 형식에 맞을 때만(validate O01 과 같은 판정, fail-closed) — 아니면 null(가격 칸 없음).
+ *   stale = 기준일 − 확인일 이 0 미만(미래)이거나 OFFER_PRICE_FRESH_DAYS 초과, 또는 기준일이 달력 날짜가 아님.
+ */
+function offerPrice(o: CuratedOffer | null, asOf: string | null): SetPriceView | null {
+  if (!o) return null;
+  const amount = o.priceKrw;
+  const day = isoDayNumber(o.priceCheckedAt);
+  if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 1 || amount > OFFER_PRICE_MAX_KRW || day === null) return null;
+  const now = asOf === null ? null : isoDayNumber(asOf);
+  const age = now === null ? null : now - day;
+  const stale = age === null || age < 0 || age > OFFER_PRICE_FRESH_DAYS;
+  return { amountKrw: amount, checkedOn: o.priceCheckedAt as string, stale };
+}
 
 /**
  * S7: 공용 상품 리스트(/{slug}/list/{item})가 세트와 같은 행 모델을 쓰도록 CURATED 표시 모델만 연다.
  *   노출 판정은 하지 않는다 — 호출부는 orderExposableProducts 를 통과한 상품(프리렌더 RequirementModel.products)만 넘긴다.
  */
-export function curatedProductView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED'): SetProductView {
-  return curatedView(p, verdict);
+export function curatedProductView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED', asOf: string | null = null): SetProductView {
+  return curatedView(p, verdict, asOf);
 }
 
-function curatedView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED'): SetProductView {
+function curatedView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED', asOf: string | null): SetProductView {
+  const offer = firstOffer(p.offers);
   return {
     source: 'CURATED',
     productId: p.id,
@@ -213,15 +233,14 @@ function curatedView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED'):
     verdict,
     specValues: { ...p.specValues },
     imageUrl: null,
-    link: firstOfferLink(p.offers),
-    price: null, // offers.priceKrw 는 표시 모델에 싣지 않는다(S6 — 보류)
+    link: linkOf(offer),
+    price: offerPrice(offer, asOf),
     fixture: false,
   };
 }
 
 function feedView(r: SelectedFeedRow, fixture: boolean): SetProductView | null {
   if (r.verdict === null || r.specValues === null) return null; // LISTED_PASS 행만(CHECK_NEEDED △ 는 세트에 0)
-  const f = parseFeedInstant(r.fetchedAt);
   return {
     source: 'FEED',
     productId: null,
@@ -232,7 +251,7 @@ function feedView(r: SelectedFeedRow, fixture: boolean): SetProductView | null {
     specValues: { ...r.specValues },
     imageUrl: fixture ? null : r.imageUrl,
     link: fixture ? null : { shop: r.provider, url: r.url, affiliate: true },
-    price: !fixture && r.price && f !== null ? { amountKrw: r.price.amount, checkedOn: ymdOf(f) } : null,
+    price: null, // K9: 몰 피드 행은 가격 칸 자체를 그리지 않는다(가격은 운영자 입력 offers 만)
     fixture,
   };
 }
@@ -302,7 +321,7 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       if (ref.kind === 'CURATED' && typeof ref.id === 'string') {
         const hit = ordered.find((x) => x.product.id === ref.id);
         if (hit) {
-          picked = curatedView(hit.product, hit.verdict);
+          picked = curatedView(hit.product, hit.verdict, asOf);
           pickedCurated = hit.product.id;
         }
       } else if (ref.kind === 'FEED' && typeof ref.productId === 'string') {
@@ -315,7 +334,7 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       }
     }
 
-    const curCands = ordered.filter((x) => x.product.id !== pickedCurated).map((x) => curatedView(x.product, x.verdict));
+    const curCands = ordered.filter((x) => x.product.id !== pickedCurated).map((x) => curatedView(x.product, x.verdict, asOf));
     const feedCands = feedOk
       .filter((x) => !(pickedFeed && x.provider === pickedFeed.provider && feedRowPickKey(x.url) === pickedFeed.key))
       .map((x) => feedView(x, feed?.fixture === true))
@@ -377,7 +396,8 @@ export function setTotals(items: readonly SetItemView[], owned: Iterable<string>
       unlinked.push(it.supplyItemId);
       continue;
     }
-    if (p.price) {
+    const fresh = p.price !== null && !p.price.stale;
+    if (p.price && fresh) {
       sum += p.price.amountKrw * it.qty;
       priced += 1;
       if (checkedOn === null || p.price.checkedOn < checkedOn) checkedOn = p.price.checkedOn;
@@ -389,7 +409,7 @@ export function setTotals(items: readonly SetItemView[], owned: Iterable<string>
     if (p.link.affiliate) hasAffiliate = true;
     const g = groups.get(p.link.shop) ?? { shop: p.link.shop, itemIds: [], subtotalKrw: null, unknownCount: 0 };
     g.itemIds.push(it.supplyItemId);
-    if (p.price) g.subtotalKrw = (g.subtotalKrw ?? 0) + p.price.amountKrw * it.qty;
+    if (p.price && fresh) g.subtotalKrw = (g.subtotalKrw ?? 0) + p.price.amountKrw * it.qty;
     else g.unknownCount += 1;
     groups.set(p.link.shop, g);
   }
@@ -399,6 +419,8 @@ export function setTotals(items: readonly SetItemView[], owned: Iterable<string>
     total: items.length,
     sumKrw: priced > 0 ? sum : null,
     unknownCount: unknown,
+    pricedCount: priced,
+    pricedOf: priced + unknown,
     checkedOn,
     hasFixture,
     hasAffiliate,
@@ -411,20 +433,15 @@ export function setTotals(items: readonly SetItemView[], owned: Iterable<string>
 
 /**
  * 런타임 강등(feedDataAt 와 같은 기준 — FEED_PRICE_HOURS·FEED_BLOCK_HOURS·FEED_CLOCK_SKEW_MS). 올리지 않는다.
- *   feedFreshMs 기준 ≤72h 그대로 · ≤168h 피드 가격 null · 그 뒤·미래 → 피드 상품(픽·후보) 제거(픽은 빈자리).
+ *   feedFreshMs 기준 ≤168h 그대로(K9: 피드 행은 가격이 없어 72h 단계 강등은 없다) · 그 뒤·미래 → 피드 상품(픽·후보) 제거(픽은 빈자리).
  *   바뀔 것 없으면 같은 객체. totals 는 owned [] 기준으로 다시 낸다.
  */
 export function setPicksAt(view: ResolvedSetView, nowMs: number): ResolvedSetView {
   if (view.feedFreshMs === null) return view;
   const age = nowMs - view.feedFreshMs;
   const drop = !(age >= -FEED_CLOCK_SKEW_MS && age <= FEED_BLOCK_HOURS * HOUR_MS);
-  const noPrice = !drop && age > FEED_PRICE_HOURS * HOUR_MS;
-  if (!drop && !noPrice) return view;
-  const fix = (p: SetProductView): SetProductView | null => {
-    if (p.source !== 'FEED') return p;
-    if (drop) return null;
-    return p.price ? { ...p, price: null } : p;
-  };
+  if (!drop) return view;
+  const fix = (p: SetProductView): SetProductView | null => (p.source !== 'FEED' ? p : null);
   const items = view.items.map((it): SetItemView => {
     const picked = it.picked ? fix(it.picked) : null;
     const cands = it.candidates.map(fix).filter((p): p is SetProductView => p !== null);

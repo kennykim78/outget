@@ -58,6 +58,12 @@ export const OFFER_HOSTS: Readonly<Record<OfferShop, readonly string[]>> = Objec
 /** 가격 상한(원) — 오타 방어(형식 검사용, 표시·정렬 입력 아님). */
 export const OFFER_PRICE_MAX_KRW = 10_000_000;
 
+/**
+ * 운영자 입력 가격 신선도 기준(일) — 코드 상수 한 곳(K9). 빌드 기준일(asOf) − priceCheckedAt 이 이 값을 넘거나 미래면 「가격 확인 필요」.
+ *   시계를 읽지 않는다(호출자가 asOf 를 넣는다) → 같은 입력 = 같은 바이트(프리렌더 안정).
+ */
+export const OFFER_PRICE_FRESH_DAYS = 30;
+
 export interface CuratedOffer {
   shop: OfferShop;
   url: string;

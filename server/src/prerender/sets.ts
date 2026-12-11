@@ -2,7 +2,7 @@
 //   노출·규격 판정은 새로 만들지 않는다: 세트 = engine resolveSetPicks(isBundleExposable + orderExposableProducts/selectFeedRows),
 //   리스트 = project.ts 가 이미 orderExposableProducts 로 거른 RequirementModel.products 순서 그대로(불변식 3·7).
 //   기본 HTML 은 피드 없이(feed: null) 만든다 — 피드 행·피드 가격은 만료되는 값이라 만료 없는 기본 파일에 넣지 않는다.
-//   CURATED 가격은 엔진이 늘 null(offers.priceKrw 보류) → 기본 파일에 금액 0.
+//   CURATED 가격 = 운영자 offers.priceKrw(K9). 신선도는 빌드 기준일 asOf 로만 판정 → 같은 입력 = 같은 바이트. 현 시드는 전부 null → 금액 0.
 import {
   SET_TIERS,
   curatedProductView,
@@ -61,7 +61,7 @@ export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'
     for (const r of t.requirements) {
       const rows = r.products.flatMap((p) => {
         const rec = recOf.get(p.id);
-        return rec ? [curatedProductView(rec, p.verdict)] : [];
+        return rec ? [curatedProductView(rec, p.verdict, asOf)] : [];
       });
       lists.set(listKey(t.id, r.item.id), rows);
     }

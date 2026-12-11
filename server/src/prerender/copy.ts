@@ -598,12 +598,12 @@ export const COPY = deepFreeze({
   },
   /**
    * S7 세트 상세·구매 목록·공용 리스트·검색(05 spec §2). 「세트」 낱말은 브리프 금지 목록(K7 개정 전)이라 쓰지 않는다 —
-   *   화면 제목은 시드 구성안 이름(bundle.name). 가격은 피드 행 단가만(운영자 offers.priceKrw 보류), 결제는 각 판매처(불변식 ④).
+   *   화면 제목은 시드 구성안 이름(bundle.name). 가격은 운영자 입력 offers.priceKrw·확인일만(K9, 피드 행 가격 0), 결제는 각 판매처(불변식 ④).
    */
   set: {
     itemsFilled: '상품 담긴 품목 {n}/{total}',
     total: '합계 {amount}',
-    totalUnknown: '가격 확인 필요 {n}개 제외',
+    totalCount: '가격 확인된 {n}/{total}개 합계',
     finalDiffers: sent('최종 결제액과 다를 수 있어요'),
     payAtShop: sent('결제는 각 판매처에서 해요'),
     reasonLabel: '이 제품을 넣은 이유',

@@ -104,19 +104,66 @@ describe('S7 세트 상세 렌더', () => {
     expect(main).toContain('data-ws-set-summary');
     expect(main).not.toContain('data-ws-total');
   });
-  it('픽 있음: 운영자 링크(제휴 아님) + 가격 확인 필요, offers.priceKrw 표시 0, 구매 목록 링크', () => {
+  it('픽 있음: 운영자 링크(제휴 아님) + 입력 가격·확인일(K9), 합계·건수·결제액 다름, 구매 목록 링크', () => {
     const b = build(withOffer(), [pick('cage', 'cp-dw-001', { qty: 2 })]);
     const dw = b.model.types.find((t) => t.id === DW)!;
     const main = mainOf(page(b, `/${dw.slug}/setup/sb-dwarf-balanced`));
     expect(main).toContain('data-ws-set-item="cage" data-ws-source="CURATED" data-ws-shop="COUPANG" data-ws-qty="2"');
     expect(main).toContain(`href="${OFFER_URL}" target="_blank" rel="noopener noreferrer"`);
     expect(main).not.toContain('sponsored');
-    expect(main).not.toContain('987,654');
-    expect(main).not.toContain('987654');
-    expect(main).toContain(COPY.set.priceNeeded);
+    expect(main).toContain('987,654원 · 12월 1일 확인');
+    expect(main).toContain('data-ws-total="1975308"');
+    expect(main).toContain('합계 1,975,308원');
+    expect(main).toContain('가격 확인된 1/1개 합계');
+    expect(main).toContain(COPY.set.finalDiffers);
+    expect(main).not.toContain(COPY.set.priceNeeded);
     expect(main).toContain('data-ws-owned="cage"');
     expect(main).toContain(`href="/${dw.slug}/setup/sb-dwarf-balanced/buy" data-ws-set-buy`);
     expect(main).not.toContain(COPY.set.unsigned);
+  });
+  it('K9 확인일이 30일을 넘으면 「가격 확인 필요」 + 확인일(금액 없음), 합계 없음; 가격 없는 행은 칸 자체 없음', () => {
+    const stale = withOffer();
+    (stale.curatedProducts.find((x) => x.id === 'cp-dw-001') as CuratedProductRec).offers = [{ shop: 'COUPANG', url: OFFER_URL, priceKrw: 987654, priceCheckedAt: '2026-10-01' }];
+    const none = withOffer();
+    (none.curatedProducts.find((x) => x.id === 'cp-dw-001') as CuratedProductRec).offers = [{ shop: 'COUPANG', url: OFFER_URL, priceKrw: null, priceCheckedAt: null }];
+    for (const [name, seed] of [['stale', stale], ['none', none]] as const) {
+      const b = build(seed, [pick('cage', 'cp-dw-001')]);
+      const dw = b.model.types.find((t) => t.id === DW)!;
+      for (const path of [`/${dw.slug}/setup/sb-dwarf-balanced`, `/${dw.slug}/setup/sb-dwarf-balanced/buy`]) {
+        const main = mainOf(page(b, path));
+        expect(main, `${name} ${path}`).not.toContain('987,654');
+        expect(main, `${name} ${path}`).not.toContain('data-ws-total');
+        expect(main, `${name} ${path}`).not.toContain(COPY.set.totalCount.split('{')[0]);
+        expect(main, `${name} ${path}`).not.toContain(COPY.set.finalDiffers);
+      }
+      const detail = mainOf(page(b, `/${dw.slug}/setup/sb-dwarf-balanced`));
+      if (name === 'stale') {
+        expect(detail).toContain(`${COPY.set.priceNeeded} · 10월 1일 확인`);
+        expect(detail).toContain('data-ws-stale="1"');
+      } else {
+        expect(detail).not.toContain(COPY.set.priceNeeded);
+        expect(detail).not.toContain('ws-set-price');
+      }
+    }
+  });
+  it('K9 공용 리스트(SetItemRow)에도 같은 가격 줄, 신선도는 빌드 기준일로 결정론(같은 입력 = 같은 바이트)', () => {
+    const b1 = build(withOffer(), [pick('cage', 'cp-dw-001')]);
+    const b2 = build(withOffer(), [pick('cage', 'cp-dw-001')]);
+    const dw = b1.model.types.find((t) => t.id === DW)!;
+    const list = mainOf(page(b1, `/${dw.slug}/list/cage`));
+    expect(list).toContain('987,654원 · 12월 1일 확인');
+    expect(page(b1, `/${dw.slug}/list/cage`)).toBe(page(b2, `/${dw.slug}/list/cage`));
+    expect(page(b1, `/${dw.slug}/setup/sb-dwarf-balanced`)).toBe(page(b2, `/${dw.slug}/setup/sb-dwarf-balanced`));
+  });
+  it('K9 목록(/list) 한정: 가격 없는 행은 「가격 확인 필요」 줄 유지, 세트 상세·구매 목록은 칸 없음', () => {
+    const b = build(realSeed(), [pick('cage', 'cp-dw-001')]);
+    const dw = b.model.types.find((t) => t.id === DW)!;
+    const list = mainOf(page(b, `/${dw.slug}/list/cage`));
+    expect(list).toContain('ws-set-price ws-set-price--unknown');
+    expect(list).toContain(COPY.set.priceNeeded);
+    for (const path of [`/${dw.slug}/setup/sb-dwarf-balanced`, `/${dw.slug}/setup/sb-dwarf-balanced/buy`]) {
+      expect(mainOf(page(b, path)), path).not.toContain('ws-set-price');
+    }
   });
   it('가시 텍스트 금지어 0(구매·가성비 해제분 제외), 결제·장바구니 0, 위치 0', () => {
     const b = build(withOffer(), [pick('cage', 'cp-dw-001')]);

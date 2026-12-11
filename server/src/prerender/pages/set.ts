@@ -75,16 +75,21 @@ function openerLink(p: SetProductView, where: string, label: string): string {
   return `<a class="ws-btn ws-btn--fill ws-buy-open" href="${a(p.link.url)}" target="_blank" rel="${rel}"${desc} data-ws-shop="${a(p.link.shop)}" data-ws-open-index="0">${h(label)}${NEW_WINDOW}</a>`;
 }
 
-function priceLine(p: SetProductView): string {
+function priceLine(p: SetProductView, listPage: boolean): string {
+  // K9: 가격이 없는 행·FEED 행·예시 행은 가격 칸 자체를 그리지 않는다(「없음」 대체 문구 0).
   if (p.fixture) return '';
-  if (p.price === null) return `<p class="ws-t-meta ws-set-price ws-set-price--unknown">${glyphSpan('check')}${h(COPY.set.priceNeeded)}</p>`;
+  // 상품 목록(/list) 한정: 가격 없는 행은 옛 「가격 확인 필요」 줄 유지(실시드 프리렌더 바이트 불변, PM 결정 (b)). 세트 상세·구매 목록은 칸 없음.
+  if (p.price === null) return listPage ? `<p class="ws-t-meta ws-set-price ws-set-price--unknown">${glyphSpan('check')}${h(COPY.set.priceNeeded)}</p>` : '';
   const parts = feedCheckedParts(p.price.checkedOn);
   const checked = parts ? ` · ${feedCheckedText(parts.month, parts.day)}` : '';
-  return `<p class="ws-set-price" data-ws-price="${p.price.amountKrw}" data-ws-checked-on="${a(p.price.checkedOn)}">${h(`${feedPriceText(p.price.amountKrw)}${checked}`)}</p>`;
+  const attrs = `data-ws-price="${p.price.amountKrw}" data-ws-checked-on="${a(p.price.checkedOn)}"`;
+  // 확인일이 신선도 기준(엔진 OFFER_PRICE_FRESH_DAYS)을 넘으면 금액 없이 「가격 확인 필요」 + 확인일.
+  if (p.price.stale) return `<p class="ws-t-meta ws-set-price ws-set-price--unknown" ${attrs} data-ws-stale="1">${glyphSpan('check')}${h(`${COPY.set.priceNeeded}${checked}`)}</p>`;
+  return `<p class="ws-set-price" ${attrs}>${h(`${feedPriceText(p.price.amountKrw)}${checked}`)}</p>`;
 }
 
 /** 상품 한 칸(세트 행·후보·리스트 공용). CURATED 제목은 L7 이 있을 때만 링크. */
-function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where: string): string {
+function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where: string, listPage = false): string {
   const pub = p.productId ? t.products.find((x) => x.id === p.productId) : undefined;
   const img =
     p.source === 'FEED'
@@ -104,7 +109,7 @@ function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where
     `<p class="ws-set-name">${title}${p.fixture ? ` <span class="ws-t-label ws-set-fixture">${h(COPY.set.fixtureChip)}</span>` : ''}</p>`,
     specText ? `<p class="ws-t-meta ws-spec">${h(specText)}</p>` : '',
     `<p class="ws-set-badge">${p.badge === 'MEETS_MIN' ? meetsBadge() : feedBadge('LISTED_PASS')}</p>`,
-    priceLine(p),
+    priceLine(p, listPage),
     goLink(p, where),
   ]
     .filter((x) => x !== '')
@@ -187,7 +192,7 @@ export function totalsBlock(v: Pick<ResolvedSetView, 'totals'>, withFilled: bool
     '<div class="ws-set-summary" data-ws-set-summary>',
     withFilled ? `<p class="ws-set-filled">${h(formatCopy(COPY.set.itemsFilled, { n: tt.filled, total: tt.total }))}</p>` : '',
     tt.sumKrw !== null ? `<p class="ws-set-total" data-ws-total="${tt.sumKrw}">${h(formatCopy(COPY.set.total, { amount: feedPriceText(tt.sumKrw) }))}</p>` : '',
-    tt.unknownCount > 0 ? `<p class="ws-t-meta ws-set-unknown">${h(formatCopy(COPY.set.totalUnknown, { n: tt.unknownCount }))}</p>` : '',
+    tt.sumKrw !== null ? `<p class="ws-t-meta ws-set-unknown">${h(formatCopy(COPY.set.totalCount, { n: tt.pricedCount, total: tt.pricedOf }))}</p>` : '',
     tt.sumKrw !== null ? `<p class="ws-t-meta">${h(COPY.set.finalDiffers)}</p>` : '',
     `<p class="ws-t-meta">${h(COPY.set.payAtShop)}</p>`,
     '</div>',
@@ -376,7 +381,7 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     minRows.length ? `<h2>${h(COPY.supplyLayer.min)}</h2>\n<ul class="ws-list-rules">\n${minRows.join('\n')}\n</ul>` : '',
     `<h2>${h(COPY.list.curatedHead)}</h2>`,
     rows.length
-      ? `<ul class="ws-set-items">\n${rows.map((p) => `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="${a(r.item.id)}" data-ws-source="${p.source}">${productBody(t, r, p, `${t.id}/${r.item.id} 리스트`)}</li>`).join('\n')}\n</ul>`
+      ? `<ul class="ws-set-items">\n${rows.map((p) => `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="${a(r.item.id)}" data-ws-source="${p.source}">${productBody(t, r, p, `${t.id}/${r.item.id} 리스트`, true)}</li>`).join('\n')}\n</ul>`
       : `<p class="ws-list-empty">${h(COPY.list.empty)}</p>`,
     `<p class="ws-list-more"><a href="${a(hrefOf(`${base(t)}/supplies/${r.item.id}`))}">${h(r.item.name)} ›</a></p>`,
     plainSearch(r),

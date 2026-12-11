@@ -1,8 +1,9 @@
 // S6 — resolveSetPicks(세트 상세·판매처별 구매 목록 모델) + feedRowPickKey + setTotals + setPicksAt.
 //   실제 시드(난쟁이햄스터 VERIFIED 세트 2026-11-16 서명) 메모리 사본 + 손으로 만든 피드 행. 디스크 시드 무변경.
-//   불변식 3(규격 미달·미검수 → 빈자리, specCheck 재계산) · 4(결제 0) · 7(AI_DRAFT 픽 0) · offers.priceKrw 표시 0(보류).
+//   불변식 3(규격 미달·미검수 → 빈자리, specCheck 재계산) · 4(결제 0) · 7(AI_DRAFT 픽 0) · K9 운영자 가격(offers) 표시·신선도(30일)·FEED 가격 0.
 import { describe, expect, it } from 'vitest';
 import {
+  OFFER_PRICE_FRESH_DAYS,
   SET_CANDIDATES_MAX,
   buildSearchKeyword,
   createCatalog,
@@ -160,22 +161,48 @@ describe('resolveSetPicks — CURATED(불변식 3)', () => {
     ps.find((p) => p.id === 'cp-dw-001')!.offers = [OFFER];
   });
 
-  it('노출 가능 상품 → MEETS_MIN 배지·운영자 링크(제휴 아님)·가격 null', () => {
+  it('노출 가능 상품 → MEETS_MIN 배지·운영자 링크(제휴 아님)·운영자 입력 가격(신선)', () => {
     const v = resolveSetPicks(cat, input({ products: withOffer, picks: [pick('cage', { kind: 'CURATED', id: 'cp-dw-001' }, { qty: 2 })] }))!;
     const it = itemOf(v, 'cage');
-    expect(it.picked).toMatchObject({ source: 'CURATED', productId: 'cp-dw-001', badge: 'MEETS_MIN', price: null, fixture: false });
+    expect(it.picked).toMatchObject({ source: 'CURATED', productId: 'cp-dw-001', badge: 'MEETS_MIN', price: { amountKrw: 987654, checkedOn: '2026-12-01', stale: false }, fixture: false });
     expect(it.picked!.link).toEqual({ shop: 'COUPANG', url: OFFER.url, affiliate: false });
     expect(it.qty).toBe(2);
     expect(it.reason).toBe('기준을 넘는 상품이에요');
-    expect(v.totals).toMatchObject({ filled: 1, sumKrw: null, unknownCount: 1, hasAffiliate: false, openOrder: ['cage'] });
-    expect(v.totals.shops).toEqual([{ shop: 'COUPANG', itemIds: ['cage'], subtotalKrw: null, unknownCount: 1 }]);
+    expect(v.totals).toMatchObject({ filled: 1, sumKrw: 987654 * 2, unknownCount: 0, pricedCount: 1, pricedOf: 1, checkedOn: '2026-12-01', hasAffiliate: false, openOrder: ['cage'] });
+    expect(v.totals.shops).toEqual([{ shop: 'COUPANG', itemIds: ['cage'], subtotalKrw: 987654 * 2, unknownCount: 0 }]);
   });
-  it('offers.priceKrw·priceCheckedAt 은 표시 모델 어디에도 없다(보류)', () => {
-    const v = resolveSetPicks(cat, input({ products: withOffer, picks: [pick('cage', { kind: 'CURATED', id: 'cp-dw-001' })] }))!;
-    const s = JSON.stringify(v);
-    expect(s).not.toContain('987654');
-    expect(s).not.toContain('priceKrw');
-    expect(s).not.toContain('priceCheckedAt');
+  it('K9 신선도: 기준일 − 확인일 ≤ OFFER_PRICE_FRESH_DAYS 면 신선, 넘거나 미래면 stale(합계 제외·건수 M 에는 포함)', () => {
+    const at = (day: string) => {
+      const ps = products((x) => {
+        x.find((p) => p.id === 'cp-dw-001')!.offers = [{ ...OFFER, priceCheckedAt: day }];
+      });
+      return resolveSetPicks(cat, input({ products: ps, picks: [pick('cage', { kind: 'CURATED', id: 'cp-dw-001' })] }))!;
+    };
+    expect(OFFER_PRICE_FRESH_DAYS).toBe(30);
+    expect(itemOf(at('2026-11-10'), 'cage').picked!.price).toMatchObject({ stale: false }); // 30일 = 신선(경계 포함)
+    expect(itemOf(at('2026-12-10'), 'cage').picked!.price).toMatchObject({ stale: false }); // 당일
+    for (const d of ['2026-11-09', '2026-12-11']) {
+      const v = at(d); // 31일 · 미래 1일
+      expect(itemOf(v, 'cage').picked!.price, d).toMatchObject({ stale: true });
+      expect(v.totals, d).toMatchObject({ sumKrw: null, unknownCount: 1, pricedCount: 0, pricedOf: 1, checkedOn: null });
+      expect(v.totals.shops[0]).toMatchObject({ subtotalKrw: null, unknownCount: 1 });
+    }
+  });
+  it('K9: 결정론 — 같은 입력(asOf 포함) = 같은 결과, 기준일이 바뀌면 stale 도 바뀐다', () => {
+    const run = (asOf: string) => resolveSetPicks(cat, input({ asOf, products: withOffer, picks: [pick('cage', { kind: 'CURATED', id: 'cp-dw-001' })] }));
+    expect(JSON.stringify(run('2026-12-10'))).toBe(JSON.stringify(run('2026-12-10')));
+    expect(itemOf(run('2026-12-31'), 'cage').picked!.price).toMatchObject({ stale: false }); // 30일
+    expect(itemOf(run('2027-01-01'), 'cage').picked!.price).toMatchObject({ stale: true }); // 31일
+  });
+  it('K9: 가격·확인일이 둘 다 형식에 맞을 때만 가격 칸(아니면 null), 합계는 가격 있는 품목만', () => {
+    for (const bad of [{ priceKrw: null, priceCheckedAt: null }, { priceKrw: 0, priceCheckedAt: '2026-12-01' }, { priceKrw: 1000, priceCheckedAt: null }, { priceKrw: 1.5, priceCheckedAt: '2026-12-01' }, { priceKrw: 1000, priceCheckedAt: '2026-02-30' }]) {
+      const ps = products((x) => {
+        x.find((p) => p.id === 'cp-dw-001')!.offers = [{ ...OFFER, ...bad }];
+      });
+      const v = resolveSetPicks(cat, input({ products: ps, picks: [pick('cage', { kind: 'CURATED', id: 'cp-dw-001' })] }))!;
+      expect(itemOf(v, 'cage').picked!.price, JSON.stringify(bad)).toBeNull();
+      expect(v.totals, JSON.stringify(bad)).toMatchObject({ sumKrw: null, pricedCount: 0, pricedOf: 1 });
+    }
   });
   it('offers 없음·형식 밖 링크 → link null(링크 없음 목록)', () => {
     const bad = products((ps) => {
@@ -257,16 +284,16 @@ describe('resolveSetPicks — FEED(불변식 3·5)', () => {
   const fpick = (item: string, r: FeedRowIn, over: Partial<SetPickRec> = {}) =>
     pick(item, { kind: 'FEED', provider: r.provider, productId: feedRowPickKey(r.url)! }, over);
 
-  it('규격 통과 행 → LISTED_PASS·제휴 링크·가격·확인일, 합계 = 단가×수량', () => {
+  it('규격 통과 행 → LISTED_PASS·제휴 링크, K9: 가격 칸 없음(price null)·합계 없음', () => {
     const v = resolveSetPicks(cat, input({ feed, picks: [fpick('wheel', ok, { qty: 2 }), fpick('bedding', bed)] }))!;
     const w = itemOf(v, 'wheel').picked!;
     expect(w).toMatchObject({ source: 'FEED', provider: 'COUPANG', badge: 'LISTED_PASS', verdict: 'OK', fixture: false, productId: null });
     expect(w.link).toEqual({ shop: 'COUPANG', url: ok.url, affiliate: true });
-    expect(w.price).toEqual({ amountKrw: 15000, checkedOn: '2026-12-09' });
-    expect(v.totals.sumKrw).toBe(15000 * 2 + 8000);
-    expect(v.totals.checkedOn).toBe('2026-12-08'); // 가장 이른 확인일
+    expect(w.price).toBeNull();
+    expect(itemOf(v, 'bedding').picked!.price).toBeNull();
+    expect(v.totals).toMatchObject({ sumKrw: null, checkedOn: null, pricedCount: 0, pricedOf: 2 });
     expect(v.totals.hasAffiliate).toBe(true);
-    expect(v.totals.shops).toEqual([{ shop: 'COUPANG', itemIds: ['wheel', 'bedding'], subtotalKrw: 38000, unknownCount: 0 }]);
+    expect(v.totals.shops).toEqual([{ shop: 'COUPANG', itemIds: ['wheel', 'bedding'], subtotalKrw: null, unknownCount: 2 }]);
     expect(v.totals.openOrder).toEqual(['wheel', 'bedding']);
     expect(v.feedFreshMs).toBe(Date.UTC(2026, 11, 8, 13, 0, 0)); // feedFreshAt = 가장 이른 fetchedAt
   });
@@ -332,11 +359,23 @@ describe('resolveSetPicks — 데모 픽스처(D6)', () => {
 
 describe('setTotals — 보유 제외(클라 재계산)', () => {
   it('보유 품목은 합계·묶음·빈자리에서 빠지고 filled 는 그대로', () => {
-    const ok = row('wheel', '햄스터 쳇바퀴 26cm 통면', { price: { amount: 15000, currency: 'KRW' } });
-    const v = resolveSetPicks(cat, input({ feed: { rows: [ok], generatedAt: GEN, fixture: false }, picks: [pick('wheel', { kind: 'FEED', provider: 'COUPANG', productId: feedRowPickKey(ok.url)! })] }))!;
-    expect(v.totals.sumKrw).toBe(15000);
+    const ok = row('wheel', '햄스터 쳇바퀴 26cm 통면');
+    const ps = products((x) => {
+      x.find((p) => p.id === 'cp-dw-001')!.offers = [{ shop: 'COUPANG', url: 'https://www.coupang.com/vp/products/1', priceKrw: 15000, priceCheckedAt: '2026-12-01' }];
+    });
+    const v = resolveSetPicks(
+      cat,
+      input({
+        products: ps,
+        feed: { rows: [ok], generatedAt: GEN, fixture: false },
+        picks: [pick('wheel', { kind: 'FEED', provider: 'COUPANG', productId: feedRowPickKey(ok.url)! }), pick('cage', { kind: 'CURATED', id: 'cp-dw-001' })],
+      }),
+    )!;
+    expect(v.totals).toMatchObject({ sumKrw: 15000, pricedCount: 1, pricedOf: 2 });
+    expect(setTotals(v.items, ['wheel']).sumKrw).toBe(15000);
+    expect(setTotals(v.items, ['cage']).sumKrw).toBeNull(); // 가격 있는 행이 보유로 빠지면 합계 없음(0원 금지)
     const t = setTotals(v.items, ['wheel', 'cage']);
-    expect(t).toMatchObject({ filled: 1, sumKrw: null, openOrder: [], shops: [], hasAffiliate: false });
+    expect(t).toMatchObject({ filled: 2, sumKrw: null, pricedOf: 0, openOrder: [], shops: [], hasAffiliate: false });
     expect(t.emptyItemIds).not.toContain('cage');
     expect(t.emptyItemIds).toHaveLength(BAL.itemIds.length - 2);
   });
@@ -377,11 +416,10 @@ describe('setPicksAt — 런타임 강등(feedDataAt 와 같은 기준)', () => 
   it('72h 이내 → 같은 객체', () => {
     expect(setPicksAt(v, GEN_MS + 72 * H)).toBe(v);
   });
-  it('72h 초과 → 피드 가격 null, 합계 다시', () => {
-    const d = setPicksAt(v, GEN_MS + 73 * H);
-    expect(itemOf(d, 'wheel').picked!.price).toBeNull();
-    expect(d.totals).toMatchObject({ sumKrw: null, unknownCount: 1 });
-    expect(v.totals.sumKrw).toBe(15000); // 원본 불변
+  it('K9: 피드 행은 가격이 없어 72h~168h 에도 같은 객체', () => {
+    expect(itemOf(v, 'wheel').picked!.price).toBeNull();
+    expect(setPicksAt(v, GEN_MS + 73 * H)).toBe(v);
+    expect(setPicksAt(v, GEN_MS + 168 * H)).toBe(v);
   });
   it('168h 초과·미래 → 피드 상품 제거(빈자리), 후보 수 감소', () => {
     for (const t of [GEN_MS + 169 * H, GEN_MS - H]) {

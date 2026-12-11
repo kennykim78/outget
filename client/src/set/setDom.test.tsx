@@ -47,6 +47,7 @@ const URLS = ['https://www.coupang.com/vp/products/101', 'https://www.coupang.co
 
 let base: SiteLite;
 let picked: SiteLite;
+let mixed: SiteLite;
 let totalsBlock: (v: { totals: SetTotals }, withFilled: boolean) => string;
 let slug = '';
 let itemIds: string[] = [];
@@ -80,6 +81,18 @@ beforeAll(async () => {
     pickedAt: '2026-12-01',
   }));
   picked = siteMod.buildSite(seed, { ...OPTS, setPicks });
+  // K9 혼합: 신선한 가격(12/01, 9일) · 신선도 초과(10/01, 70일) · 가격 없음(null)
+  const seed2 = structuredClone(seed);
+  const stamp = [
+    { priceKrw: 10000, priceCheckedAt: '2026-12-01' },
+    { priceKrw: 20000, priceCheckedAt: '2026-10-01' },
+    { priceKrw: null, priceCheckedAt: null },
+  ];
+  chosen.forEach((r, i) => {
+    const p = seed2.curatedProducts.find((x) => x.id === r.products[0]!.id)!;
+    p.offers = [{ shop: 'COUPANG', url: URLS[i], ...stamp[i] }];
+  });
+  mixed = siteMod.buildSite(seed2, { ...OPTS, setPicks });
 }, 60_000);
 
 function mockMedia(): void {
@@ -133,6 +146,8 @@ describe('S9 프리렌더 ↔ 하이드레이션(세트 상세·구매 목록) �
     ['base 세트 상세(서명 전)', () => base, detailPath],
     ['픽 세트 상세', () => picked, detailPath],
     ['픽 구매 목록', () => picked, buyPath],
+    ['혼합(신선·만료·없음) 세트 상세', () => mixed, detailPath],
+    ['혼합 구매 목록', () => mixed, buyPath],
   ])('%s', (_n, site, path) => {
     const p = pageOf(site(), path());
     const before = load(p).outerHTML;
@@ -147,7 +162,7 @@ describe('S9 프리렌더 ↔ 하이드레이션(세트 상세·구매 목록) �
 
 describe('S9 합계 블록 = 서버 totalsBlock(마크업 한 곳 규칙)', () => {
   it('모든 세트 페이지: readSetItems → setTotals(보유 0) → summaryHtml = 프리렌더 요약', () => {
-    const pages = [...base.pages, ...picked.pages].filter((p) => p.route.kind === 'SET_DETAIL' || p.route.kind === 'SET_BUY');
+    const pages = [...base.pages, ...picked.pages, ...mixed.pages].filter((p) => p.route.kind === 'SET_DETAIL' || p.route.kind === 'SET_BUY');
     expect(pages.some((p) => p.route.kind === 'SET_BUY')).toBe(true);
     for (const p of pages) {
       const main = load(p);
@@ -161,6 +176,8 @@ describe('S9 합계 블록 = 서버 totalsBlock(마크업 한 곳 규칙)', () =
       total: 4,
       sumKrw: 25800,
       unknownCount: 1,
+      pricedCount: 3,
+      pricedOf: 4,
       checkedOn: '2026-12-01',
       hasFixture: false,
       hasAffiliate: true,
@@ -171,6 +188,7 @@ describe('S9 합계 블록 = 서버 totalsBlock(마크업 한 곳 규칙)', () =
     };
     for (const w of [true, false]) expect(parsed(summaryHtml(tt, w))).toBe(parsed(totalsBlock({ totals: tt }, w)));
     expect(summaryHtml(tt, true)).toContain('25,800원');
+    expect(summaryHtml(tt, true)).toContain('가격 확인된 3/4개 합계');
   });
 });
 
@@ -179,7 +197,9 @@ describe('S9 세트 상세 — 「이미 있어요」 → setupStore OWNED ✓ +
     const main = load(pageOf(picked, detailPath()));
     const s = store();
     const initial = main.querySelector('[data-ws-set-summary]')!.outerHTML;
-    expect(initial).toContain(formatCopy(COPY.set.totalUnknown, { n: 3 }));
+    expect(initial).toContain('40,003원');
+    expect(initial).toContain(formatCopy(COPY.set.totalCount, { n: 3, total: 3 }));
+    expect(initial).toContain(COPY.set.finalDiffers);
     const off = enhanceSetDetail(main, s);
     expect(main.querySelector('[data-ws-set-summary]')!.outerHTML).toBe(initial);
     const box = main.querySelector<HTMLInputElement>(`input[data-ws-owned="${itemIds[0]}"]`)!;
@@ -187,8 +207,8 @@ describe('S9 세트 상세 — 「이미 있어요」 → setupStore OWNED ✓ +
     box.dispatchEvent(new Event('change', { bubbles: true }));
     expect(readSetup(s.storage, DW)?.checks[itemIds[0]!]?.source).toBe('OWNED');
     const sum = main.querySelector('[data-ws-set-summary]')!;
-    expect(sum.textContent).toContain(formatCopy(COPY.set.totalUnknown, { n: 2 }));
-    expect(sum.textContent).not.toMatch(/\d+,\d{3}원/); // 운영자 offers 가격은 표시 0(보류)
+    expect(sum.textContent).toContain(formatCopy(COPY.set.totalCount, { n: 2, total: 2 }));
+    expect(sum.textContent).toContain('20,003원'); // 보유 품목(×2, 20,000원)은 합계에서 빠진다
     const row = main.querySelector(`li.ws-set-row[data-ws-set-item="${itemIds[0]}"]`)!;
     expect(row.classList.contains('ws-set-row--owned')).toBe(true);
     expect(row.querySelector<HTMLElement>('.ws-set-price')!.hidden).toBe(true);
@@ -206,7 +226,7 @@ describe('S9 세트 상세 — 「이미 있어요」 → setupStore OWNED ✓ +
     const main = load(pageOf(picked, detailPath()));
     enhanceSetDetail(main, store());
     expect(main.querySelector<HTMLInputElement>(`input[data-ws-owned="${itemIds[1]}"]`)!.checked).toBe(true);
-    expect(main.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.totalUnknown, { n: 2 }));
+    expect(main.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.totalCount, { n: 2, total: 2 }));
   });
 });
 
@@ -269,11 +289,11 @@ describe('S9 구매 목록 — 클릭당 새 창 1개, n/N, 열어 봤어요, �
     const open = vi.fn();
     enhanceSetBuy(main, { ...store(), open });
     const head = main.querySelector('section.ws-buy-group[data-ws-shop="COUPANG"] > h2')!;
-    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHeadNoPrice, { shop: COPY.set.shops.COUPANG, n: 3 }));
+    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHead, { shop: COPY.set.shops.COUPANG, n: 3, amount: '40,003원' }));
     const box = main.querySelector<HTMLInputElement>(`input[data-ws-owned="${itemIds[0]}"]`)!;
     box.checked = true;
     box.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHeadNoPrice, { shop: COPY.set.shops.COUPANG, n: 2 }));
+    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHead, { shop: COPY.set.shops.COUPANG, n: 2, amount: '20,003원' }));
     expect(btn(main).textContent).toBe(openLabel(1, 2));
     expect(btn(main).getAttribute('href')).toBe(URLS[1]);
     click(btn(main));
@@ -298,15 +318,15 @@ describe('S9 applyOwnedCheck(L2 ✓ 와 같은 사실)', () => {
 describe('S9 런타임 강등(엔진 setPicksAt)', () => {
   const T = Date.parse('2026-12-10T00:00:00Z');
   const H = 3_600_000;
-  const feedRow = (price: boolean): string =>
-    `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="wheel" data-ws-source="FEED" data-ws-shop="COUPANG" data-ws-qty="1"><h2 class="ws-set-row-item"><span class="ws-set-glyph" aria-hidden="true">○</span>쳇바퀴</h2><div class="ws-set-product"><p class="ws-set-name"><span class="ws-set-title">몰 상품</span></p>${price ? '<p class="ws-set-price" data-ws-price="12900" data-ws-checked-on="2026-12-09">12,900원 · 12월 9일 확인</p>' : ''}<a class="ws-btn ws-btn--outline ws-set-go" href="https://www.coupang.com/vp/products/9" target="_blank" rel="sponsored nofollow noopener noreferrer" data-ws-shop="COUPANG">쿠팡에서 보기</a></div><p class="ws-set-owned"><label><input type="checkbox" data-ws-owned="wheel"> 이미 있어요</label></p><details class="ws-set-cands" data-ws-cand-total="2" data-ws-cand-feed="1"><summary>다른 후보 2개</summary><ul class="ws-set-cand-list"><li class="ws-set-cand" data-ws-source="CURATED">c</li><li class="ws-set-cand" data-ws-source="FEED">f</li></ul><p class="ws-set-all"><a href="/hamster/dwarf/list/wheel">쳇바퀴 전체 보기 ›</a></p></details></li>`;
+  const feedRow = (): string =>
+    `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="wheel" data-ws-source="FEED" data-ws-shop="COUPANG" data-ws-qty="1"><h2 class="ws-set-row-item"><span class="ws-set-glyph" aria-hidden="true">○</span>쳇바퀴</h2><div class="ws-set-product"><p class="ws-set-name"><span class="ws-set-title">몰 상품</span></p><a class="ws-btn ws-btn--outline ws-set-go" href="https://www.coupang.com/vp/products/9" target="_blank" rel="sponsored nofollow noopener noreferrer" data-ws-shop="COUPANG">쿠팡에서 보기</a></div><p class="ws-set-owned"><label><input type="checkbox" data-ws-owned="wheel"> 이미 있어요</label></p><details class="ws-set-cands" data-ws-cand-total="2" data-ws-cand-feed="1"><summary>다른 후보 2개</summary><ul class="ws-set-cand-list"><li class="ws-set-cand" data-ws-source="CURATED">c</li><li class="ws-set-cand" data-ws-source="FEED">f</li></ul><p class="ws-set-all"><a href="/hamster/dwarf/list/wheel">쳇바퀴 전체 보기 ›</a></p></details></li>`;
   const build = (fresh: number | null): HTMLElement => {
     const main = document.createElement('main');
     main.setAttribute('data-ws-route', 'SET_DETAIL');
     main.setAttribute('data-ws-type', DW);
     main.setAttribute('data-ws-set', BUNDLE);
     if (fresh !== null) main.setAttribute('data-ws-feed-fresh', String(fresh));
-    main.innerHTML = `<div class="ws-set-summary" data-ws-set-summary=""></div><ol class="ws-set-items">${feedRow(true)}</ol>`;
+    main.innerHTML = `<div class="ws-set-summary" data-ws-set-summary=""></div><ol class="ws-set-items">${feedRow()}</ol>`;
     main.querySelector('[data-ws-set-summary]')!.outerHTML = summaryHtml(setTotals(readSetItems(main), []), true);
     document.body.append(main);
     return main;
@@ -318,16 +338,12 @@ describe('S9 런타임 강등(엔진 setPicksAt)', () => {
     expect(applyDemotion(main, T + 1000 * H)).toBe(false);
     expect(main.outerHTML).toBe(before);
   });
-  it('≤72h 그대로, 72~168h 가격 → 「가격 확인 필요」·합계 금액 줄 0', () => {
+  it('K9: 피드 행은 가격 칸이 없어 72~168h 에도 변화 0(합계 금액 줄 0)', () => {
     const main = build(T);
-    expect(main.querySelector('[data-ws-total]')?.getAttribute('data-ws-total')).toBe('12900');
+    expect(main.querySelector('[data-ws-price]')).toBeNull();
+    expect(main.querySelector('[data-ws-total]')).toBeNull();
     expect(applyDemotion(main, T + 10 * H)).toBe(false);
-    const m2 = build(T);
-    enhanceSetDetail(m2, { ...store(), nowMs: () => T + 100 * H });
-    expect(m2.querySelector('.ws-set-product .ws-set-price--unknown')?.textContent).toBe(`△${COPY.set.priceNeeded}`);
-    expect(m2.querySelector('[data-ws-price]')).toBeNull();
-    expect(m2.querySelector('[data-ws-total]')).toBeNull();
-    expect(m2.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.totalUnknown, { n: 1 }));
+    expect(applyDemotion(main, T + 100 * H)).toBe(false);
   });
   it('168h 초과 → 피드 상품 빠지고 빈자리, 피드 후보 제거·후보 수 다시', () => {
     const main = build(T);
@@ -338,5 +354,39 @@ describe('S9 런타임 강등(엔진 setPicksAt)', () => {
     expect(row.querySelector('a[href="/hamster/dwarf/list/wheel"]')).not.toBeNull();
     expect(main.querySelector('a.ws-set-go')).toBeNull();
     expect(main.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.itemsFilled, { n: 0, total: 1 }));
+  });
+});
+
+describe('K9 운영자 가격 표시 — 신선·만료·없음 혼합', () => {
+  const rowOf = (main: HTMLElement, id: string): Element => main.querySelector(`li.ws-set-row[data-ws-set-item="${id}"]`)!;
+  it('세트 상세: 신선 = 금액 + 확인일, 만료 = 「가격 확인 필요」(금액 없음), 없음 = 가격 칸 없음, 합계는 신선한 것만', () => {
+    const main = load(pageOf(mixed, detailPath()));
+    const fresh = rowOf(main, itemIds[0]!).querySelector('.ws-set-product > .ws-set-price')!;
+    expect(fresh.textContent).toBe('10,000원 · 12월 1일 확인');
+    const stale = rowOf(main, itemIds[1]!).querySelector('.ws-set-product > .ws-set-price')!;
+    expect(stale.classList.contains('ws-set-price--unknown')).toBe(true);
+    expect(stale.textContent).toBe(`△${COPY.set.priceNeeded} · 10월 1일 확인`);
+    expect(stale.textContent).not.toContain('20,000');
+    expect(rowOf(main, itemIds[2]!).querySelector('.ws-set-product > .ws-set-price')).toBeNull();
+    const sum = main.querySelector('[data-ws-set-summary]')!.textContent!;
+    expect(sum).toContain('합계 20,000원'); // 10,000 × 2(수량), 만료·없음 제외
+    expect(sum).toContain(formatCopy(COPY.set.totalCount, { n: 1, total: 3 }));
+    expect(sum).toContain(COPY.set.finalDiffers);
+    // 하이드레이션 후에도 같은 판정(만료는 data-ws-stale 로 되읽는다)
+    const items = readSetItems(main);
+    expect(items.filter((x) => itemIds.includes(x.supplyItemId)).map((x) => x.picked?.price?.stale ?? null)).toEqual([false, true, null]);
+    expect(setTotals(items, []).sumKrw).toBe(20000);
+  });
+  it('세트 상세·구매 목록 어디에도 금지어(최저가·할인·별점 등) 없음', () => {
+    for (const path of [detailPath(), buyPath()]) {
+      const text = load(pageOf(mixed, path)).textContent!;
+      for (const w of ['최저가', '판매순', '베스트', '인기', '할인', '별점', '♥']) expect(text, `${path} ${w}`).not.toContain(w);
+    }
+  });
+  it('가격이 하나도 없으면 합계·건수 줄 0(0원 금지)', () => {
+    const main = load(pageOf(base, detailPath()));
+    expect(main.querySelector('[data-ws-total]')).toBeNull();
+    expect(main.querySelector('.ws-set-unknown')).toBeNull();
+    expect(main.querySelector('.ws-set-price')).toBeNull();
   });
 });

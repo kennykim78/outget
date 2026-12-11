@@ -21,7 +21,7 @@ export function summaryHtml(tt: SetTotals, withFilled: boolean): string {
     '<div class="ws-set-summary" data-ws-set-summary="">',
     withFilled ? `<p class="ws-set-filled">${esc(formatCopy(COPY.set.itemsFilled, { n: tt.filled, total: tt.total }))}</p>` : '',
     tt.sumKrw !== null ? `<p class="ws-set-total" data-ws-total="${tt.sumKrw}">${esc(formatCopy(COPY.set.total, { amount: feedPriceText(tt.sumKrw) }))}</p>` : '',
-    tt.unknownCount > 0 ? `<p class="ws-t-meta ws-set-unknown">${esc(formatCopy(COPY.set.totalUnknown, { n: tt.unknownCount }))}</p>` : '',
+    tt.sumKrw !== null ? `<p class="ws-t-meta ws-set-unknown">${esc(formatCopy(COPY.set.totalCount, { n: tt.pricedCount, total: tt.pricedOf }))}</p>` : '',
     tt.sumKrw !== null ? `<p class="ws-t-meta">${esc(COPY.set.finalDiffers)}</p>` : '',
     `<p class="ws-t-meta">${esc(COPY.set.payAtShop)}</p>`,
     '</div>',
@@ -60,7 +60,7 @@ function productOf(row: Element, scope: Element): SetProductView | null {
     specValues: {},
     imageUrl: null,
     link: go && isShop(shop) ? { shop, url: go.getAttribute('href') ?? '', affiliate: (go.getAttribute('rel') ?? '').split(/\s+/).includes('sponsored') } : null,
-    price: priceEl && Number.isInteger(amount) && amount >= 0 ? { amountKrw: amount, checkedOn: priceEl.getAttribute('data-ws-checked-on') ?? '' } : null,
+    price: priceEl && Number.isInteger(amount) && amount >= 0 ? { amountKrw: amount, checkedOn: priceEl.getAttribute('data-ws-checked-on') ?? '', stale: priceEl.hasAttribute('data-ws-stale') } : null,
     fixture: scope.querySelector('.ws-set-fixture') !== null,
   };
 }
@@ -107,10 +107,8 @@ function fromHtml(html: string): Element {
   return t.content.firstElementChild as Element;
 }
 
-const unknownPriceHtml = `<p class="ws-t-meta ws-set-price ws-set-price--unknown"><span class="ws-glyph" data-ws-glyph="check" aria-hidden="true">△</span>${esc(COPY.set.priceNeeded)}</p>`;
-
 /**
- * 런타임 강등(엔진 setPicksAt): 가격 만료 → FEED 가격 줄을 「가격 확인 필요」로, 피드 만료·미래 → FEED 상품을 빼고 빈자리로.
+ * 런타임 강등(엔진 setPicksAt): 피드 만료·미래 → FEED 상품을 빼고 빈자리로(K9: 피드 행은 가격 칸이 없어 가격 단계 강등 0).
  *   data-ws-feed-fresh 가 없으면(피드 미사용 — 기본 HTML) 아무것도 하지 않는다. 반환 = DOM 을 바꿨는지.
  */
 export function applyDemotion(main: HTMLElement, nowMs: number): boolean {
@@ -125,10 +123,6 @@ export function applyDemotion(main: HTMLElement, nowMs: number): boolean {
     const was = before.items[i]?.picked ?? null;
     if (!row || !was) return;
     if (was.source === 'FEED' && it.picked === null) toEmptyRow(main, row);
-    else if (was.source === 'FEED' && was.price && it.picked && !it.picked.price) {
-      const p = (row.querySelector(':scope > .ws-set-product') ?? row).querySelector('.ws-set-price[data-ws-price]');
-      p?.replaceWith(fromHtml(unknownPriceHtml));
-    }
   });
   for (const d of main.querySelectorAll<HTMLElement>('details.ws-set-cands[data-ws-cand-feed]')) {
     if (drop) {
@@ -139,8 +133,6 @@ export function applyDemotion(main: HTMLElement, nowMs: number): boolean {
         const s = d.querySelector(':scope > summary');
         if (s) s.textContent = formatCopy(COPY.set.candidates, { n });
       }
-    } else {
-      d.querySelectorAll('li.ws-set-cand[data-ws-source="FEED"] .ws-set-price[data-ws-price]').forEach((x) => x.replaceWith(fromHtml(unknownPriceHtml)));
     }
   }
   return true;
