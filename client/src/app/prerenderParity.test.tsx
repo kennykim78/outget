@@ -687,7 +687,7 @@ describe('305 /{slug}/tips — 프리렌더 ↔ 하이드레이션', () => {
   });
 
   // S14 「참고 글」 목록 — 홈 B(React TipList ← home/tipsCapture 가 프리렌더 목록에서 읽음)·세트 상세(StaticMain). budgetTips 재사용만:
-  //   도메인 1곳 팁(tip-fe-cage)·비노출 팁(tip-fe-hide)은 목록 0, 도메인 2곳 + 위험 태그 팁(tip-fe-cage-2)만 — 주의 상자·원문 링크 rel/target 유지.
+  //   K5(607a663): 참조 1곳 비위험 팁(tip-fe-cage)도 글 1건 소개로 목록, 비노출 팁(tip-fe-hide)은 0, 위험 태그 팁(tip-fe-cage-2)은 2곳 이상일 때만 — 주의 상자·원문 링크 rel/target 유지.
   const tipListOf = () => {
     const sec = mainEl().querySelector('section[data-ws-section="tips"]');
     if (!sec) return null;
@@ -700,16 +700,16 @@ describe('305 /{slug}/tips — 프리렌더 ↔ 하이드레이션', () => {
     };
   };
 
-  it('S14 홈 B /hamster/golden: 참고 글 목록 프리렌더 ↔ React 동일(골격·href·rel·위험 상자), 도메인 1곳 팁 0', () => {
+  it('S14 홈 B /hamster/golden: 참고 글 목록 프리렌더 ↔ React 동일(골격·href·rel·위험 상자), 참조 1곳 글 소개 포함', () => {
     const p = pageAt('/hamster/golden', tipsSite);
     loadStatic(p);
     const before = tipListOf();
-    expect(before?.ids).toEqual([['tip-fe-cage-2', 'cage', expect.stringMatching(/^\d+$/), expect.stringMatching(/^\d+$/)]]);
+    expect(before?.ids).toEqual([['tip-fe-cage', 'cage', expect.stringMatching(/^\d+$/), expect.stringMatching(/^\d+$/)], ['tip-fe-cage-2', 'cage', expect.stringMatching(/^\d+$/), expect.stringMatching(/^\d+$/)]]);
     expect(before?.label).toEqual(['△수의사가확인하지않은참고정보']);
     expect(before?.hazards.map(([z]) => z)).toEqual(['VENTILATION']);
     expect(before?.text).toContain(norm('외부 글을 모아 안내해요. 내용은 글쓴이 책임이며, 우리 사육 기준(규격 판정)과 다를 수 있어요'));
     const ext = before?.links.filter(([href]) => String(href).startsWith('https://')) ?? [];
-    expect(ext).toHaveLength(2);
+    expect(ext).toHaveLength(3);
     for (const [, target, rel, cls] of ext) expect([target, rel, cls]).toEqual(['_blank', 'noopener noreferrer nofollow ugc', 'ws-tip-source']);
     expect(before?.links.map(([href]) => href)).toContain('/hamster/golden/tips');
     expect(before?.links.map(([href]) => href)).toContain('/hamster/golden/supplies/cage');
@@ -739,7 +739,7 @@ describe('305 /{slug}/tips — 프리렌더 ↔ 하이드레이션', () => {
       const before = tipListOf();
       if (before) {
         withList += 1;
-        expect(before.ids.map(([id]) => id)).toEqual(['tip-fe-cage-2']);
+        expect(before.ids.map(([id]) => id)).toEqual(['tip-fe-cage', 'tip-fe-cage-2']);
         expect(before.label).toEqual(['△수의사가확인하지않은참고정보']);
       }
       const beforeSkel = skel(mainEl());
