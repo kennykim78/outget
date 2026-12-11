@@ -181,6 +181,42 @@ describe('feed-types 순수 함수', () => {
     expect(feedPriceText(1234567)).toBe('1,234,567원');
     expect(feedPriceText(900)).toBe('900원');
   });
+  it('ALIEXPRESS 링크: 허용은 정확히 /e/_코드 · /s/코드 두 형식', () => {
+    const H = 'https://s.click.aliexpress.com';
+    for (const u of [`${H}/e/_abcd`, `${H}/e/_${'a'.repeat(64)}`, `${H}/s/abcd`, `${H}/s/_abcd`, `${H}/s/${'A-_9'.repeat(16)}`, `${H}/s/AbCd1234`]) {
+      expect(FEED_LINK_RE.ALIEXPRESS.test(u), u).toBe(true);
+    }
+    for (const u of [
+      'http://s.click.aliexpress.com/s/abcd',
+      'https://s.click.aliexpress.com.evil.com/s/abcd',
+      'https://evil.s.click.aliexpress.com/s/abcd',
+      'https://x.s.click.aliexpress.com/e/_abcd',
+      'https://s.click.aliexpress.com:443/s/abcd',
+      `${H}/s/abcd?a=1`,
+      `${H}/s/abcd#f`,
+      `${H}/e/_abcd?a=1`,
+      'https://u@s.click.aliexpress.com/s/abcd',
+      'https://S.Click.AliExpress.com/s/abcd',
+      'https://s.click.aliexpress.com/S/abcd',
+      `${H}/s`,
+      `${H}/s/`,
+      `${H}/abcd`,
+      `${H}/s/abcd/efgh`,
+      `${H}/x/abcd`,
+      `${H}/e/abcd`,
+      `${H}/s/abc`,
+      `${H}/s/${'a'.repeat(65)}`,
+      `${H}/e/_abc`,
+      `${H}/e/_${'a'.repeat(65)}`,
+      `${H}/s/ab%20cd`,
+      `${H}/s/ab.cd`,
+      `${H}/s/한글한글`,
+      `${H}/s/abcd `,
+      `${H}/s/abcd\n`,
+    ]) {
+      expect(FEED_LINK_RE.ALIEXPRESS.test(u), u).toBe(false);
+    }
+  });
   it('링크·호스트 상수는 https 정확 패턴', () => {
     expect(FEED_LINK_RE.COUPANG.test('https://link.coupang.com/a/AbCd12')).toBe(true);
     expect(FEED_LINK_RE.COUPANG.test('https://link.coupang.com/a/AbCd12?x=1')).toBe(false);

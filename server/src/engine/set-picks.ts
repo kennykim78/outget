@@ -19,7 +19,7 @@ export const SET_PICK_QTY_MAX = 20;
  * FEED productId 형식(영숫자·_·-), 값 자체는 표시하지 않는다.
  *   S6: 피드 행엔 상품 번호 필드가 없어 이 값은 행 url 의 단축 링크 코드(set-resolve.ts feedRowPickKey — 근거는 그 주석)와 맞춘다.
  */
-export const SET_PICK_FEED_PRODUCT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+export const SET_PICK_FEED_PRODUCT_ID_RE = /^[A-Za-z0-9_-]{1,66}$/; // 66 = 알리 /s/<코드 ≤64> 키의 `s-` 접두(set-resolve.ts feedRowPickKey 주석)
 
 export type SetPickProductRef =
   | { kind: 'CURATED'; id: string }

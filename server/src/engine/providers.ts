@@ -58,7 +58,8 @@ export const SEARCH_PROVIDER_ORDER: readonly SearchProvider[] = Object.freeze(['
  */
 export const FEED_LINK_RE: Readonly<Record<'COUPANG' | 'ALIEXPRESS', RegExp>> = Object.freeze({
   COUPANG: /^https:\/\/link\.coupang\.com\/a\/[A-Za-z0-9]{4,32}$/,
-  ALIEXPRESS: /^https:\/\/s\.click\.aliexpress\.com\/e\/_[A-Za-z0-9_-]{4,64}$/,
+  // 허용 집합은 정확히 두 형식: /e/_<코드>(기존) 와 /s/<코드>(실제 API 형식, 선행 _ 불필요). 호스트 고정·https·쿼리/조각/포트/userinfo 없음.
+  ALIEXPRESS: /^https:\/\/s\.click\.aliexpress\.com\/(?:e\/_[A-Za-z0-9_-]{4,64}|s\/[A-Za-z0-9_-]{4,64})$/,
 });
 
 /**

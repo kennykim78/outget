@@ -120,7 +120,7 @@ export function checkSetPicks(ctx: Ctx, raw: RawSeed, input: SetPicksInput | und
         err('SP03', id, 'productRef.provider', `${SET_PICK_FEED_PROVIDERS.join('·')} 중 하나`);
       }
       if (typeof ref.productId !== 'string' || !SET_PICK_FEED_PRODUCT_ID_RE.test(ref.productId)) {
-        err('SP03', id, 'productRef.productId', '공급자 상품 번호(영숫자·_·-, 1~64자)');
+        err('SP03', id, 'productRef.productId', '공급자 상품 번호(영숫자·_·-, 1~64자, 알리 /s/ 링크는 s-접두 포함 최대 66자)');
       }
       // SP04 FEED 제한(불변식 3·5): FOOD·HEALTH 품목, 최소 규격 규칙 0개 품목은 CURATED 만.
       if (item && FEED_EXCLUDED.includes(item.category as string)) {

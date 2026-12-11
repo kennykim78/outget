@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   OFFER_PRICE_FRESH_DAYS,
   SET_CANDIDATES_MAX,
+  SET_PICK_FEED_PRODUCT_ID_RE,
   buildSearchKeyword,
   createCatalog,
   feedRowPickKey,
@@ -95,6 +96,32 @@ describe('feedRowPickKey — FEED 픽 안정 키(url 단축 코드)', () => {
   it('공급자 링크 형태의 마지막 마디를 키로', () => {
     expect(feedRowPickKey('https://link.coupang.com/a/AbC123')).toBe('AbC123');
     expect(feedRowPickKey('https://s.click.aliexpress.com/e/_DlXyZ12')).toBe('_DlXyZ12');
+  });
+  it('알리 /s/<코드> 키는 `s-` 접두 — /e/_X 와 /s/X·/s/_X 가 섞이지 않는다', () => {
+    const H = 'https://s.click.aliexpress.com';
+    expect(feedRowPickKey(`${H}/s/AbCd12`)).toBe('s-AbCd12');
+    expect(feedRowPickKey(`${H}/s/_DlXyZ12`)).toBe('s-_DlXyZ12');
+    expect(feedRowPickKey(`${H}/e/_DlXyZ12`)).toBe('_DlXyZ12');
+    expect(feedRowPickKey(`${H}/s/_DlXyZ12`)).not.toBe(feedRowPickKey(`${H}/e/_DlXyZ12`));
+    expect(feedRowPickKey(`${H}/s/${'a'.repeat(64)}`)).toBe(`s-${'a'.repeat(64)}`);
+    expect(SET_PICK_FEED_PRODUCT_ID_RE.test(feedRowPickKey(`${H}/s/${'a'.repeat(64)}`)!)).toBe(true);
+    for (const u of [
+      `${H}/s/${'a'.repeat(65)}`,
+      `${H}/s/abcd?a=1`,
+      `${H}/s/abcd#f`,
+      `${H}/s/abcd/efgh`,
+      `${H}/s`,
+      `${H}/s/`,
+      'http://s.click.aliexpress.com/s/abcd',
+      'https://u@s.click.aliexpress.com/s/abcd',
+      'https://s.click.aliexpress.com:444/s/abcd',
+    ]) {
+      expect(feedRowPickKey(u), u).toBeNull();
+    }
+    // 정규식 거부 사례(호스트 위장·대소문자·코드 3자/65자)
+    for (const u of ['https://s.click.aliexpress.com.evil.com/s/abcd', 'https://S.click.aliexpress.com/s/abcd', `${H}/s/abc`, `${H}/s/${'a'.repeat(65)}`]) {
+      expect(FEED_LINK_RE.ALIEXPRESS.test(u), u).toBe(false);
+    }
   });
   it('형태 밖은 null(fail-closed)', () => {
     for (const u of [

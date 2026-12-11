@@ -12,7 +12,7 @@ const BANNED = JSON.parse(readFileSync(join(ROOT, 'server', 'src', 'seed', 'bann
 
 const FAKE_ENV = { ALIEXPRESS_APP_KEY: 'ALIKEYzzFAKE1234', ALIEXPRESS_APP_SECRET: 'ALISECzzFAKE56', ALIEXPRESS_TRACKING_ID: 'TRACKzzFAKE' };
 /** 시험용 주입 규칙(가짜 호스트 — 실제 값은 실행 시 server/dist engine 에서). */
-const RULES = { ALIEXPRESS: { linkRe: /^https:\/\/s\.click\.aliexpress\.com\/e\/_[A-Za-z0-9_-]{4,64}$/, imageHosts: ['ae01.alicdn.com'] } };
+const RULES = { ALIEXPRESS: { linkRe: /^https:\/\/s\.click\.aliexpress\.com\/(?:e\/_[A-Za-z0-9_-]{4,64}|s\/[A-Za-z0-9_-]{4,64})$/, imageHosts: ['ae01.alicdn.com'] } };
 const TERMS = { checkedAt: '2026-11-23', displayFields: ['title', 'url', 'imageUrl', 'price'] };
 
 /** 가짜 알리 응답 아이템 — 수수료·판매량·평점·상품 id·판매처를 일부러 넣는다(출력 0 이어야 함). */
@@ -102,6 +102,21 @@ test('비KRW → price null, 금지어 제목 행 0, http 링크 행 0, 10행 �
   assert.ok(rows.every((r) => r.url.startsWith('https://')));
   assert.equal(rows.length, 10);
   assert.deepEqual(rows.map((r) => r.rank), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+});
+
+test('링크 형식: /s/<코드> 허용, 위장 호스트·쿼리·한 마디·3자 코드는 행 제외', async () => {
+  const H = 'https://s.click.aliexpress.com';
+  const items = [
+    aliItem(1, { promotion_link: `${H}/s/AbCd12` }),
+    aliItem(2, { promotion_link: `${H}/e/_AbCd12` }),
+    aliItem(3, { promotion_link: 'https://s.click.aliexpress.com.evil.com/s/AbCd12' }),
+    aliItem(4, { promotion_link: `${H}/s/AbCd12?a=1` }),
+    aliItem(5, { promotion_link: `${H}/s` }),
+    aliItem(6, { promotion_link: `${H}/s/abc` }),
+    aliItem(7, { promotion_link: `${H}/s/a/b` }),
+  ];
+  const out = await generateFeeds({ targets: TARGETS.slice(0, 1), env: FAKE_ENV, transport: mockTransport(() => items, []), providers: ['ALIEXPRESS'], nowMs: 0, banned: BANNED, existingTerms: { ALIEXPRESS: TERMS }, rules: RULES });
+  assert.deepEqual(out.files[0].rows.map((r) => r.url), [`${H}/s/AbCd12`, `${H}/e/_AbCd12`]);
 });
 
 test('표시 허용 필드에 없는 값은 null(imageUrl·price)', () => {

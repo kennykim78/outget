@@ -54,7 +54,11 @@ export function feedRowPickKey(url: unknown): string | null {
   if (!url.startsWith(`https://${u.hostname}/`)) return null;
   const segs = u.pathname.split('/');
   if (segs.length !== 3 || segs[1] === '') return null;
-  const key = segs[2];
+  // 키 이름공간: 첫 마디가 `s` 인 링크(알리 /s/<코드>)는 키를 `s-<코드>` 로 접두한다. `/e/_X`(키 `_X`)와 `/s/_X` 가 같은 productId 로
+  //   섞이지 않게 하기 위함 — 접두 키는 `s-` 로 시작하고 기존 키(쿠팡 영숫자, 알리 /e/ 는 선행 `_`)는 `s-` 로 시작할 수 없어 서로소다.
+  //   기존 `/e/`·`/a/` 키는 바뀌지 않아 저장된 픽이 그대로 맞는다. 접두 포함 최대 66자(SET_PICK_FEED_PRODUCT_ID_RE).
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(segs[2])) return null; // 코드 자체는 64자까지(접두는 그 뒤에)
+  const key = segs[1] === 's' ? `s-${segs[2]}` : segs[2];
   return SET_PICK_FEED_PRODUCT_ID_RE.test(key) ? key : null;
 }
 
