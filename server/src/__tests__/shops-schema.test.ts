@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { hostBindingDigestInput, validateShopsConfig } from '../shops/shops-schema.js';
 
 const shop = (id: string, host: string, file: string) => ({
@@ -55,12 +56,54 @@ describe('shops-schema', () => {
   it('firstOn 없는 enabled 거부(고지 승인이 있어도)', () => {
     const e = errs(
       mut((s) => {
-        s.offer.enabled = true;
+        s.feed.enabled = true;
         s.disclosure.approvedBy = 'Kenny';
         s.disclosure.approvedAt = '2026-12-11';
       }),
     );
     expect(e).toContain('firstOn');
+  });
+  it('feed:null + disclosure:null 통과(digest 에 feedImage 줄 없음)', () => {
+    const s: any = base();
+    s.feed = null;
+    s.disclosure = null;
+    const r = validateShopsConfig(cfg(s));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(hostBindingDigestInput(r.shops)).toBe('TESTA|offer|a.example.com');
+  });
+  it('offer 만 있는 NAVER 모양(호스트 2개, offer.enabled=true, 승인 없음) 통과', () => {
+    const s: any = {
+      shopId: 'NAVER',
+      displayNameKo: '네이버',
+      buttonLabelKo: '네이버에서 보기',
+      offer: { enabled: true, hosts: ['search.naver.com', 'smartstore.naver.com'], requirePath: true },
+      feed: null,
+      disclosure: null,
+      firstOn: null,
+    };
+    expect(validateShopsConfig(cfg(s)).ok).toBe(true);
+  });
+  it('feed.enabled=false 이면 firstOn null·미승인 고지로 통과', () => {
+    const s: any = base();
+    s.offer.enabled = true;
+    expect(validateShopsConfig(cfg(s)).ok).toBe(true);
+  });
+  it('feed null 이면 enabled 관련 거부 없음(offer.enabled=true, firstOn null)', () => {
+    const s: any = base();
+    s.feed = null;
+    s.offer.enabled = true;
+    const r = validateShopsConfig(cfg(s));
+    expect(r.ok).toBe(true);
+  });
+  it('feed.enabled=true 인데 disclosure null 이면 거부', () => {
+    const e = errs(
+      mut((s) => {
+        s.feed.enabled = true;
+        s.disclosure = null;
+        s.firstOn = { approvedBy: 'Kenny', approvedAt: '2026-12-11' };
+      }),
+    );
+    expect(e).toContain('disclosure');
   });
   it('고지 승인 없는 enabled 거부', () => {
     const e = errs(
@@ -92,5 +135,19 @@ describe('shops-schema', () => {
   it('정규식·미등록 linkForm 거부', () => {
     expect(errs(mut((s) => (s.feed.linkForm = '^https://a\\.com/.*$')))).toContain('linkForm');
     expect(errs(mut((s) => (s.feed.linkForm = 'OTHER')))).toContain('linkForm');
+  });
+});
+
+describe('disclosure 빈 승인 필드 (피드 꺼짐)', () => {
+  it('feed.enabled=true 이면 checkedAt 빈 문자열은 거부', () => {
+    const cfg = JSON.parse(readFileSync(new URL('../../affiliate/affiliate-shops.json', import.meta.url), 'utf8'));
+    cfg.shops[0].feed.enabled = true;
+    cfg.shops[0].firstOn = { approvedBy: 'x', approvedAt: '2026-12-12' };
+    const r = validateShopsConfig(cfg);
+    expect(r.ok).toBe(false);
+  });
+  it('실제 affiliate-shops.json 이 스키마를 통과', () => {
+    const cfg = JSON.parse(readFileSync(new URL('../../affiliate/affiliate-shops.json', import.meta.url), 'utf8'));
+    expect(validateShopsConfig(cfg)).toEqual(expect.objectContaining({ ok: true }));
   });
 });

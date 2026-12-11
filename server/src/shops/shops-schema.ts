@@ -1,6 +1,6 @@
 // 제휴처 설정 스키마 검증(1단계, 미사용) — 순수 TS, import 0.
 // 설정은 승인된 링크와 준비된 공식 API 피드의 검증·정적 표시만 제어한다(CLAUDE.md 불변식 1·3·7).
-// enabled=true 는 고지 승인 필드 전부 + firstOn(몰별 첫 ON 승인) 이 있어야 통과한다. 문구 승인만으로는 불가.
+// feed 가 있고 feed.enabled=true 이면 고지 승인 필드 전부 + firstOn(몰별 첫 ON 승인) 이 있어야 통과한다(feed/disclosure 는 null 허용). 문구 승인만으로는 불가.
 
 export type LinkFormName = 'COUPANG_A' | 'ALIEXPRESS_SELECT';
 
@@ -15,8 +15,8 @@ export interface ShopConfig {
     linkForm: LinkFormName;
     imageHosts: string[];
     imageRehost: false;
-  };
-  disclosure: { ko: string; source: string; checkedAt: string; approvedBy: string; approvedAt: string };
+  } | null;
+  disclosure: { ko: string; source: string; checkedAt: string; approvedBy: string; approvedAt: string } | null;
   firstOn: { approvedBy: string; approvedAt: string } | null;
 }
 
@@ -121,7 +121,6 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
       else hostOwner.set(host, key);
     };
 
-    let offerEnabled = false;
     let feedEnabled = false;
 
     const offer = raw.offer;
@@ -129,13 +128,14 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
     else {
       checkKeys(offer, ['enabled', 'hosts', 'requirePath'], `${w}.offer`, errors);
       if (typeof offer.enabled !== 'boolean') errors.push(`${w}.offer.enabled: boolean`);
-      else offerEnabled = offer.enabled;
       if (offer.requirePath !== true) errors.push(`${w}.offer.requirePath: true 로 고정`);
       for (const h of checkHosts(offer.hosts, `${w}.offer.hosts`, errors)) claim(h, 'offer', `${w}.offer.hosts`);
     }
 
     const feed = raw.feed;
-    if (!isObj(feed)) errors.push(`${w}.feed: 객체여야 함`);
+    if (feed === null) {
+      // 피드 없는 몰(예: NAVER): 피드 검사 생략
+    } else if (!isObj(feed)) errors.push(`${w}.feed: 객체 또는 null`);
     else {
       checkKeys(feed, ['enabled', 'file', 'linkForm', 'imageHosts', 'imageRehost'], `${w}.feed`, errors);
       if (typeof feed.enabled !== 'boolean') errors.push(`${w}.feed.enabled: boolean`);
@@ -153,13 +153,15 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
 
     const disc = raw.disclosure;
     let discOk = false;
-    if (!isObj(disc)) errors.push(`${w}.disclosure: 객체여야 함`);
+    if (disc === null) {
+      // 제휴 고지 없는 몰
+    } else if (!isObj(disc)) errors.push(`${w}.disclosure: 객체 또는 null`);
     else {
       checkKeys(disc, ['ko', 'source', 'checkedAt', 'approvedBy', 'approvedAt'], `${w}.disclosure`, errors);
       if (!nonEmptyStr(disc.ko)) errors.push(`${w}.disclosure.ko: 비어 있음`);
       if (!nonEmptyStr(disc.source)) errors.push(`${w}.disclosure.source: 비어 있음`);
-      if (typeof disc.checkedAt !== 'string' || !isRealDate(disc.checkedAt))
-        errors.push(`${w}.disclosure.checkedAt: YYYY-MM-DD`);
+      if (typeof disc.checkedAt !== 'string' || (disc.checkedAt !== '' && !isRealDate(disc.checkedAt)))
+        errors.push(`${w}.disclosure.checkedAt: YYYY-MM-DD 또는 빈 문자열`);
       if (typeof disc.approvedBy !== 'string') errors.push(`${w}.disclosure.approvedBy: 문자열`);
       if (typeof disc.approvedAt !== 'string' || (disc.approvedAt !== '' && !isRealDate(disc.approvedAt)))
         errors.push(`${w}.disclosure.approvedAt: YYYY-MM-DD 또는 빈 문자열`);
@@ -186,9 +188,10 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
       }
     }
 
-    if (offerEnabled || feedEnabled) {
-      if (!discOk) errors.push(`${w}: enabled 이면 disclosure 승인 필드(approvedBy·approvedAt 포함)가 모두 있어야 함`);
-      if (!firstOk) errors.push(`${w}: enabled 이면 firstOn(몰별 첫 ON 승인)이 있어야 함 — 문구 승인만으로는 통과 불가`);
+    // 첫 ON 승인 요구는 feed 가 있고 feed.enabled=true 일 때만. offer.enabled 는 승인 요구 없음.
+    if (feedEnabled) {
+      if (!discOk) errors.push(`${w}: feed.enabled 이면 disclosure 승인 필드(approvedBy·approvedAt 포함)가 모두 있어야 함`);
+      if (!firstOk) errors.push(`${w}: feed.enabled 이면 firstOn(몰별 첫 ON 승인)이 있어야 함 — 문구 승인만으로는 통과 불가`);
     }
 
     if (errors.length === before) shops.push(raw as unknown as ShopConfig);
@@ -202,7 +205,7 @@ export function hostBindingDigestInput(shops: ShopConfig[]): string {
   const lines: string[] = [];
   for (const s of shops) {
     for (const h of s.offer.hosts) lines.push(`${s.shopId}|offer|${h}`);
-    for (const h of s.feed.imageHosts) lines.push(`${s.shopId}|feedImage|${h}`);
+    if (s.feed) for (const h of s.feed.imageHosts) lines.push(`${s.shopId}|feedImage|${h}`);
   }
   lines.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return lines.join('\n');

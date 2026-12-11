@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "shops": [
+    {
+      "shopId": "COUPANG",
+      "displayNameKo": "쿠팡",
+      "buttonLabelKo": "쿠팡에서 보기",
+      "offer": {
+        "enabled": true,
+        "hosts": ["www.coupang.com"],
+        "requirePath": true
+      },
+      "feed": {
+        "enabled": false,
+        "file": "coupang.json",
+        "linkForm": "COUPANG_A",
+        "imageHosts": [],
+        "imageRehost": false
+      },
+      "disclosure": {
+        "ko": "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "source": "copy.ts affiliate.coupang",
+        "checkedAt": "",
+        "approvedBy": "",
+        "approvedAt": ""
+      },
+      "firstOn": null
+    },
+    {
+      "shopId": "NAVER",
+      "displayNameKo": "네이버",
+      "buttonLabelKo": "이 조건으로 네이버에서 찾기",
+      "offer": {
+        "enabled": true,
+        "hosts": ["smartstore.naver.com", "brand.naver.com"],
+        "requirePath": true
+      },
+      "feed": null,
+      "disclosure": null,
+      "firstOn": null
+    },
+    {
+      "shopId": "ALIEXPRESS",
+      "displayNameKo": "알리익스프레스",
+      "buttonLabelKo": "알리에서 보기",
+      "offer": {
+        "enabled": true,
+        "hosts": ["ko.aliexpress.com", "www.aliexpress.com"],
+        "requirePath": true
+      },
+      "feed": {
+        "enabled": false,
+        "file": "aliexpress.json",
+        "linkForm": "ALIEXPRESS_SELECT",
+        "imageHosts": ["ae01.alicdn.com", "ae-pic-a1.aliexpress-media.com"],
+        "imageRehost": false
+      },
+      "disclosure": null,
+      "firstOn": null
+    }
+  ]
+}
