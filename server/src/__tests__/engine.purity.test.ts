@@ -81,6 +81,8 @@ describe('engine purity', () => {
         'set-picks.ts',
         // S6: 세트 상세·구매 목록 표시 모델(resolveSetPicks — 노출 판정은 exposure 경유, 순수).
         'set-resolve.ts',
+        // 12/11 알리 긴 링크 해시 키용 순수 SHA-256(엔진이 클라이언트 번들에도 들어가 node:crypto 불가).
+        'sha256.ts',
         'spec-check.ts',
         'spec-text.ts',
         // 301: 저렴 대체 팁 참조 규칙(REFERENCE — URL·참조 유효성, 순수).
@@ -98,7 +100,7 @@ describe('engine purity', () => {
       ...src.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]/g),
       ...src.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm),
     ].map((m) => m[1]);
-    for (const s of specifiers) expect(s, `${file}: ${s}`).toMatch(/^\.\/[a-z][a-z-]*\.js$/);
+    for (const s of specifiers) expect(s, `${file}: ${s}`).toMatch(/^\.\/[a-z][a-z0-9-]*\.js$/);
     expect(src).not.toMatch(/['"](?:node:|fs['"/]|@prisma)/);
   });
 
@@ -119,7 +121,7 @@ describe('shared purity (R4 B1 — @ws/events)', () => {
 
   it.each(sharedFiles)('%s imports only ./x.js siblings', (file) => {
     const src = readFileSync(join(SHARED_DIR, file), 'utf8');
-    for (const s of specifiersOf(src)) expect(s, `${file}: ${s}`).toMatch(/^\.\/[a-z][a-z-]*\.js$/);
+    for (const s of specifiersOf(src)) expect(s, `${file}: ${s}`).toMatch(/^\.\/[a-z][a-z0-9-]*\.js$/);
     expect(src).not.toMatch(/['"](?:node:|fs['"/]|@prisma|express)/);
   });
 
