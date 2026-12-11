@@ -15,4 +15,9 @@ export const VET_SEARCH_COPY = {
   /** 네이버 지도 검색어(지역 뒤에 붙는다). */
   vetQuery: COPY.vet.vetQuery,
   shopQuery: COPY.vet.shopQuery,
+  resultsVetTitle: COPY.vet.resultsVetTitle,
+  resultsShopTitle: COPY.vet.resultsShopTitle,
+  resultsNote: COPY.vet.resultsNote,
+  resultMapLink: COPY.vet.resultMapLink,
+  resultSiteLink: COPY.vet.resultSiteLink,
 } as const;

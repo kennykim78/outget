@@ -1,10 +1,12 @@
 // /vet · /vet/{region} — S15 「주변 병원·소동물 샵 찾기」(01_architect_plan S15).
 //   시·군·구 텍스트 입력 → 네이버 지도 웹 검색 딥링크(engine naverMapSearchUrl 단일 헬퍼, 새 창, 키 0).
-//   불변식 ⑧: 위치 권한·현재 위치 조회 0, 입력값 저장 0(상태로만 들고 있다 — localStorage·쿼리·서버 전송 0).
+//   불변식 ⑧: 위치 권한·현재 위치 조회 0, 입력값 저장 0(상태로만 들고 있다 — localStorage·sessionStorage·쿼리 0).
+//   K6: 서버 /api/vet/search(네이버 지역검색 프록시)가 enabled:true 일 때만 입력 뒤 700ms 에 결과 목록을 딥링크 아래에 추가 표시.
+//   enabled:false·오류·이 모듈 첫 렌더에는 서버 호출 0, 마크업은 현행 그대로(프리렌더·하이드레이션 불변). 서버는 입력을 저장·기록하지 않는다.
 //   불변식 ⑤: 의료 판단 문구 0 — 안내는 「병원에 문의」(COPY.vet.visitNote)까지만.
 //   기존 병원 목록·지도·필터·제보(vets 데이터, VetMap, VetReportForm)는 화면에서 쓰지 않는다(데이터·모듈은 보존).
 //   /vet/{region} 은 그 지역 이름을 입력칸 처음 값으로만 채운다(URL 텍스트, 저장 아님).
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { naverMapSearchUrl, type WsPageData } from '@ws/engine';
 import { copyAt } from '../ui/copyText';
 import { VET_SEARCH_COPY as C } from './searchCopy';
@@ -25,9 +27,75 @@ export function vetSearchUrl(region: string, query: string): string {
 /** 지역 입력칸 id — 프리렌더 renderVet 와 같은 고정 값(페이지당 1개, 하이드레이션 전후 마크업 동일). */
 export const VET_REGION_INPUT_ID = 'ws-vet-region';
 
+/** K6 지역검색 프록시 결과 한 건(사실 필드만). */
+export interface VetSearchResult {
+  name: string;
+  address: string;
+  roadAddress: string;
+  tel?: string;
+  link?: string;
+  mapUrl: string;
+}
+
+/** 시험 주입 지점(네트워크 모의). 기본 = 전역 fetch(같은 오리진 상대 경로). 응답은 저장·캐시하지 않는다(no-store). */
+export const vetSearchDeps = {
+  fetch: (path: string): Promise<Response> => fetch(path, { credentials: 'same-origin', cache: 'no-store' }),
+  debounceMs: 700,
+};
+
+const SEARCH_Q_RE = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 ]{2,30}$/;
+const safeHref = (u: string | undefined): string | null => (u && /^https?:\/\//i.test(u) ? u : null);
+
+type Found = { hospital: VetSearchResult[]; shop: VetSearchResult[] };
+
+/** enabled:true 일 때만 결과를 돌려준다. 비활성·오류·형식 불일치는 null(= 현행 딥링크만). */
+async function fetchOne(kind: 'hospital' | 'shop', q: string): Promise<VetSearchResult[] | null | 'off'> {
+  const res = await vetSearchDeps.fetch(`/api/vet/search?q=${encodeURIComponent(q)}&kind=${kind}`);
+  if (!res.ok) return null;
+  const body = (await res.json()) as { enabled?: unknown; results?: unknown };
+  if (body.enabled === false) return 'off';
+  if (body.enabled !== true || !Array.isArray(body.results)) return null;
+  return (body.results as VetSearchResult[]).filter((r) => r && typeof r.name === 'string' && typeof r.mapUrl === 'string').slice(0, 5);
+}
+
 export default function VetPage({ page }: VetPageProps) {
   const { kind, region } = page.route;
   const [text, setText] = useState(region ?? '');
+  // 결과는 화면 상태로만(저장 0). 서버가 enabled:false 를 주면 세션 동안 더 부르지 않는다(메모리 ref).
+  const [found, setFound] = useState<Found | null>(null);
+  const off = useRef(false);
+  const shown = useRef(false);
+  const put = (v: Found | null) => {
+    if (v === null && !shown.current) return;
+    shown.current = v !== null;
+    setFound(v);
+  };
+
+  useEffect(() => {
+    const q = text.trim().replace(/\s+/g, ' ');
+    if (off.current || !SEARCH_Q_RE.test(q)) {
+      put(null);
+      return undefined;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      Promise.all([fetchOne('hospital', q), fetchOne('shop', q)])
+        .then(([hospital, shop]) => {
+          if (!alive) return;
+          if (hospital === 'off' || shop === 'off') off.current = true;
+          const h = Array.isArray(hospital) ? hospital : null;
+          const s = Array.isArray(shop) ? shop : null;
+          put(h === null && s === null ? null : { hospital: h ?? [], shop: s ?? [] });
+        })
+        .catch(() => {
+          if (alive) put(null);
+        });
+    }, vetSearchDeps.debounceMs);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [text]);
   const newWindow = copyAt('a11y.newWindow');
   const visitNote = copyAt('vet.visitNote');
 
@@ -60,6 +128,32 @@ export default function VetPage({ page }: VetPageProps) {
           {link(vetSearchUrl(text, C.vetQuery), C.vetLink, 'fill')}
           {link(vetSearchUrl(text, C.shopQuery), C.shopLink, 'outline')}
         </p>
+        {found ? (
+          <div className="ws-vet-results" data-ws-vet-results="">
+            {([[C.resultsVetTitle, found.hospital], [C.resultsShopTitle, found.shop]] as const).map(([title, list]) =>
+              list.length === 0 ? null : (
+                <section key={title}>
+                  <h2>{title}</h2>
+                  <ul>
+                    {list.map((r, i) => (
+                      <li key={`${r.name}-${i}`} className="ws-vet-result">
+                        <strong>{r.name}</strong>
+                        <span className="ws-vet-address"> {r.roadAddress || r.address}</span>
+                        {r.tel ? (
+                          <span className="ws-vet-phone"> <a href={`tel:${r.tel.replace(/[^0-9+]/g, '')}`}>{r.tel}</a></span>
+                        ) : null}
+                        {' '}
+                        {safeHref(r.mapUrl) ? link(safeHref(r.mapUrl) as string, C.resultMapLink, 'outline') : null}
+                        {safeHref(r.link) ? <> {link(safeHref(r.link) as string, C.resultSiteLink, 'outline')}</> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ),
+            )}
+            <p className="ws-vet-hint">{C.resultsNote}</p>
+          </div>
+        ) : null}
         <p className="ws-vet-hint">{C.privacyNote}</p>
         {visitNote ? <p className="ws-vet-hint">{visitNote}</p> : null}
       </div>

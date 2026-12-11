@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import { createAuthRouter } from './auth/auth.routes.js';
 import { requireAuth, requireRole } from './auth/auth.middleware.js';
 import { makeVetRoutes } from './vet/vet.routes.js';
+import { makeVetSearchRouter, type VetSearchTransport } from './vet/local-search.js';
 import { createVetReportRouter } from './vet/vet.report.routes.js';
 import { createReactionRouter } from './reaction/reaction.routes.js';
 import { makeInMemoryRepos, type Repos } from './db/repos.js';
@@ -59,6 +60,7 @@ export interface CreateAppOptions {
    * 일일 전역 저장 상한(264). 기본: env WS_EVENT_DAILY_CAP(10,000행)·WS_VET_REPORT_DAILY_CAP(100건) — 0 이상 정수 아니면 throw.
    *   넘치면 저장하지 않고 응답은 그대로(이벤트 204·제보 202). 카운터는 앱마다 새로(메모리 + 서울 날짜 경계, 날짜가 바뀌면 저장소에서 1회 복원).
    */
+  vetSearch?: { transport: VetSearchTransport | null };
   dailyCaps?: { events?: number; vetReports?: number; vetReportsPerIp?: number; now?: () => Date; log?: (line: string) => void };
 }
 
@@ -184,6 +186,9 @@ export function createApp(repos: Repos = makeInMemoryRepos(), opts: CreateAppOpt
     '/api/vets/reports',
     createVetReportRouter(repos.vet, { limiter: limiters.vetReport, knownTypeIds: opts.knownTypeIds, cap: vetReportCap, perIp: vetReportPerIp, ...(capNow ? { now: capNow } : {}) }),
   );
+
+  // K6 병원·샵 지역검색 프록시 — q 저장 0·no-store, 키 없으면 {enabled:false}. 분당 20/IP.
+  app.use('/api/vet/search', makeVetSearchRouter({ limiter: limiters.vetSearch, ...(opts.vetSearch ? { transport: opts.vetSearch.transport } : {}) }));
 
   // 특수동물 진료 병원 — 읽기 전용, VERIFIED 만 노출(불변식 7).
   app.use('/api/vets', makeVetRoutes(repos.vet));

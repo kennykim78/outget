@@ -56,7 +56,7 @@ const SHOP_API_RE = /openapi\.naver\.com/i;
 //   하위/위장 도메인·포트·userinfo·http 불가). 그 밖의 파일은 전면 금지 유지.
 const SHOP_API_ANY_RE = /[a-z0-9.@:/-]*openapi\.naver\.com[^\s'"`]?/gi;
 function shopApiLineAllowed(rel, line) {
-  if (rel !== DEV_SEARCH_CHECK_FILE) return false;
+  if (rel !== DEV_SEARCH_CHECK_FILE && rel !== VET_LOCAL_SEARCH_FILE) return false;
   const ms = line.match(SHOP_API_ANY_RE) ?? [];
   return ms.length > 0 && ms.every((m) => m === 'https://openapi.naver.com/');
 }
@@ -88,9 +88,12 @@ export const GITLEAKS_INSTALL_FILE = 'scripts/dev/install-gitleaks.mjs';
 //   (scripts/dev/gen-product-feed.mjs --live 가 import, 출력은 _workspace 시험 디렉터리 — server/product-feed 쓰기 0. CI·빌드·서버·클라 비포함).
 //   키 발급(K1)·약관 확인(K4)은 Kenny — 키·terms.checkedAt 없으면 호출 0.
 export const ALIEXPRESS_TRANSPORT_FILE = 'scripts/lib/shop-transport-aliexpress.mjs';
+//   2026-12-11(K6, Kenny 승인): 병원·샵 지역검색 프록시 transport 한 파일만(서버 런타임, 키 환경변수 NAVER_SEARCH_CLIENT_ID·_SECRET 없으면 호출 0).
+//   공식 오픈API 로 이름·주소·전화만 받고 입력 지역 텍스트는 저장·기록 0(불변식 8) — 본문·이미지 수집 아님(불변식 1).
+export const VET_LOCAL_SEARCH_FILE = 'server/src/vet/local-search.ts';
 const FETCH_HOST_ALLOW = Object.freeze({
   'api.resend.com': Object.freeze(['server/src/save/mail.ts']),
-  'openapi.naver.com': Object.freeze([DEV_SEARCH_CHECK_FILE]),
+  'openapi.naver.com': Object.freeze([DEV_SEARCH_CHECK_FILE, VET_LOCAL_SEARCH_FILE]),
   'api-gateway.coupang.com': Object.freeze([DEV_SEARCH_CHECK_FILE]),
   'github.com': Object.freeze([GITLEAKS_INSTALL_FILE]),
   'api-sg.aliexpress.com': Object.freeze([ALIEXPRESS_TRANSPORT_FILE]),

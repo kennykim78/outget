@@ -1,6 +1,6 @@
 // /vet — S15 「주변 병원·소동물 샵 찾기」(시·군·구 입력 + 네이버 지도 검색 딥링크, 저장 0·위치 조회 0),
 //   VetCard(홈 B ④ 에서 계속 사용) · vetReportApi 상태 매핑 · 위치 API 0 · vet.css.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { COPY } from '@ws/copy';
 import { naverMapSearchUrl, type PublicAnimalType, type PublicVet } from '@ws/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { golden, pageOf } from '../test/fixtures';
 import { vetReportApi } from './reportApi';
 import { VET_SEARCH_COPY } from './searchCopy';
 import VetCard from './VetCard';
-import VetPage, { vetSearchUrl } from './VetPage';
+import VetPage, { vetSearchDeps, vetSearchUrl } from './VetPage';
 import vetCss from '../styles/vet.css?raw';
 
 const budgie: PublicAnimalType = { ...golden, id: 'budgie', slug: 'parrot/budgie', group: 'PARROT', displayName: '사랑앵무', mascot: null };
@@ -146,6 +146,82 @@ describe('S15 /vet 「주변 병원·소동물 샵 찾기」', () => {
     const text = document.querySelector('main')?.textContent ?? '';
     expect(text).toContain(COPY.vet.visitNote);
     expect(text).not.toMatch(/괜찮|안전하|진단|치료|처방|최저가|판매순|베스트|정확도|회원가입|구매|응급/);
+  });
+});
+
+describe('K6 지역검색 프록시 결과', () => {
+  const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>('main.ws-vet-page .ws-vet-search-links a'));
+  const ok = (results: unknown[]) => ({ ok: true, json: () => Promise.resolve({ enabled: true, results }) }) as unknown as Response;
+  const off = { ok: true, json: () => Promise.resolve({ enabled: false }) } as unknown as Response;
+  const R = { name: '마포 병원', address: 'a', roadAddress: '서울 마포구 도로 2', tel: '02-123-4567', link: 'https://example.com', mapUrl: naverMapSearchUrl('마포 병원') };
+  const origFetch = vetSearchDeps.fetch;
+  const origMs = vetSearchDeps.debounceMs;
+  beforeEach(() => {
+    vetSearchDeps.debounceMs = 0;
+  });
+  afterEach(() => {
+    vetSearchDeps.fetch = origFetch;
+    vetSearchDeps.debounceMs = origMs;
+  });
+
+  it('enabled:true — 이름·주소·전화·네이버 지도 링크가 딥링크 아래에 추가되고 저장 0', async () => {
+    const f = vi.fn().mockResolvedValue(ok([R]));
+    vetSearchDeps.fetch = f;
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    expect(f).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '서울 마포구' } });
+    await waitFor(() => expect(document.querySelector('[data-ws-vet-results]')).not.toBeNull());
+    const box = document.querySelector('[data-ws-vet-results]') as HTMLElement;
+    expect(box.textContent).toContain('마포 병원');
+    expect(box.textContent).toContain('서울 마포구 도로 2');
+    expect(box.textContent).toContain('02-123-4567');
+    expect(within(box).getAllByRole('link', { name: new RegExp(VET_SEARCH_COPY.resultMapLink) })[0]).toHaveAttribute('href', R.mapUrl);
+    expect(f.mock.calls.map((c) => String(c[0])).sort()).toEqual([
+      `/api/vet/search?q=${encodeURIComponent('서울 마포구')}&kind=hospital`,
+      `/api/vet/search?q=${encodeURIComponent('서울 마포구')}&kind=shop`,
+    ].sort());
+    expect(links()).toHaveLength(2);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.length).toBe(0);
+    expect(box.textContent).not.toMatch(/진료 가능|추천|괜찮|안전하/);
+  });
+
+  it('enabled:false — 결과 없음·현행 유지, 이후 더 부르지 않는다', async () => {
+    const f = vi.fn().mockResolvedValue(off);
+    vetSearchDeps.fetch = f;
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '서울 마포구' } });
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(2));
+    expect(document.querySelector('[data-ws-vet-results]')).toBeNull();
+    expect(links()).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '부산 해운대구' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('오류(네트워크·HTTP 502) — 결과 없음·현행 유지·콘솔 오류 0', async () => {
+    vetSearchDeps.fetch = vi.fn().mockRejectedValue(new Error('x'));
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '서울 마포구' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector('[data-ws-vet-results]')).toBeNull();
+    vetSearchDeps.fetch = vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({}) } as unknown as Response);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '서울 은평구' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector('[data-ws-vet-results]')).toBeNull();
+    expect(links()).toHaveLength(2);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('허용되지 않은 문자·1자 입력은 서버로 보내지 않는다', async () => {
+    const f = vi.fn().mockResolvedValue(ok([]));
+    vetSearchDeps.fetch = f;
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    for (const v of ['서', '서울<b>', '서울/마포']) fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: v } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(f).not.toHaveBeenCalled();
   });
 });
 

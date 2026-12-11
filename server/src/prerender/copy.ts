@@ -595,6 +595,12 @@ export const COPY = deepFreeze({
     /** 네이버 지도 검색어(지역 뒤에 붙는다). 「분양·펫샵」 금지(D-S12, 불변식 ②). */
     vetQuery: '특수동물병원',
     shopQuery: '소동물 용품점',
+    /** K6 지역검색 프록시 결과(클라 전용 — 프리렌더 미사용). 사실 필드 라벨만, 판단 문구 0. */
+    resultsVetTitle: '네이버 지역검색 결과 · 병원',
+    resultsShopTitle: '네이버 지역검색 결과 · 용품점',
+    resultsNote: '검색 결과일 뿐이에요. 방문 전 병원에 문의해 주세요.',
+    resultMapLink: '네이버 지도',
+    resultSiteLink: '홈페이지',
   },
   /**
    * S7 세트 상세·구매 목록·공용 리스트·검색(05 spec §2). 「세트」 낱말은 브리프 금지 목록(K7 개정 전)이라 쓰지 않는다 —
