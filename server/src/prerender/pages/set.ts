@@ -302,9 +302,16 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
       '</div>',
     ].join('\n');
     const groups = tt.shops.map((g) => {
+      // K9 후속: 소계 머리에 묶음 안 가격 확인일 중 가장 오래된 날 1개 병기(feedCheckedText 재사용, 클라 setDom groupHead 와 같은 규칙).
+      const days = g.itemIds.flatMap((id) => {
+        const pr = at(id).picked?.price;
+        return pr && !pr.stale && feedCheckedParts(pr.checkedOn) ? [pr.checkedOn] : [];
+      });
+      const oldest = days.length ? [...days].sort()[0]! : null;
+      const op = oldest ? feedCheckedParts(oldest) : null;
       const head =
         g.subtotalKrw !== null
-          ? formatCopy(COPY.buy.shopHead, { shop: shopName(g.shop), n: g.itemIds.length, amount: feedPriceText(g.subtotalKrw) })
+          ? formatCopy(COPY.buy.shopHead, { shop: shopName(g.shop), n: g.itemIds.length, amount: feedPriceText(g.subtotalKrw) }) + (op ? ` · ${feedCheckedText(op.month, op.day)}` : '')
           : formatCopy(COPY.buy.shopHeadNoPrice, { shop: shopName(g.shop), n: g.itemIds.length });
       return [
         `<section class="ws-buy-group" data-ws-shop="${a(g.shop)}">`,

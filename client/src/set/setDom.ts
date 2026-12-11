@@ -3,8 +3,8 @@
 //   새 창: 사용자 클릭 1회당 window.open 1회(자동 연쇄·타이머 0). 위치·결제·장바구니 0(불변식 ④⑧).
 //   보유 체크 = setupStore checks(OWNED, L2·L3 와 같은 사실 — 05 D-S7). 진행(열어 본 품목)은 sessionStorage(세트 id 키).
 //   저장소가 비어 있고 피드 강등이 없으면 DOM 을 바꾸지 않는다(프리렌더 = 하이드레이션 후).
-import { COPY, formatCopy } from '@ws/copy';
-import { feedPriceText, setPicksAt, setTotals, type ResolvedSetView, type SetItemView, type SetProductView, type SetShop, type SetTotals } from '@ws/engine';
+import { COPY, feedCheckedText, formatCopy } from '@ws/copy';
+import { feedCheckedParts, feedPriceText, setPicksAt, setTotals, type ResolvedSetView, type SetItemView, type SetProductView, type SetShop, type SetTotals } from '@ws/engine';
 import { readSetup, setOwnedCheck } from '../checklist/setupStore';
 import { wsSessionStorage, wsStorage, type WsStorage } from '../lib/storage';
 
@@ -245,10 +245,11 @@ const SET_AFF_NOTE_ID = 'ws-aff-set';
 const NEW_WINDOW_HTML = `<span class="ws-visually-hidden">${esc(` ${COPY.a11y.newWindow}`)}</span>`;
 const shopName = (s: SetShop): string => COPY.set.shops[s];
 
-function groupHead(g: { shop: SetShop; itemIds: readonly string[]; subtotalKrw: number | null }): string {
-  return g.subtotalKrw !== null
-    ? formatCopy(COPY.buy.shopHead, { shop: shopName(g.shop), n: g.itemIds.length, amount: feedPriceText(g.subtotalKrw) })
-    : formatCopy(COPY.buy.shopHeadNoPrice, { shop: shopName(g.shop), n: g.itemIds.length });
+function groupHead(g: { shop: SetShop; itemIds: readonly string[]; subtotalKrw: number | null }, checkedOn: readonly string[] = []): string {
+  if (g.subtotalKrw === null) return formatCopy(COPY.buy.shopHeadNoPrice, { shop: shopName(g.shop), n: g.itemIds.length });
+  // 서버 set.ts 와 같은 규칙: 묶음 안 가격 확인일 중 가장 오래된 날 1개(feedCheckedText 재사용).
+  const op = [...checkedOn].sort().map((d) => feedCheckedParts(d)).find((x) => x !== null) ?? null;
+  return formatCopy(COPY.buy.shopHead, { shop: shopName(g.shop), n: g.itemIds.length, amount: feedPriceText(g.subtotalKrw) }) + (op ? ` · ${feedCheckedText(op.month, op.day)}` : '');
 }
 
 /** /{slug}/setup/{id}/buy — 보유 반영(묶음 머리·합계·N) + 클릭당 한 개씩 열기. 반환 = 해제. */
@@ -276,7 +277,8 @@ export function enhanceSetBuy(main: HTMLElement, o: EnhanceOptions = {}): () => 
       if (!isShop(shop)) continue;
       const g = tt.shops.find((x) => x.shop === shop) ?? { shop, itemIds: [], subtotalKrw: null };
       const h2 = sec.querySelector(':scope > h2');
-      const text = groupHead(g);
+      const days = [...sec.querySelectorAll('.ws-set-price[data-ws-price]:not([data-ws-stale])')].map((x) => x.getAttribute('data-ws-checked-on') ?? '');
+      const text = groupHead(g, days);
       if (h2 && h2.textContent !== text) h2.textContent = text;
     }
     order = tt.openOrder;

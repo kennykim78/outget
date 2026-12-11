@@ -289,11 +289,11 @@ describe('S9 구매 목록 — 클릭당 새 창 1개, n/N, 열어 봤어요, �
     const open = vi.fn();
     enhanceSetBuy(main, { ...store(), open });
     const head = main.querySelector('section.ws-buy-group[data-ws-shop="COUPANG"] > h2')!;
-    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHead, { shop: COPY.set.shops.COUPANG, n: 3, amount: '40,003원' }));
+    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHead, { shop: COPY.set.shops.COUPANG, n: 3, amount: '40,003원' }) + ' · 12월 1일 확인');
     const box = main.querySelector<HTMLInputElement>(`input[data-ws-owned="${itemIds[0]}"]`)!;
     box.checked = true;
     box.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHead, { shop: COPY.set.shops.COUPANG, n: 2, amount: '20,003원' }));
+    expect(head.textContent).toBe(formatCopy(COPY.buy.shopHead, { shop: COPY.set.shops.COUPANG, n: 2, amount: '20,003원' }) + ' · 12월 1일 확인');
     expect(btn(main).textContent).toBe(openLabel(1, 2));
     expect(btn(main).getAttribute('href')).toBe(URLS[1]);
     click(btn(main));
