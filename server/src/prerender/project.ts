@@ -109,6 +109,8 @@ export interface TipModel {
   mustCheck: string[];
   hazards: TipHazard[];
   references: Array<{ title: string; url: string; siteName: string }>;
+  /** 요약 작성 주체 = 시드 summaryCheck.checkedBy(읽기 전용, 노출 판정이 비지 않음·AI_DRAFT 아님을 보장). */
+  summaryBy: string;
 }
 
 export interface ItemModel {
@@ -398,6 +400,7 @@ export function projectSite(seed: SeedBundle, asOf: string, affiliate?: Readonly
           mustCheck: [...x.mustCheck],
           hazards: TIP_HAZARDS.filter((h) => x.hazards.includes(h)),
           references: x.references.map((ref) => ({ title: ref.title, url: ref.url, siteName: ref.siteName })),
+          summaryBy: String((x.summaryCheck as { checkedBy?: unknown } | null | undefined)?.checkedBy ?? ''),
         });
       }
     }

@@ -716,6 +716,8 @@ export const COPY = deepFreeze({
     lead: sent('생활용품으로 대신 준비한 사례를 모았어요. 만들기 전에 우리 최소 규격과 주의점을 먼저 확인해 주세요.'),
     sectionLink: '{name} 기준 보기 →',
     sourceHint: '구하는 곳',
+    /** 요약 작성 주체 병기(/tips 본문, 시드 summaryCheck.checkedBy). */
+    summaryBy: '요약 작성: {name}',
     materials: '필요한 물품',
     steps: '만드는 순서',
     dimensions: '치수와 개수',
