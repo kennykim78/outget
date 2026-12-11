@@ -1,9 +1,9 @@
 // S14 「참고 글」 목록 데이터 — 팁(budgetTips REFERENCE)은 ws-data 에 싣지 않는다(302 r2 · ws-data 키 고정).
 //   그래서 홈 B 는 같은 문서의 프리렌더 목록(section[data-ws-section=tips], captureStatic 보관분)에서 값만 읽어 React 로 다시 그린다
 //   — vet/regionChips.ts 와 같은 방식(같은 문서·빌드 산출물만, 불변식 ①). 서버 마크업: server/src/prerender/pages/type.ts tipListSection.
-//   읽은 값은 다시 거른다(fail-closed): 원문 URL = 엔진 tipReferenceUrlProblem 통과분만, 서로 다른 도메인 ≥ TIP_LIST_MIN_DOMAINS,
+//   읽은 값은 다시 거른다(fail-closed): 원문 URL = 엔진 tipReferenceUrlProblem 통과분만, 도메인 수(tipListSourcesOk — 위험 태그 없으면 ≥1, 있으면 ≥2),
 //   위험 태그 = 엔진 TIP_HAZARDS 만(문구는 COPY 고정), 최대 TIP_LIST_MAX 줄. 새 노출을 만들지 않는다(서버가 그린 것 ⊇ 이 결과).
-import { TIP_HAZARDS, TIP_LIST_MAX, TIP_LIST_MIN_DOMAINS, isTipHazard, tipDistinctDomainCount, tipReferenceUrlProblem, type TipHazard } from '@ws/engine';
+import { TIP_HAZARDS, TIP_LIST_MAX, isTipHazard, tipListSourcesOk, tipReferenceUrlProblem, type TipHazard } from '@ws/engine';
 
 export interface CapturedTipRef {
   url: string;
@@ -49,7 +49,7 @@ export function tipsFromCaptured(html: string | null): CapturedTip[] {
       const siteName = (row.querySelector('.ws-tiplist-site')?.textContent ?? '').trim();
       if (tipReferenceUrlProblem(url) === null && siteName !== '') refs.push({ url, siteName });
     }
-    if (tipDistinctDomainCount(refs) < TIP_LIST_MIN_DOMAINS) continue;
+    if (!tipListSourcesOk(hazards, refs)) continue;
     out.push({ id, supplyItemId, substitute, hazards, materials, steps, refs });
   }
   return out;

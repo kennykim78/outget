@@ -695,8 +695,8 @@ export function tipSourceLink(href: string, text: string): string {
 
 /**
  * S14 「참고 글」 목록(05 spec §3.7 · D-S11 — 레일 대신 텍스트 목록 ≤ 3). 홈 B(typeMain, client home/TipList.tsx 와 같은 마크업)·세트 상세(StaticMain).
- *   데이터 = t.tips(isBudgetTipExposable 통과 REFERENCE 행)를 engine pickTipList 로 좁힌 것만(서로 다른 도메인 참조 ≥ 2, 세트는 세트 품목만).
- *   새 「글 1건 소개」 경로는 없다([KENNY K5]). 불변식 7 예외 조건을 /tips 와 같이 지킨다:
+ *   데이터 = t.tips(isBudgetTipExposable 통과 REFERENCE 행)를 engine pickTipList 로 좁힌 것만(위험 태그 없으면 도메인 ≥1(예외 1-2), 있으면 ≥2, 세트는 세트 품목만).
+ *   요약 작성 주체(summaryCheck.checkedBy)는 이 목록 마크업에 표기하지 않는다(요약문 자체를 싣지 않고 원문 링크만). 불변식 7 예외 조건을 /tips 와 같이 지킨다:
  *   - 상단 고지 = COPY.tips.disclaimer 원문(외부 글·글쓴이 책임·우리 기준과 다를 수 있음).
  *   - 위험 태그 팁 = 라벨 「수의사가 확인하지 않은 참고 정보」(△ 글리프 + 단어) + 태그별 고정 한 줄(COPY.tips.hazardNotes — 시드 문구 아님).
  *   - 최소 규격 병기 = 품목 기준 링크(/{slug}/supplies/{item} — L4 최소 규격) 한 줄.

@@ -709,7 +709,7 @@ function checkTips({ root, dist, routes, all, ex, add, seed }) {
 /**
  * C9-TIPS ⑨(S14) — 홈 B·세트 상세 「참고 글」 목록(server pages/type.ts tipListSection, data-ws-tip). 새 노출 경로가 아님을 산출물에서 확인:
  *   a) data-ws-tip id 는 그 페이지 타입(route.typeId)에 노출되는 팁만(ex.tipTypes) b) 목록 섹션에 고지 원문 c) 검수 라벨 0
- *   d) 항목마다 서로 다른 도메인 원문 링크 ≥ 2(허용 목록 통과분만 셈) e) 위험 태그 팁 = 라벨 + 태그별 고정 한 줄
+ *   d) 항목마다 서로 다른 도메인 원문 링크 ≥ 1(위험 태그 글은 ≥ 2 — 허용 목록 통과분만 셈) e) 위험 태그 팁 = 라벨 + 태그별 고정 한 줄
  *   f) 어느 페이지든 a.ws-tip-source 는 target=_blank ∧ rel ⊇ {noopener, noreferrer, nofollow, ugc} ∧ 글 사이트 허용 목록 통과.
  */
 function checkTipList(html, rel, lineOf, typeId, tipTypes, hazardsOf, add) {
@@ -739,8 +739,10 @@ function checkTipList(html, rel, lineOf, typeId, tipTypes, hazardsOf, add) {
       const hrefs = tags(chunk)
         .filter((t) => t.name === 'a' && String(t.attrs.class ?? '').split(/\s+/).includes('ws-tip-source'))
         .map((t) => ({ url: decodeEntities(String(t.attrs.href ?? '')) }));
-      if (tipDomainCount(hrefs) < 2) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: 서로 다른 도메인 원문 링크 2곳 미만`);
       const hz = hazardsOf.get(id) ?? [];
+      // K5 예외 1-2: 위험 태그 없는 글은 원문 1곳도 허용, 위험 태그 글은 서로 다른 도메인 2곳(엔진 tipListSourcesOk 와 같다).
+      const need = hz.length === 0 ? 1 : 2;
+      if (tipDomainCount(hrefs) < need) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: 서로 다른 도메인 원문 링크 ${need}곳 미만`);
       if (hz.length === 0) continue;
       const texts = textNodes(chunk).map((n) => n.text.trim());
       if (!texts.includes(TIPS_HAZARD_LABEL)) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: 라벨 ${L(TIPS_HAZARD_LABEL)} 없음`);

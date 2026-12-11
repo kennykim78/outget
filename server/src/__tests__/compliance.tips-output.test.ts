@@ -170,7 +170,7 @@ describe('C9-TIPS ⑨ 참고 글 목록(홈 B·세트 상세)', () => {
   const HOME = 'hamster/golden/index.html';
   const scanList = (mutate?: (files: Map<string, string>) => void, tips: BudgetTipRec[] = [HZ]) => scanBuilt(mutate, undefined, tips);
 
-  it('도메인 2곳 위험 태그 팁 — 홈 B 에 목록, 산출물 FAIL 0 · 도메인 1곳 팁은 목록 0', () => {
+  it('도메인 2곳 위험 태그 팁 — 홈 B 에 목록, 산출물 FAIL 0 · 위험 태그 없는 1곳 팁도 목록(K5 예외 1-2) · 위험 태그 1곳 팁은 목록 0', () => {
     let home = '';
     expect(scanList((files) => { home = files.get(HOME) ?? ''; })).toEqual([]);
     expect(home).toContain('data-ws-tip="tip-test-hz"');
@@ -178,7 +178,11 @@ describe('C9-TIPS ⑨ 참고 글 목록(홈 B·세트 상세)', () => {
     expect(home).not.toContain('data-ws-id="budgetTips#');
     let home1 = '';
     expect(scanList((files) => { home1 = files.get(HOME) ?? ''; }, [TIP])).toEqual([]);
-    expect(home1).not.toContain('data-ws-tip=');
+    expect(home1).toContain('data-ws-tip="tip-test-cage"');
+    let home2 = '';
+    const hz1: BudgetTipRec = { ...TIP, id: 'tip-test-hz1', hazards: ['VENTILATION'] };
+    expect(scanList((files) => { home2 = files.get(HOME) ?? ''; }, [hz1])).toEqual([]);
+    expect(home2).not.toContain('data-ws-tip=');
   });
 
   it.each([

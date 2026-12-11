@@ -228,7 +228,7 @@ export function checkTips(ctx: Ctx, raw: RawSeed, sound: boolean): void {
     // W-TIP-REF2(총괄 ②(b)) — 위험 태그 팁은 서로 다른 사이트 도메인 참조 2곳 이상일 때만 노출(엔진 tipHazardSourcesOk). 미달이면 숨김.
     if (hz.length > 0) {
       const d = tipDistinctDomainCount(r.references);
-      if (d < TIP_HAZARD_MIN_DOMAINS) out.warn('W-TIP-REF2', KEY, id, 'references', `위험 태그 팁은 서로 다른 사이트 도메인 참조 ${TIP_HAZARD_MIN_DOMAINS}곳 이상일 때만 노출 (현재 ${d}곳) — 숨김`);
+      if (d < TIP_HAZARD_MIN_DOMAINS) out.warn('W-TIP-REF2', KEY, id, 'references', `위험 태그 팁은 참조 1곳 글 노출(예외 1-2)에서 제외 — 서로 다른 사이트 도메인 참조 ${TIP_HAZARD_MIN_DOMAINS}곳 이상일 때만 노출 (현재 ${d}곳) — 숨김`);
     }
 
     checkReviewRecords(ctx, id, r);
