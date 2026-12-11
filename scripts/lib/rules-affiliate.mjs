@@ -21,7 +21,7 @@
 //                    상인 버튼과 속성·자식 구조 동등(href·rel 의 sponsored·describedby 만 다름), 개발 빌드 제휴 0, ws-data v3 aff 형식,
 //                    카탈로그·sitemap 등 제휴 0. 전체 HTML 검사는 부모별 색인으로 선형.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, posix } from 'node:path';
 import { CODE_EXT, isDir, lexJs, lineIndex, relPosix, stripBom, walk } from './files.mjs';
@@ -1464,8 +1464,11 @@ function checkFeedFiles(root, add, bw) {
 // ── C10-AFF-SHOPS — 제휴처 설정(server/affiliate/affiliate-shops.json) 독립 검증(TS 검증기 import 0) ──────
 export const SHOPS_FILE = 'server/affiliate/affiliate-shops.json';
 const SHOPS_ANCHOR = 'server/src/shops/shops-schema.ts';
-/** 승인된 호스트 대응(몰 ID|용도|호스트 정렬 문자열)의 sha256. 변경은 총괄 승인 후 사람이 손으로만 갱신한다(자동 갱신 코드 없음). */
-export const APPROVED_SHOP_HOST_DIGEST = '1c42b201216c0dea5191ed690409a25f627d41f88f8144333a05c183c269b8ea';
+const SHOPS_REPO_ANCHORS = ['server/src/engine/index.ts', 'server/src/index.ts'];
+/** 승인된 대응(몰 존재·feed 존재/linkForm/file·offer·feedImage 호스트 정렬 문자열)의 sha256. 변경은 총괄 승인 후 사람이 손으로만 갱신한다(자동 갱신 코드 없음).
+ *  상수 갱신 근거: 형식 확장(Codex 발견 1), 값은 호스트·몰 집합 불변. */
+export const APPROVED_SHOP_HOST_DIGEST = 'a72e1be1b2da8d5b5e417cb39b6914b8530997d54b0ae967ba273373580e6035';
+const SHOP_FILE_RE = /^[a-z0-9][a-z0-9._-]*\.json$/;
 const SHOP_ID_RE = /^[A-Z0-9_]{2,20}$/;
 const SHOP_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const SHOP_TLD_RE = /^[a-z]{2,24}$/;
@@ -1481,15 +1484,27 @@ function shopFileProblem(f) {
   if (f.includes('..')) return '".." 금지';
   if (/^[A-Za-z]:/.test(f)) return '드라이브 경로 금지';
   if (f.startsWith('.') || /[\s\0:]/.test(f)) return '허용되지 않는 문자';
-  if (!f.endsWith('.json') || f.length <= 5) return '.json 으로 끝나야 함';
+  if (!SHOP_FILE_RE.test(f)) return '소문자 ASCII 파일명(a-z0-9._-, .json)만';
   return null;
 }
 const nonEmpty = (v) => typeof v === 'string' && v.trim().length > 0;
-const realDate = (s) => typeof s === 'string' && isCalendarDate(s);
+/** TS isRealDate 와 같은 판정 — 연도 2000~2100, UTC 라운드트립(Date.UTC 의 0~99년 보정에 걸리지 않는 범위). */
+function realDate(s) {
+  const m = typeof s === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(s) : null;
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (y < 2000 || y > 2100) return false;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
 /** TS hostBindingDigestInput 과 바이트 동일한 정규 문자열(검증을 통과한 문서 대상). */
 export function shopsDigestInput(doc) {
   const lines = [];
   for (const s of doc.shops) {
+    lines.push(`${s.shopId}|shop`);
+    lines.push(s.feed ? `${s.shopId}|feed|${s.feed.linkForm}|${s.feed.file}` : `${s.shopId}|feed|null`);
     for (const h of s.offer.hosts) lines.push(`${s.shopId}|offer|${h}`);
     if (s.feed) for (const h of s.feed.imageHosts) lines.push(`${s.shopId}|feedImage|${h}`);
   }
@@ -1512,6 +1527,8 @@ export function shopsProblems(rawText, approvedDigest = APPROVED_SHOP_HOST_DIGES
   }
   const bad = [];
   if (!isObj(doc)) return ['최상위는 객체여야 함'];
+  const dups = jsonDuplicateKeys(raw);
+  if (dups.length) return [`원문 중복 키 ${[...new Set(dups)].map(L).join(', ')} — JSON.parse 가 앞 값을 숨긴다(fail-closed)`];
   exactKeys(doc, ['version', 'shops'], '최상위', bad);
   if (doc.version !== 1) bad.push('version 은 1 이어야 함');
   if (!Array.isArray(doc.shops)) {
@@ -1558,8 +1575,8 @@ export function shopsProblems(rawText, approvedDigest = APPROVED_SHOP_HOST_DIGES
         else feedOn = f.enabled;
         const fe = shopFileProblem(f.file);
         if (fe) bad.push(`${w}.feed.file: ${fe}`);
-        else if (files.has(f.file)) bad.push(`${w}.feed.file: 중복 ${L(f.file)}`);
-        else files.add(f.file);
+        else if (files.has(f.file.toLowerCase())) bad.push(`${w}.feed.file: 중복 ${L(f.file)}`);
+        else files.add(f.file.toLowerCase());
         if (typeof f.linkForm !== 'string' || !SHOP_LINK_FORMS.includes(f.linkForm)) bad.push(`${w}.feed.linkForm: ${SHOP_LINK_FORMS.join('|')} 만`);
         if (f.imageRehost !== false) bad.push(`${w}.feed.imageRehost: false 로 고정`);
         hostList(f.imageHosts, `${w}.feed.imageHosts`, 'feedImage');
@@ -1603,12 +1620,23 @@ export function shopsProblems(rawText, approvedDigest = APPROVED_SHOP_HOST_DIGES
 }
 function checkShopsConfig(root, add) {
   const abs = join(root, ...SHOPS_FILE.split('/'));
-  const on = existsSync(join(root, ...SHOPS_ANCHOR.split('/')));
-  if (!existsSync(abs)) {
-    if (on) add('C10-AFF-SHOPS', 'FAIL', SHOPS_FILE, null, '제휴처 설정 파일이 없다(fail-closed)');
-    return;
+  // 저장소 앵커(엔진 또는 서버 진입점)가 있으면 운영 트리 — 구현·설정 둘 다 필수. 앵커 없는 축소 픽스처 트리는 생략.
+  const on = SHOPS_REPO_ANCHORS.some((a) => existsSync(join(root, ...a.split('/'))));
+  if (on) {
+    if (!existsSync(join(root, ...SHOPS_ANCHOR.split('/')))) add('C10-AFF-SHOPS', 'FAIL', SHOPS_ANCHOR, null, '제휴처 설정 검증기 파일이 없다(fail-closed)');
+    if (!existsSync(abs)) add('C10-AFF-SHOPS', 'FAIL', SHOPS_FILE, null, '제휴처 설정 파일이 없다(fail-closed)');
   }
+  if (!existsSync(abs)) return;
   for (const msg of shopsProblems(readFileSync(abs, 'utf8'))) add('C10-AFF-SHOPS', 'FAIL', SHOPS_FILE, null, `제휴처 설정 ${msg}`);
+}
+/** server/affiliate 직계 항목 전용 열거 — walk 가 못 보는 하위 폴더·심볼릭 링크(빈 폴더·dist 포함)를 거부한다. */
+function checkAffiliateDirEntries(root, add) {
+  const dirAbs = join(root, ...AFF_PATHS.mapDir.split('/'));
+  if (!isDir(dirAbs)) return;
+  for (const ent of readdirSync(dirAbs, { withFileTypes: true })) {
+    if (ent.isSymbolicLink()) add('C10-AFF-FIELD', 'FAIL', `${AFF_PATHS.mapDir}/${ent.name}`, null, '제휴 맵 디렉터리에 심볼릭 링크 금지');
+    else if (ent.isDirectory()) add('C10-AFF-FIELD', 'FAIL', `${AFF_PATHS.mapDir}/${ent.name}`, null, '제휴 맵 디렉터리에 하위 폴더 금지(수수료·가격 자료가 들어올 자리 0)');
+  }
 }
 
 /** 소스 쪽 C10-AFF 전체(+ 362 N12 C11-FEED). bw(금지어 표)는 피드 제목 린트용 — 없으면 제목 린트만 건너뛴다. */
@@ -1617,6 +1645,7 @@ export function scanAffiliateSources(root, add, bw = null) {
   checkSourceText(root, add);
   checkSeedFields(root, add);
   checkMapFiles(root, add);
+  checkAffiliateDirEntries(root, add);
   checkShopsConfig(root, add);
   checkFeedFiles(root, add, bw);
 }

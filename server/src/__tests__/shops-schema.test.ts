@@ -32,9 +32,13 @@ describe('shops-schema', () => {
       expect(hostBindingDigestInput(r.shops)).toBe(
         [
           'TESTA|feedImage|img.a.example.com',
+          'TESTA|feed|COUPANG_A|a.json',
           'TESTA|offer|a.example.com',
+          'TESTA|shop',
           'TESTB|feedImage|img.b.example.org',
+          'TESTB|feed|COUPANG_A|b.json',
           'TESTB|offer|b.example.org',
+          'TESTB|shop',
         ].join('\n'),
       );
   });
@@ -63,13 +67,13 @@ describe('shops-schema', () => {
     );
     expect(e).toContain('firstOn');
   });
-  it('feed:null + disclosure:null 통과(digest 에 feedImage 줄 없음)', () => {
+  it('feed:null + disclosure:null 통과(digest 에 feed|null 줄)', () => {
     const s: any = base();
     s.feed = null;
     s.disclosure = null;
     const r = validateShopsConfig(cfg(s));
     expect(r.ok).toBe(true);
-    if (r.ok) expect(hostBindingDigestInput(r.shops)).toBe('TESTA|offer|a.example.com');
+    if (r.ok) expect(hostBindingDigestInput(r.shops)).toBe(['TESTA|feed|null', 'TESTA|offer|a.example.com', 'TESTA|shop'].join('\n'));
   });
   it('offer 만 있는 NAVER 모양(호스트 2개, offer.enabled=true, 승인 없음) 통과', () => {
     const s: any = {

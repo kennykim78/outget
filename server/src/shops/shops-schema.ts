@@ -26,6 +26,7 @@ export type ShopsValidation =
 
 const LINK_FORMS: readonly string[] = ['COUPANG_A', 'ALIEXPRESS_SELECT'];
 const SHOP_ID_RE = /^[A-Z0-9_]{2,20}$/;
+const FILE_RE = /^[a-z0-9][a-z0-9._-]*\.json$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // 소문자 FQDN: 라벨 2개 이상, 라벨은 [a-z0-9-] (양끝 하이픈 금지), 최상위는 영문 2자 이상(IP·한 글자 TLD 거부).
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -40,9 +41,10 @@ function isRealDate(s: string): boolean {
   const y = Number(s.slice(0, 4));
   const m = Number(s.slice(5, 7));
   const d = Number(s.slice(8, 10));
-  if (m < 1 || m > 12 || d < 1) return false;
-  const dim = [31, y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return d <= dim[m - 1];
+  // 허용 연도 2000~2100 (mjs 와 같은 판정, UTC 라운드트립)
+  if (y < 2000 || y > 2100) return false;
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
 
 export function isExactHost(h: unknown): h is string {
@@ -55,7 +57,7 @@ export function isExactHost(h: unknown): h is string {
 
 function checkKeys(o: Record<string, unknown>, allowed: string[], where: string, errors: string[]): void {
   for (const k of Object.keys(o)) if (!allowed.includes(k)) errors.push(`${where}: 알 수 없는 키 "${k}"`);
-  for (const k of allowed) if (!(k in o)) errors.push(`${where}: 키 "${k}" 없음`);
+  for (const k of allowed) if (!Object.hasOwn(o, k)) errors.push(`${where}: 키 "${k}" 없음`);
 }
 
 function nonEmptyStr(v: unknown): v is string {
@@ -68,7 +70,7 @@ function checkFile(f: unknown): string | null {
   if (f.includes('..')) return '".." 금지';
   if (/^[A-Za-z]:/.test(f)) return '드라이브 경로 금지';
   if (f.startsWith('.') || /[\s\0:]/.test(f)) return '허용되지 않는 문자';
-  if (!f.endsWith('.json') || f.length <= 5) return '.json 으로 끝나야 함';
+  if (!FILE_RE.test(f)) return '소문자 ASCII 파일명(a-z0-9._-, .json)만';
   return null;
 }
 
@@ -142,8 +144,8 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
       else feedEnabled = feed.enabled;
       const fe = checkFile(feed.file);
       if (fe) errors.push(`${w}.feed.file: ${fe}`);
-      else if (seenFiles.has(feed.file as string)) errors.push(`${w}.feed.file: 중복 "${String(feed.file)}"`);
-      else seenFiles.add(feed.file as string);
+      else if (seenFiles.has((feed.file as string).toLowerCase())) errors.push(`${w}.feed.file: 중복 "${String(feed.file)}"`);
+      else seenFiles.add((feed.file as string).toLowerCase());
       if (typeof feed.linkForm !== 'string' || !LINK_FORMS.includes(feed.linkForm))
         errors.push(`${w}.feed.linkForm: 코드 고정 이름(${LINK_FORMS.join('|')}) 중 하나`);
       if (feed.imageRehost !== false) errors.push(`${w}.feed.imageRehost: false 로 고정`);
@@ -200,10 +202,13 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
   return errors.length === 0 ? { ok: true, shops } : { ok: false, errors };
 }
 
-// 호스트 해시 고정용 정규 문자열(해시 계산은 하지 않음). 몰 ID·용도(offer|feedImage)·호스트 대응만 정렬해 담는다.
+// 승인 해시 고정용 정규 문자열(해시 계산은 하지 않음). mjs shopsDigestInput 과 바이트 동일해야 한다.
+// 줄: `몰|shop`(몰 존재) · `몰|feed|null` 또는 `몰|feed|<linkForm>|<file>` · `몰|offer|호스트` · `몰|feedImage|호스트`. 정렬 후 \n 결합.
 export function hostBindingDigestInput(shops: ShopConfig[]): string {
   const lines: string[] = [];
   for (const s of shops) {
+    lines.push(`${s.shopId}|shop`);
+    lines.push(s.feed ? `${s.shopId}|feed|${s.feed.linkForm}|${s.feed.file}` : `${s.shopId}|feed|null`);
     for (const h of s.offer.hosts) lines.push(`${s.shopId}|offer|${h}`);
     if (s.feed) for (const h of s.feed.imageHosts) lines.push(`${s.shopId}|feedImage|${h}`);
   }
