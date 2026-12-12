@@ -217,6 +217,28 @@ describe('C10-AFF-SHOPS 기본 승인 해시로 대응 변경 거부', () => {
   it('COUPANG feed 를 null 로', () => hashFail(withDefault((d) => (d.shops[0].feed = null))));
 });
 
+describe('C10-AFF-SHOPS TEMU(둘째 몰, offer 꺼짐)', () => {
+  const temu = () => real().shops.find((s) => s.shopId === 'TEMU')!;
+  it('TEMU 항목이 스키마·mjs 통과, offer 꺼짐·피드 없음', () => {
+    const t = temu();
+    expect(t.offer).toEqual({ enabled: false, hosts: ['www.temu.com'], requirePath: true });
+    expect(t.feed).toBeNull();
+    expect(t.disclosure).toBeNull();
+    expect(t.firstOn).toBeNull();
+    expect(validateShopsConfig(real()).ok).toBe(true);
+    expect(aff.shopsProblems(REAL)).toEqual([]);
+  });
+  for (const h of ['temu.com.evil.com', '*.temu.com', 'temu.*', 'evil-www.temu.com.evil.com'])
+    it(`호스트 ${h} 는 거부(구조 또는 해시 — www.temu.com 정확 일치만 통과)`, () => {
+      const d = real();
+      d.shops.find((s) => s.shopId === 'TEMU')!.offer.hosts = [h];
+      const p = aff.shopsProblems(JSON.stringify(d));
+      expect(p.length).toBeGreaterThan(0);
+    });
+  it('와일드카드 호스트는 구조 검사에서도 거부', () => expect(mut((d) => (d.shops[3].offer.hosts = ['*.temu.com'])).length).toBeGreaterThan(0));
+  it('TEMU 호스트가 다른 몰과 겹치면 거부', () => expect(mut((d) => d.shops[3].offer.hosts.push('www.coupang.com')).some((m) => m.includes('중복'))).toBe(true));
+});
+
 describe('C10-AFF-SHOPS 중복 키 원문', () => {
   const dupMsg = (p: string[]) => expect(p.some((m) => m.includes('중복 키'))).toBe(true);
   it('중복 version', () => dupMsg(aff.shopsProblems(REAL.replace('"version": 1,', '"version": 2, "version": 1,'))));

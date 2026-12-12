@@ -1467,8 +1467,8 @@ const SHOPS_ANCHOR = 'server/src/shops/shops-schema.ts';
 // 실제 저장소에만 있는 파일(축소 픽스처는 엔진·서버 진입점을 흉내 내므로 앵커로 쓰지 않는다).
 const SHOPS_REPO_ANCHORS = ['Dockerfile'];
 /** 승인된 대응(몰 존재·feed 존재/linkForm/file·offer·feedImage 호스트 정렬 문자열)의 sha256. 변경은 총괄 승인 후 사람이 손으로만 갱신한다(자동 갱신 코드 없음).
- *  상수 갱신 근거: 형식 확장(Codex 발견 1), 값은 호스트·몰 집합 불변. */
-export const APPROVED_SHOP_HOST_DIGEST = 'a72e1be1b2da8d5b5e417cb39b6914b8530997d54b0ae967ba273373580e6035';
+ *  상수 갱신 근거: 형식 확장(Codex 발견 1). 2026-12-12 테무(TEMU, www.temu.com, offer 꺼짐·피드 없음) 몰 추가 — 총괄 지시로 사람이 손으로 갱신. */
+export const APPROVED_SHOP_HOST_DIGEST = 'cc88dd5fc880a8b11cdc22f3f2ba5576456d442c5f972d9d081c290a81fca373';
 const SHOP_FILE_RE = /^[a-z0-9][a-z0-9._-]*\.json$/;
 const SHOP_ID_RE = /^[A-Z0-9_]{2,20}$/;
 const SHOP_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;

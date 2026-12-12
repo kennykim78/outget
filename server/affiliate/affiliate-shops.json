@@ -57,6 +57,19 @@
       },
       "disclosure": null,
       "firstOn": null
+    },
+    {
+      "shopId": "TEMU",
+      "displayNameKo": "테무",
+      "buttonLabelKo": "테무에서 보기",
+      "offer": {
+        "enabled": false,
+        "hosts": ["www.temu.com"],
+        "requirePath": true
+      },
+      "feed": null,
+      "disclosure": null,
+      "firstOn": null
     }
   ]
 }
