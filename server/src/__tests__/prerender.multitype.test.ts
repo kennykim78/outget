@@ -268,9 +268,11 @@ describe('QA118 D1 — 구성안 0개 타입은 /setup 링크를 내지 않는�
     expect(pageAt(b, `/${SECOND.slug}`).html).toContain('data-ws-section="now"');
   });
 
-  it('대조: 구성안 있는 골든은 /setup 경로 존재 + 홈 B 「처음 준비한다면」 레일 아래 /setup 링크(R4-2b 복원), 구성안 0 타입은 섹션 자체 없음', () => {
+  it('대조: 구성안 있는 골든은 /setup 경로 존재 + 홈 B 세트 카드가 생성된 /setup/{id} 를 가리킴(S8, 레일 아래 링크 제거), 구성안 0 타입은 섹션 자체 없음', () => {
     expect(paths.has('/hamster/golden/setup')).toBe(true);
-    expect(pageAt(b, '/hamster/golden').html).toContain('href="/hamster/golden/setup"');
+    const cards = [...pageAt(b, '/hamster/golden').html.matchAll(/<a class="ws-bundle-link" href="([^"]+)"/g)].map((x) => x[1]);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const c of cards) expect(paths.has(c), c).toBe(true);
     expect(pageAt(b, `/${SECOND.slug}`).html).not.toContain('data-ws-section="bundles"');
   });
 

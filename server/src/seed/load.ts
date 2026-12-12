@@ -61,6 +61,7 @@ const ORDER: Record<SeedModel, Record<string, 'asc'>[]> = {
   curatedProduct: [{ id: 'asc' }],
   vetClinic: [{ id: 'asc' }],
   testimonial: [{ id: 'asc' }],
+  setPick: [{ id: 'asc' }],
 };
 
 export interface Readback {

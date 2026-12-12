@@ -13,6 +13,7 @@ import {
   type PublicFeedRailCard,
   type RouteKind,
   type SeedBundle,
+  type SetPickRec,
   type WsFeedData,
   type WsLayer,
   type WsPageData,
@@ -29,6 +30,8 @@ import { injectTemplate } from './template.js';
 import { COLOR_SCHEME_META, type PageContext, type RenderedPage } from './pages/common.js';
 import { renderCredits, renderFamily, renderHome, renderNotFound, renderPick, renderPrivacy, renderSave, renderSupplies, renderSupplyItem, renderVet } from './pages/misc.js';
 import { renderSetupPage, renderTipsPage, renderTypePage } from './pages/type.js';
+import { renderItemList, renderSearch, renderSetBuy, renderSetDetail } from './pages/set.js';
+import { projectSets } from './sets.js';
 
 export interface BuildSiteOptions {
   /** client/dist/index.html 원문(마커 2개). */
@@ -70,6 +73,18 @@ export interface BuildSiteOptions {
    *   피드는 ws-data 에 싣지 않는다(C1) — 정적 JSON {slug}/feed/{item}(.noprice).json + feed-manifest.json(feed-out.ts).
    */
   productFeed?: ProductFeedInput;
+  /** 01 plan D6(S4): 데모 픽스처 피드로 만든 비운영 빌드 → manifest.demoFixture true(compliance C10-FIXTURE 가 운영 dist 에서 FAIL). 기본 키 없음(바이트 불변). */
+  demoFixture?: boolean;
+  /**
+   * S7 set-picks.json(validate SP00~SP08 통과분, cli.ts setPicksOf). 없으면 빈 목록 — 세트 상세는 그대로(빈자리 + 참고 범위),
+   *   구매 목록 라우트 0(서명 전). 세트 화면은 피드 없이 그린다(피드 변형 0 — 가정, 보고서 참조).
+   */
+  setPicks?: readonly SetPickRec[];
+  /**
+   * 승인 완비로 켜진 게이트 판매처(TEMU 등)와 고지 문안(cli.ts 가 shops/offer-shops.ts loadEnabledOfferShops 로 계산).
+   *   없음 = 전부 꺼짐 — 시드 offers 에 게이트 몰이 있어도 숨기고 고지 DOM 도 0(산출물 바이트 불변).
+   */
+  enabledOfferShops?: { shops: readonly string[]; disclosures: Readonly<Record<string, string>> };
 }
 
 /** 294: /privacy 비노출 빌드의 #root 표식 — 클라이언트(client/src/app/privacyPage.ts)가 푸터·L8 처리방침 링크를 숨긴다. */
@@ -86,6 +101,7 @@ export interface ManifestRoute {
   itemId?: string;
   productId?: string;
   region?: string;
+  bundleId?: string;
   layer?: Exclude<WsLayer, null>;
 }
 
@@ -97,6 +113,8 @@ export interface PrerenderManifest {
   mode: 'production' | 'development';
   /** 294: /privacy 를 내보내지 않은 빌드만 false(내보낸 빌드는 키 없음 — 기존 manifest 바이트 그대로). 기동 검사(config/env.ts)·compliance C9 가 읽는다. */
   privacyPage?: false;
+  /** 01 plan D6: 데모 픽스처 빌드만 true(그 밖은 키 없음). */
+  demoFixture?: true;
   routes: ManifestRoute[];
 }
 
@@ -203,6 +221,14 @@ function render(m: SiteModel, ctx: PageContext, policy: PrivacyPolicy): Rendered
       return renderSave(m, ctx);
     case 'PICK':
       return renderPick(m, ctx);
+    case 'SET_DETAIL':
+      return renderSetDetail(m, ctx);
+    case 'SET_BUY':
+      return renderSetBuy(m, ctx);
+    case 'ITEM_LIST':
+      return renderItemList(m, ctx);
+    case 'SEARCH':
+      return renderSearch(m, ctx);
     case 'NOT_FOUND':
       return renderNotFound(m, ctx);
   }
@@ -215,6 +241,7 @@ function manifestRoute(r: RoutePlan): ManifestRoute {
   if (r.itemId !== undefined) out.itemId = r.itemId;
   if (r.productId !== undefined) out.productId = r.productId;
   if (r.region !== undefined) out.region = r.region;
+  if (r.bundleId !== undefined) out.bundleId = r.bundleId;
   if (r.layer) out.layer = r.layer;
   return out;
 }
@@ -224,6 +251,18 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
   const origin = normalizeOrigin(opts.origin);
   const siteIndexable = opts.indexable === true;
   const model = projectSite(seed, opts.asOf, opts.affiliate);
+  const enabledShops = opts.enabledOfferShops?.shops ?? [];
+  const ss = projectSets(seed, model, opts.asOf, opts.setPicks ?? [], enabledShops);
+  if (enabledShops.length > 0) {
+    const notes: Record<string, string> = {};
+    for (const id of enabledShops) {
+      const ko = opts.enabledOfferShops?.disclosures[id];
+      if (ko) notes[id] = ko; // 고지 문안 없는 몰은 링크도 못 보이게 하려면 엔진 쪽 enabled 에서 빠져야 한다 — 로더가 둘을 같이 채운다
+    }
+    model.shopNotes = notes;
+  }
+  model.sets = ss.sets;
+  model.lists = ss.lists;
   const policy = opts.privacyPolicy ?? PRIVACY_POLICY;
   const privacyPage = privacyPagePublished(opts.production === true, policy);
   const routes = planRoutes(model, { privacyPage });
@@ -262,6 +301,7 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
     indexable: siteIndexable,
     mode: opts.production === true ? 'production' : 'development',
     ...(privacyPage ? {} : { privacyPage: false as const }),
+    ...(opts.demoFixture === true && opts.production !== true ? { demoFixture: true as const } : {}),
     routes: routes.map(manifestRoute),
   };
   files.set(

@@ -62,10 +62,8 @@ test('no-JS /hamster/golden 본문 — 타입명 · 필수 항목 카드 · 규�
   // 규격 숫자 = 시드 최소 규격(BE92: 골든 케이지 100×50×50, Kenny 2026-10-25) — 엔진 minSpecFigure.
   await expect(page.locator('section[data-ws-section="spec"] .ws-spec-sec-value')).toHaveText('100×50×50');
   await expect(page.locator('section[data-ws-section="vet"] a[href="/vet"]')).toHaveCount(1);
-  // R4-2b: PRD US-003 레일 복원 — 데모 시드 병원 3 · 상품 1 · 구성안 ≥1.
-  const vets = page.locator('section[data-ws-section="vet"] li.ws-vet');
-  await expect(vets).toHaveCount(3);
-  await expect(page.locator('section[data-ws-section="vet"]')).toContainText('데모 동물병원 1');
+  // R4-2b: 상품 1 · 구성안 ≥1. 병원은 S8 정리로 카드 레일 없음 — /vet 안내 + 링크 1개만(병원 카드 0, 데이터 비노출).
+  await expect(page.locator('section[data-ws-section="vet"] li.ws-vet')).toHaveCount(0);
   await expect(page.locator('section[data-ws-section="products"] li.ws-product')).toHaveCount(1);
   await expect(page.locator('section[data-ws-section="bundles"] li[data-ws-tier]').first()).toBeVisible();
   // qa MED-1: 정적에서도 보이는 항목 링크(390 = 링크 줄, 1280 = 카드) — 이름만 있는 비링크 줄 0.

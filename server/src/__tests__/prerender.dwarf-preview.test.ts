@@ -50,10 +50,14 @@ describe('드워프 미리보기 — 경로 스냅샷', () => {
       '/hamster',
       '/hamster/dwarf',
       '/hamster/dwarf/setup',
-      ...REQ_ORDER.flatMap((i) => [`/hamster/dwarf/supplies/${i}`, `/hamster/dwarf/check/${i}`]),
+      // S7: 세트 상세 = SET_TIERS 순(BALANCED → BUDGET), USED_MIX 제외. set-picks 0 → /buy 없음.
+      '/hamster/dwarf/setup/sb-dwarf-balanced',
+      '/hamster/dwarf/setup/sb-dwarf-budget',
+      ...REQ_ORDER.flatMap((i) => [`/hamster/dwarf/supplies/${i}`, `/hamster/dwarf/check/${i}`, `/hamster/dwarf/list/${i}`]),
       ...PRODUCT_ORDER.map((p) => `/hamster/dwarf/products/${p}`),
       '/supplies',
       ...ITEMS_SEED_ORDER.flatMap((i) => [`/supplies/${i}`, `/supplies/${i}/${D}`]),
+      '/search',
       '/vet',
       '/save',
       '/pick',
@@ -66,7 +70,7 @@ describe('드워프 미리보기 — 경로 스냅샷', () => {
   it('골든·저울 경로 0, 사료 경로는 있음(BE92)', () => {
     const paths = b.routes.map((r) => r.path);
     expect(paths.filter((p) => /golden|\/scale(\/|$)/.test(p))).toEqual([]);
-    expect(paths.filter((p) => /\/food(\/|$)/.test(p))).toEqual(['/hamster/dwarf/supplies/food', '/hamster/dwarf/check/food', '/supplies/food', `/supplies/food/${D}`]);
+    expect(paths.filter((p) => /\/food(\/|$)/.test(p))).toEqual(['/hamster/dwarf/supplies/food', '/hamster/dwarf/check/food', '/hamster/dwarf/list/food', '/supplies/food', `/supplies/food/${D}`]);
   });
 
   it('홈 A: ws-data 타입 = 드워프 1(피커 카드는 /pick 정적 본문), /hamster: 드워프 카드만', () => {

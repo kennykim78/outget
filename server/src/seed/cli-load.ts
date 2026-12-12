@@ -11,7 +11,8 @@ import { seoulToday } from '../config/dates.js';
 import { asSeedBundle, formatIssue, isIsoDate } from './common.js';
 import { DEFAULT_SEED_DIR } from './cli-validate.js';
 import { applyWrites, readback } from './load.js';
-import { planSeedWrites } from './plan.js';
+import { planSeedWrites, planSetPickWrites } from './plan.js';
+import { setPicksOf } from './validate-setpicks.js';
 import { readSeedDirRaw } from './read.js';
 import { validateSeed } from './validate.js';
 
@@ -71,8 +72,8 @@ export async function runLoadCli(argv: readonly string[], io: LoadCliIo): Promis
     return 2;
   }
   const now = args.now ?? io.today();
-  const { raw, issues: readIssues, signatures } = readSeedDirRaw(args.dir);
-  const res = validateSeed(raw, { now, strict: false, signatures });
+  const { raw, issues: readIssues, signatures, setPicks } = readSeedDirRaw(args.dir);
+  const res = validateSeed(raw, { now, strict: false, signatures, setPicks });
   const errors = [...readIssues, ...res.errors];
   if (errors.length > 0) {
     for (const i of errors) io.stderr(formatIssue(i));
@@ -82,11 +83,13 @@ export async function runLoadCli(argv: readonly string[], io: LoadCliIo): Promis
 
   const bundle = asSeedBundle(raw);
   const cat = createCatalog(bundle);
-  const ops = planSeedWrites(
+  const main = planSeedWrites(
     bundle,
     (cp, item, values) => checkProfileMinSpec(cat, cp, item, values as SpecValues).meets,
     { prune: args.prune },
   );
+  // 01 plan D1: 세트 고르기(set-picks.json) — 검증 통과분만, 지우기 맨 앞·넣기 맨 뒤.
+  const ops = planSetPickWrites(bundle, setPicksOf(setPicks), main, { prune: args.prune });
 
   const prisma = await io.prisma();
   const applied = await applyWrites(prisma, ops);

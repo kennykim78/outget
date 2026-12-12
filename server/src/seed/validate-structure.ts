@@ -94,6 +94,8 @@ const FIELDS: Record<SeedKey, Record<string, FieldSpec>> = {
     id: 'string', supplyItemId: 'string', careProfileIds: 'array', title: 'string', imageAsset: 'string|null',
     specValues: 'object', targetSpecLabel: 'string|null?', meetsMinSpec: 'boolean|null', specVerifiedBy: 'string|null',
     specVerifiedAt: 'string|null', status: 'string', imageLicense: 'string', curationReasons: 'array?', note: 'string|null?',
+    // 01 plan D3: 운영자 직접 입력 판매처 링크 — 원소 형식·허용 호스트·가격/확인일 짝은 validate-setpicks.ts O01.
+    offers: 'array?',
   },
   testimonials: {
     id: 'string', quote: 'string', animalTypeId: 'string', situation: 'string', linkedAction: 'string',

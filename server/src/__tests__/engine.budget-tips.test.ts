@@ -5,6 +5,7 @@ import {
   createCatalog,
   isAnimalTypeExposable,
   isBudgetTipExposable,
+  pickTipList,
   isRequirementExposable,
   isTipReferenceValid,
   isVerified,
@@ -499,6 +500,29 @@ describe('총괄 11/22 — summaryCheck·vetReview 노출 조건(엔진·미러 
     delete noKey.summaryCheck;
     expect(Object.hasOwn(noKey, 'summaryCheck')).toBe(false);
     expect(exposed(noKey)).toBe(false);
+  });
+
+  // K5 예외 1-2: 참조 1곳 글 — 노출 판정 + 목록(pickTipList) 양쪽.
+  it('K5 예외 1-2: 참조 1곳 ∧ 위험 태그 없음 ∧ 대조 기록 유효 → 노출·목록 포함', () => {
+    const t = tipFixture({ references: [REF], summaryCheck: SC });
+    expect(exposed(t)).toBe(true);
+    expect(pickTipList([t]).map((x) => x.id)).toEqual([t.id]);
+  });
+  it('K5 예외 1-2: 위험 태그 + 참조 1곳 → 미노출·목록 제외(다도메인 2곳은 목록 유지)', () => {
+    const one = tipFixture({ hazards: ['ESCAPE'], references: [REF], summaryCheck: SC, vetReview: VR });
+    expect(exposed(one)).toBe(false);
+    expect(pickTipList([one])).toEqual([]);
+    const sc2 = { ...SC, sources: [REF.url, REF2.url] };
+    const two = tipFixture({ hazards: ['ESCAPE'], references: [REF, REF2], summaryCheck: sc2, vetReview: VR });
+    expect(exposed(two)).toBe(true);
+    expect(pickTipList([two]).map((x) => x.id)).toEqual([two.id]);
+  });
+  it('K5 예외 1-2: 대조 기록 없음 → 미노출 / 비허용 호스트 → 미노출', () => {
+    expect(exposed(tipFixture({ references: [REF], summaryCheck: null }))).toBe(false);
+    const bad = { ...REF, url: 'https://www.coupang.com/vp/products/1' };
+    expect(exposed(tipFixture({ references: [bad], summaryCheck: { ...SC, sources: [bad.url] } }))).toBe(false);
+    const other = { ...REF, url: 'https://example.com/post/1' };
+    expect(exposed(tipFixture({ references: [other], summaryCheck: { ...SC, sources: [other.url] } }))).toBe(false);
   });
 
   it.each([

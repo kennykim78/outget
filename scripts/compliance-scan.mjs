@@ -20,6 +20,7 @@
 //       C9-GENERAL(390 — 고정 6종 ∧ 시드+asOf 독립 노출 판정 ∧ 타입·프로필·노출 요구사항·용품 중 GI 행 있음이면 고지 1회, GI 없는 노출 6종·그 밖 타입은 0; 6종 노출 판정 불가는 FAIL; C3-OUT-REVIEWMETA 는 데이터 산출물 AI_DRAFT 0·카탈로그 GENERAL_INFO 행 generalInfo:true 표기) ·
 //       C6-IMG-SPECIES(359 — 라우트 HTML·ws-data 사진 id 가 그 라우트 종·프로필·품목 범위와 자리 안, 장면 행은 장면 허용 종만, 사용 불가 id 0; 소스 짝 C6-IMG-SPECIES-SRC: client/src·server/src/prerender 비테스트 [cm]?[jt]sx? 문자열에 고정 사진 id 0, client/src 는 /assets/(photos|items)/ 리터럴·장면 표·사진 선택 식별자도 0 — 363) ·
 //       C10-AFF-IMPORT C10-AFF-RUNTIME(WARN) C10-AFF-HOST C10-AFF-REDIRECT C10-AFF-FIELD C10-AFF-OUT(258 단계 7 — 검색 딥링크 제휴 격리, scripts/lib/rules-affiliate.mjs)
+//       C10-FIXTURE(01 plan D6 — 데모 픽스처 피드: 소스 server/product-feed/__fixture__/aliexpress.json 은 source FIXTURE·price null·imageUrl null·제목 「예시」, 산출물엔 manifest.demoFixture·픽스처 url·title 0; rules-affiliate·rules-output)
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

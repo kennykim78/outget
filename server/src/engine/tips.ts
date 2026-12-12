@@ -180,6 +180,41 @@ export function tipHazardSourcesOk(hazards: unknown, refs: unknown): boolean {
   return tipDistinctDomainCount(refs) >= TIP_HAZARD_MIN_DOMAINS;
 }
 
+// ── S14 「참고 글」 목록(홈 B·세트 상세, 05 spec §3.7 · D-S11) ─────────────────────────────────────────────
+//   새 노출 경로가 아니다: 입력은 이미 isBudgetTipExposable 을 통과한 budgetTips(REFERENCE) 행뿐이고, 여기서는 더 좁히기만 한다.
+//   「글 1건 소개」(참조 1곳 행)는 K5 예외 1-2 로 허용 — 단 위험 태그 행은 ≥2 도메인일 때만. budgetTips 밖 글은 만들지 않는다.
+
+/** 목록 최대 줄 수(05 spec §3.7 「최대 3」). */
+export const TIP_LIST_MAX = 3;
+
+/**
+ * 목록에 올리는 팁의 서로 다른 사이트 도메인 참조 최소 수(위험 태그 없는 행) — 불변식 7 「예외 1-2」(Kenny K5): 참조 1곳 글도 요약+원문 링크로 노출.
+ *   위험 태그(hazards)가 있는 행은 이 값이 아니라 TIP_HAZARD_MIN_DOMAINS(≥2)를 쓴다(tipListSourcesOk) — 단일 글 경로로는 노출하지 않는다(보수).
+ *   참조 ≥1·허용 호스트·summaryCheck·vetReview 는 노출 판정(isBudgetTipExposable)이 그대로 요구한다.
+ */
+export const TIP_LIST_MIN_DOMAINS = 1;
+
+/** 목록 도메인 조건: 위험 태그 없으면 ≥ TIP_LIST_MIN_DOMAINS, 있으면 ≥ TIP_HAZARD_MIN_DOMAINS(단일 글 경로 제외). 클라 tipsCapture 가 같이 쓴다. */
+export function tipListSourcesOk(hazards: unknown, refs: unknown): boolean {
+  const need = Array.isArray(hazards) && hazards.length > 0 ? TIP_HAZARD_MIN_DOMAINS : TIP_LIST_MIN_DOMAINS;
+  return tipDistinctDomainCount(refs) >= need;
+}
+
+/**
+ * 「참고 글」 목록 고르기(순수): 입력 순서 유지 → (itemIds 가 있으면) 그 품목 팁만 → tipListSourcesOk → 앞에서 TIP_LIST_MAX 개.
+ *   입력은 노출 판정(isBudgetTipExposable)을 통과한 행이어야 한다 — 이 함수는 노출을 넓히지 않는다(좁히기만).
+ */
+export function pickTipList<T extends { supplyItemId: string; references: readonly unknown[]; hazards?: readonly unknown[] }>(tips: readonly T[], itemIds?: readonly string[]): T[] {
+  const out: T[] = [];
+  for (const x of tips) {
+    if (out.length >= TIP_LIST_MAX) break;
+    if (itemIds !== undefined && !itemIds.includes(x.supplyItemId)) continue;
+    if (!tipListSourcesOk(x.hazards, x.references)) continue;
+    out.push(x);
+  }
+  return out;
+}
+
 // ── 총괄 결정 ORDERS 11/22 18:4x — 수의 검수 표시(vetReview)·요약 원문 대조 기록(summaryCheck) ─────────────
 //   scripts/lib/seed-exposure.mjs 가 독립 재구현(패리티 시험). 둘 중 하나만 바꾸면 시험이 깨진다.
 

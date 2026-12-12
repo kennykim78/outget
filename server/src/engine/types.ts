@@ -20,6 +20,7 @@ import type {
   Situation,
   LinkedAction,
 } from './domain.js';
+import type { CuratedOffer } from './set-picks.js';
 
 // ── 규격(부록 A) ──────────────────────────────────────────────
 export type SpecValue = number | boolean | string;
@@ -279,6 +280,8 @@ export interface CuratedProductRec extends ContentMeta {
   specVerifiedAt: string | null;
   status: ProductStatus | 'SLOT';
   imageLicense: ImageLicense;
+  /** 01 plan D3: 운영자 직접 입력 판매처 링크(선택, 없으면 []). 형식·허용 호스트는 validate O01. */
+  offers?: CuratedOffer[];
   /** 시드 초안 — 비어 있어야 함(S08). 로더가 버린다. */
   curationReasons?: string[];
   note?: string | null;

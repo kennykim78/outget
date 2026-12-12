@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "provider": "ALIEXPRESS",
+  "source": "FIXTURE",
+  "api": { "method": "fixture.demo", "sort": "FIXTURE" },
+  "terms": { "checkedAt": null, "displayFields": ["title", "url"] },
+  "generatedAt": "2026-12-10T00:00:00Z",
+  "rows": [
+    { "animalTypeId": "hamster-golden", "supplyItemId": "hideout", "keyword": "골든햄스터 다중 은신처 나무", "rank": 1, "title": "예시 상품 햄스터 나무 은신처 하나", "url": "https://s.click.aliexpress.com/e/_WSDEMOFIXTURE01", "imageUrl": null, "price": null, "fetchedAt": "2026-12-10T00:00:00Z" },
+    { "animalTypeId": "hamster-golden", "supplyItemId": "hideout", "keyword": "골든햄스터 다중 은신처 나무", "rank": 2, "title": "예시 상품 햄스터 나무 은신처 둘", "url": "https://s.click.aliexpress.com/e/_WSDEMOFIXTURE02", "imageUrl": null, "price": null, "fetchedAt": "2026-12-10T00:00:00Z" },
+    { "animalTypeId": "hamster-golden", "supplyItemId": "chew", "keyword": "골든햄스터 갉기 나무 무처리", "rank": 1, "title": "예시 상품 햄스터 나무 갉기 장난감", "url": "https://s.click.aliexpress.com/e/_WSDEMOFIXTURE03", "imageUrl": null, "price": null, "fetchedAt": "2026-12-10T00:00:00Z" },
+    { "animalTypeId": "hamster-golden", "supplyItemId": "wheel", "keyword": "골든햄스터 쳇바퀴 30cm 무소음", "rank": 1, "title": "예시 상품 햄스터 통면 쳇바퀴 지름 30cm 스탠드", "url": "https://s.click.aliexpress.com/e/_WSDEMOFIXTURE04", "imageUrl": null, "price": null, "fetchedAt": "2026-12-10T00:00:00Z" }
+  ]
+}

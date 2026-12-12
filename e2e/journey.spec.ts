@@ -195,9 +195,9 @@ test('X1 데모 완주 — 홈 A → L1 → 홈 B → L3 → L2 → L4 → L5/L6
     await expectNowCheck(page, 'wheel');
     await assertScreen(page, '홈 B(L3 후)');
 
-    // R4-2b: 홈 B 「처음 준비한다면」 레일 → /setup 링크, 「기준에 맞는 준비물」 레일(규격 → 검수 순, 불변식 ③) → L7.
+    // R4-2b: 홈 B 「처음 준비한다면」 레일(세트 카드 → /setup/{id} 링크; 레일 푸터 링크 폐지), 「기준에 맞는 준비물」 레일(규격 → 검수 순, 불변식 ③) → L7.
     await expect(page.locator('section[data-ws-section="bundles"] li[data-ws-tier]').first()).toBeVisible();
-    await expect(page.locator(`section[data-ws-section="bundles"] a.ws-rail-foot[href="${TYPE.home}/setup"]`)).toBeVisible();
+    await expect(page.locator(`section[data-ws-section="bundles"] a[href^="${TYPE.home}/setup/"]`).first()).toBeVisible();
     const products = page.locator('section[data-ws-section="products"] li.ws-product');
     await expect(products).toHaveCount(1);
     await expect(products.first().locator('.ws-badge')).toContainText('기준 충족');
@@ -227,13 +227,16 @@ test('X1 데모 완주 — 홈 A → L1 → 홈 B → L3 → L2 → L4 → L5/L6
     await assertScreen(page, 'L7 찾기 펼침');
   });
 
-  await test.step('/vet/서울-마포구 — 그 지역 병원만', async () => {
+  await test.step('/vet/서울-마포구 — S15: 지역이 입력칸 처음 값 · 네이버 지도 검색 링크 · 병원 카드 0 · 저장 0', async () => {
     await gotoHydrated(page, '/vet/서울-마포구');
-    await expect(page.locator('main')).toContainText('서울 마포구');
-    const vets = page.locator('main li.ws-vet');
-    await expect(vets).toHaveCount(1);
-    await expect(vets.first()).toContainText('데모 동물병원 1');
-    await expect(page.locator('main')).not.toContainText('데모 동물병원 2');
+    const region = page.locator('main input#ws-vet-region');
+    await expect(region).toHaveValue(/서울.?마포구/);
+    await expect(page.locator('main li.ws-vet')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('데모 동물병원');
+    const links = page.locator('main .ws-vet-search-links a[target="_blank"]');
+    await expect(links).toHaveCount(2);
+    await expect(links.first()).toHaveAttribute('href', /map\.naver\.com/);
+    await expect(links.first()).toHaveAttribute('href', /%EB%A7%88%ED%8F%AC%EA%B5%AC/);
     await assertScreen(page, '/vet/서울-마포구');
   });
 

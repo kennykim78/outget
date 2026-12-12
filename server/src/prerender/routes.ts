@@ -21,6 +21,8 @@ export interface RoutePlan {
   itemId?: string;
   productId?: string;
   region?: string;
+  /** S7: 세트 상세·구매 목록의 SetupBundle id. */
+  bundleId?: string;
   layer: WsLayer;
 }
 
@@ -83,10 +85,19 @@ export function planRoutes(m: SiteModel, opts: PlanRoutesOptions = {}): RoutePla
     if (t.bundles.length > 0) add({ path: `${base}/setup`, kind: 'SETUP', indexable: true, lastmod: t.lastmod, typeId, layer: null });
     // 301: 노출 팁 ≥ 1 일 때만(0건 = 라우트·링크·sitemap 0). 색인 포함 — lastmod 는 타입 것(팁은 검수일이 없다).
     if (t.tips.length > 0) add({ path: `${base}/tips`, kind: 'TIPS', indexable: true, lastmod: t.lastmod, typeId, layer: null });
+    // S7(05 §4.2·4.3·§7): 세트 상세 = 노출 구성안 중 SET_TIERS(sets.ts — resolveSetPicks 가 null 이 아닌 것). 색인 포함.
+    //   구매 목록 = set-picks 행이 있는 세트만(서명 전 0), noindex·sitemap 제외(개인 진행 화면).
+    for (const s of m.sets?.get(typeId) ?? []) {
+      const bundleId = segment(s.bundle.id, 'SetupBundle');
+      add({ path: `${base}/setup/${bundleId}`, kind: 'SET_DETAIL', indexable: true, lastmod: t.lastmod, typeId, bundleId, layer: null });
+      if (s.hasPicks) add({ path: `${base}/setup/${bundleId}/buy`, kind: 'SET_BUY', indexable: false, lastmod: null, typeId, bundleId, layer: null });
+    }
     for (const r of t.requirements) {
       const itemId = segment(r.item.id, 'SupplyItem');
       add({ path: `${base}/supplies/${itemId}`, kind: 'TYPE', indexable: true, lastmod: t.lastmod, typeId, itemId, layer: { kind: 'L4', typeId, itemId } });
       add({ path: `${base}/check/${itemId}`, kind: 'TYPE', indexable: true, lastmod: t.lastmod, typeId, itemId, layer: { kind: 'L5', typeId, itemId } });
+      // S7(05 §4.4): 공용 상품 리스트 — 노출 요구사항마다. 운영자 확인 상품 0 이면 빈 상태 + 검색 블록뿐이라 noindex·sitemap 제외.
+      add({ path: `${base}/list/${itemId}`, kind: 'ITEM_LIST', indexable: r.products.length > 0, lastmod: t.lastmod, typeId, itemId, layer: null });
     }
     for (const p of t.products) {
       const productId = segment(p.id, 'CuratedProduct');
@@ -113,6 +124,9 @@ export function planRoutes(m: SiteModel, opts: PlanRoutesOptions = {}): RoutePla
       });
     }
   }
+
+  // S7(05 §4.4): /search 준비물 찾기 — 항상(헤더·홈 B 검색 폼 action). 쿼리 결과는 정적 파일 하나라 noindex·sitemap 제외.
+  add({ path: '/search', kind: 'SEARCH', indexable: false, lastmod: null, layer: null });
 
   add({ path: '/vet', kind: 'VET', indexable: m.vets.length > 0, lastmod: maxDate(m.vets.map((v) => v.verifiedAt)), layer: null });
   const regions = [...new Set(m.vets.map((v) => v.region))].sort();

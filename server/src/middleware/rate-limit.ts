@@ -45,6 +45,8 @@ export const LIMITS = {
   read: { windowMs: MINUTE, limit: 120 },
   /** 익명 이벤트(PRD US-018) — 기존 makeEventsLimiter 기본값과 같다. */
   events: { windowMs: MINUTE, limit: 30 },
+  /** 병원·샵 지역검색 프록시(K6) — 외부 API 쿼터 보호, IP 당 분당 20. */
+  vetSearch: { windowMs: MINUTE, limit: 20 },
 } as const satisfies Record<string, LimitSpec>;
 
 export type LimiterName = keyof typeof LIMITS;

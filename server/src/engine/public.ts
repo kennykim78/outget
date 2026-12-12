@@ -40,6 +40,12 @@ export const ROUTE_KINDS = [
   'SAVE',
   // K1(51 레인 A): /pick — 홈 셸 + L1(친구 선택) 정적 본문, noindex·sitemap 제외, canonical /.
   'PICK',
+  // S7(01 plan · 05 spec §4.2~4.4): /{slug}/setup/{bundleId} 상세 · …/buy 판매처별 목록 · /{slug}/list/{item} 공용 상품 리스트 · /search.
+  //   클라이언트는 정적 본문(StaticMain) — 세트 동작(보유 체크·다음 상품 열기)은 마크업 훅만(S9).
+  'SET_DETAIL',
+  'SET_BUY',
+  'ITEM_LIST',
+  'SEARCH',
   'NOT_FOUND',
 ] as const;
 export type RouteKind = (typeof ROUTE_KINDS)[number];
@@ -105,7 +111,7 @@ export interface PublicAnimalType {
 
 /**
  * 359 공개 사진(ws-data) — 자리 하나의 고른 결과. id 키 이름은 photoId(C3-OUT-ID 의 타입 id 검사와 섞이지 않게).
- *   speciesCheck(사람 이름)·promptPath·source·author 는 싣지 않는다. aiGenerated 는 「AI 생성 이미지」 표기 대상일 때만 키.
+ *   speciesCheck(사람 이름)·promptPath·source·author 는 싣지 않는다. aiGenerated 는 생성 이미지일 때만 키(화면 표기 없음, Kenny 12/11).
  */
 export interface PublicPhoto {
   photoId: string;
@@ -193,6 +199,8 @@ export interface PublicBundle {
   itemIds: string[];
   estimatedRangeText: string | null;
   note: string | null;
+  /** 세트 카드 사진 자리: itemIds 중 첫 사진 있는 품목의 PublicItem.photo(resolvePhoto use=item) 재사용. 없으면 키 없음(맨 뒤). */
+  photo?: PublicPhoto;
 }
 
 export interface PublicVet {

@@ -214,7 +214,7 @@ describe('린트 — 팁 본문 전부가 금지어 대상(광고어 포함)', (
     const paths = textFieldsOf('budgetTips', tip()).map((f) => f.path);
     expect(paths).toEqual(expect.arrayContaining(['substitute', 'materials[0]', 'steps[0]', 'dimensions[0]', 'cautions[0]', 'mustCheck[0]', 'references[0].title', 'references[0].siteName']));
   });
-  it.each(['가성비', '꿀템', '강추', '특가', '핫딜', '할인', '구매', '안전하다'])('「%s」 → L01', (w) => {
+  it.each(['꿀템', '강추', '특가', '핫딜', '할인', '안전하다'])('「%s」 → L01', (w) => {
     expect(run([tip({ cautions: [`시험 ${w} 문장이에요.`] })]).errors.some((e) => e.rule === 'L01')).toBe(true);
   });
 });

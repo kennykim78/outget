@@ -1,13 +1,15 @@
-// F3-1 /vet React — 지도 키 없음 폴백, 필터, vet_clicked, 제보됨 배지 0, visitNote 상시, 제보 폼(202·429·429 하루 한도·400).
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+// /vet — S15 「주변 병원·소동물 샵 찾기」(시·군·구 입력 + 네이버 지도 검색 딥링크, 저장 0·위치 조회 0),
+//   VetCard(홈 B ④ 에서 계속 사용) · vetReportApi 상태 매핑 · 위치 API 0 · vet.css.
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { COPY } from '@ws/copy';
 import { naverMapSearchUrl, type PublicAnimalType, type PublicVet } from '@ws/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setTrackerForTest, type Tracker } from '../events/track';
 import { golden, pageOf } from '../test/fixtures';
 import { vetReportApi } from './reportApi';
+import { VET_SEARCH_COPY } from './searchCopy';
 import VetCard from './VetCard';
-import VetPage from './VetPage';
+import VetPage, { vetSearchDeps, vetSearchUrl } from './VetPage';
 import vetCss from '../styles/vet.css?raw';
 
 const budgie: PublicAnimalType = { ...golden, id: 'budgie', slug: 'parrot/budgie', group: 'PARROT', displayName: '사랑앵무', mascot: null };
@@ -75,194 +77,151 @@ afterEach(() => {
 
 const cards = () => Array.from(document.querySelectorAll('li.ws-vet')).map((li) => li.getAttribute('data-ws-id'));
 
-describe('지도 키 없음 → 목록 전용', () => {
-  it.each([false, true])('wide=%s: 지도 DOM 0·전환 0·SDK 스크립트 0·콘솔 오류 0, layout=list', (wide) => {
-    vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', '');
-    setWide(wide);
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    expect(document.querySelectorAll('.ws-vet-map')).toHaveLength(0);
-    expect(document.querySelector('[role="region"][aria-label="지도"]')).toBeNull();
-    expect(screen.queryByRole('button', { name: COPY.vet.mapTab })).toBeNull();
-    expect(screen.queryByRole('button', { name: COPY.vet.listTab })).toBeNull();
-    expect(document.getElementById('naver-maps-sdk')).toBeNull();
-    expect(document.querySelector('main')).toHaveAttribute('data-ws-vet-layout', 'list');
-    expect(document.querySelector('.ws-vet-grid')).toBeNull();
-    expect(cards()).toEqual(['vetClinics#a', 'vetClinics#b', 'vetClinics#c']);
-    expect(document.body.textContent).not.toMatch(/VITE_|지도 키|불러오지/);
-    expect(errors).not.toHaveBeenCalled();
-  });
-});
+describe('S15 /vet 「주변 병원·소동물 샵 찾기」', () => {
+  const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>('main.ws-vet-page a'));
 
-describe('지도 키 있음', () => {
-  function fakeSdk() {
-    const listeners: Array<{ target: unknown; fn: () => void }> = [];
-    const markers: Array<{ title?: string; setMap: (m: unknown) => void }> = [];
-    const pans: number[][] = [];
-    class LatLng {
-      constructor(
-        public a: number,
-        public b: number,
-      ) {}
-      lat() {
-        return this.a;
-      }
-      lng() {
-        return this.b;
-      }
+  it('제목·지역 입력·네이버 지도 검색 링크 2개(새 창·noopener noreferrer), 채운 버튼 1개', () => {
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(VET_SEARCH_COPY.title);
+    const input = screen.getByLabelText(VET_SEARCH_COPY.regionLabel);
+    expect(input).toHaveValue('');
+    expect(input).toHaveAttribute('autocomplete', 'off');
+    const ls = links();
+    expect(ls).toHaveLength(2);
+    for (const a of ls) {
+      expect(a.getAttribute('href')).toMatch(/^https:\/\/map\.naver\.com\/p\/search\//);
+      expect(a).toHaveAttribute('target', '_blank');
+      expect(a).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(a.textContent).toContain(COPY.a11y.newWindow);
     }
-    class LatLngBounds {
-      extend() {
-        return this;
-      }
-    }
-    class Map {
-      setCenter() {}
-      panTo(c: LatLng) {
-        pans.push([c.a, c.b]);
-      }
-      fitBounds() {}
-      destroy() {}
-    }
-    class Marker {
-      title?: string;
-      constructor(o: { title?: string }) {
-        this.title = o.title;
-        markers.push(this);
-      }
-      setMap() {}
-    }
-    const Event = {
-      addListener: (target: unknown, _n: string, fn: () => void) => {
-        listeners.push({ target, fn });
-        return fn;
-      },
-      removeListener: () => undefined,
-    };
-    (window as unknown as { naver: unknown }).naver = { maps: { LatLng, LatLngBounds, Map, Marker, Event } };
-    return { listeners, markers, pans };
-  }
-
-  it('≤767: [목록][지도] 전환(기본 목록), 지도 모드에서 마커 → 카드 1장, 미선택 안내', () => {
-    vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', 'k');
-    const sdk = fakeSdk();
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    expect(document.querySelector('main')).toHaveAttribute('data-ws-vet-layout', 'map');
-    const listBtn = screen.getByRole('button', { name: COPY.vet.listTab });
-    expect(listBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(document.querySelectorAll('.ws-vet-map')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: COPY.vet.mapTab }));
-    expect(screen.getByRole('region', { name: COPY.vet.mapAria })).toBeInTheDocument();
-    expect(cards()).toEqual([]);
-    expect(screen.getByText(COPY.vet.mapHint)).toBeInTheDocument();
-    // 좌표 있는 병원만 마커(c 는 좌표 없음), title = 병원명
-    expect(sdk.markers.map((m) => m.title)).toEqual(['병원a', '병원b']);
-    act(() => sdk.listeners[1].fn());
-    expect(cards()).toEqual(['vetClinics#b']);
-    expect(document.querySelector('li.ws-vet')).toHaveAttribute('aria-current', 'true');
-    expect(sdk.pans).toEqual([[37.56, 126.92]]);
-    expect(screen.getByText(COPY.vet.visitNote)).toBeInTheDocument();
+    expect(ls[0]).toHaveAttribute('href', naverMapSearchUrl(VET_SEARCH_COPY.vetQuery));
+    expect(ls[1]).toHaveAttribute('href', naverMapSearchUrl(VET_SEARCH_COPY.shopQuery));
+    expect(document.querySelectorAll('main .ws-btn--fill')).toHaveLength(1);
   });
 
-  it('768–1023 은 ≤767 처럼 전환(DR m-7): 나란히 아님', () => {
-    vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', 'k');
-    window.matchMedia = vi.fn((q: string) => ({
-      matches: q === '(min-width: 768px)',
-      media: q,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    })) as unknown as typeof window.matchMedia;
-    fakeSdk();
+  it('입력한 시·군·구가 검색어 앞에 붙는다(공백 정리), 저장 0·쿼리 변경 0', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const replace = vi.spyOn(window.history, 'replaceState');
     render(<VetPage page={vetPage()} capturedMain={null} />);
-    expect(document.querySelector('.ws-vet-grid')).toBeNull();
-    expect(screen.getByRole('button', { name: COPY.vet.mapTab })).toBeInTheDocument();
-  });
-
-  it('≥1024: 목록 + 지도 나란히, 전환 없음, 카드 이름 → 선택·panTo·vet_clicked detail', () => {
-    vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', 'k');
-    setWide(true);
-    const sdk = fakeSdk();
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    const grid = document.querySelector('.ws-vet-grid');
-    expect(grid?.querySelector('.ws-vet-list ul.ws-vets')).not.toBeNull();
-    expect(grid?.querySelector('.ws-vet-map')).not.toBeNull();
-    expect(screen.queryByRole('button', { name: COPY.vet.mapTab })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '병원a' }));
-    expect(document.querySelector('[data-ws-id="vetClinics#a"]')).toHaveAttribute('aria-current', 'true');
-    expect(sdk.pans).toEqual([[37.55, 126.91]]);
-    expect(calls).toContainEqual(['vet_clicked', { clinicId: 'a', action: 'detail' }]);
-  });
-
-  it('SDK 로드 실패 → 목록 전용(지도·전환·오류 문구 0)', () => {
-    vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', 'k');
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    const script = document.getElementById('naver-maps-sdk');
-    expect(script).not.toBeNull();
-    act(() => {
-      script?.dispatchEvent(new Event('error'));
-    });
-    expect(document.querySelectorAll('.ws-vet-map')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: COPY.vet.mapTab })).toBeNull();
-    expect(document.querySelector('main')).toHaveAttribute('data-ws-vet-layout', 'list');
-    expect(cards()).toHaveLength(3);
-  });
-});
-
-describe('필터', () => {
-  beforeEach(() => vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', ''));
-
-  it('진료 동물·야간·응급 조합, 쿼리 반영, 결과 0 → 안내 + 필터 지우기', () => {
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    const chip = (name: string) => screen.getByRole('button', { name });
-    // 진료 동물 칩 = 표시명(원시 id 0)
-    expect(screen.queryByRole('button', { name: /hamster-golden|budgie/ })).toBeNull();
-
-    fireEvent.click(chip('사랑앵무 진료'));
-    expect(cards()).toEqual(['vetClinics#b', 'vetClinics#c']);
-    expect(chip('사랑앵무 진료')).toHaveAttribute('aria-pressed', 'true');
-    expect(window.location.search).toBe('?treats=budgie');
-
-    fireEvent.click(chip(COPY.vet.night));
-    expect(cards()).toEqual(['vetClinics#c']);
-    fireEvent.click(chip(COPY.vet.emergency));
-    expect(cards()).toEqual(['vetClinics#c']);
-    expect(window.location.search).toBe('?treats=budgie&night=1&emergency=1');
-
-    fireEvent.click(chip('골든햄스터 진료')); // 진료 동물은 하나 — 교체
-    expect(chip('사랑앵무 진료')).toHaveAttribute('aria-pressed', 'false');
-    expect(cards()).toEqual([]);
-    expect(document.querySelector('.ws-vet-empty p')).toHaveTextContent(COPY.vet.filterNoResult);
-    expect(screen.getByText(COPY.vet.visitNote)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: COPY.vet.filterClear }));
-    expect(cards()).toHaveLength(3);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '  서울   마포구 ' } });
+    const [vetA, shopA] = links();
+    expect(vetA).toHaveAttribute('href', naverMapSearchUrl(`서울 마포구 ${VET_SEARCH_COPY.vetQuery}`));
+    expect(shopA).toHaveAttribute('href', naverMapSearchUrl(`서울 마포구 ${VET_SEARCH_COPY.shopQuery}`));
+    expect(vetA.getAttribute('href')).toBe(naverMapSearchUrl(`서울 마포구 ${VET_SEARCH_COPY.vetQuery}`));
+    expect(setItem).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+    expect(replace).not.toHaveBeenCalled();
     expect(window.location.search).toBe('');
   });
 
-  it('접근성: 목록 카드 제목은 h2, 필터 토글 → sr-only status 안내(초기 빈 텍스트, 0건이면 filterNoResult)', () => {
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    const live = document.querySelector('main > [role="status"]') as HTMLElement;
-    expect(live).toHaveAttribute('aria-live', 'polite');
-    expect(live).toHaveClass('ws-visually-hidden');
-    expect(live.textContent).toBe('');
-    expect(document.querySelectorAll('li.ws-vet h2')).toHaveLength(3);
-    expect(document.querySelectorAll('li.ws-vet h3')).toHaveLength(0);
-    expect(document.querySelector('.ws-vet-empty')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: COPY.vet.night }));
-    expect(live.textContent).toBe(COPY.vet.filterUpdated);
-    fireEvent.click(screen.getByRole('button', { name: '사랑앵무 진료' }));
-    fireEvent.click(screen.getByRole('button', { name: COPY.vet.emergency }));
-    fireEvent.click(screen.getByRole('button', { name: '골든햄스터 진료' }));
-    expect(cards()).toEqual([]);
-    expect(live.textContent).toBe(COPY.vet.filterNoResult);
-    expect(document.querySelector('.ws-vet-empty [aria-live], .ws-vet-empty [role="status"]')).toBeNull();
+  it('vetSearchUrl: 빈 지역이면 검색어만, "/"·"?"·"#" 도 한 세그먼트로 인코딩', () => {
+    expect(vetSearchUrl('   ', '특수동물병원')).toBe(naverMapSearchUrl('특수동물병원'));
+    const u = vetSearchUrl('a/b?c#d', 'q');
+    expect(u.slice(naverMapSearchUrl('').length)).not.toMatch(/[/?#]/);
   });
 
-  it('쿼리로 시작 상태 복원, history.state(레이어) 보존', () => {
-    window.history.replaceState({ keep: 1 }, '', '/vet?emergency=1');
+  it('/vet/{region}: 지역 이름을 입력칸 처음 값으로만 채운다', () => {
+    render(<VetPage page={vetPage([], 'VET_REGION', '서울 은평구')} capturedMain={null} />);
+    expect(screen.getByLabelText(VET_SEARCH_COPY.regionLabel)).toHaveValue('서울 은평구');
+    expect(links()[0]).toHaveAttribute('href', naverMapSearchUrl(`서울 은평구 ${VET_SEARCH_COPY.vetQuery}`));
+  });
+
+  it('병원 목록·지도·필터·제보 폼은 화면에 없다(데이터가 있어도), SDK 스크립트 0, fetch 0', () => {
+    vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', 'test-key');
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
     render(<VetPage page={vetPage()} capturedMain={null} />);
-    expect(cards()).toEqual(['vetClinics#b', 'vetClinics#c']);
-    fireEvent.click(screen.getByRole('button', { name: COPY.vet.night }));
-    expect(window.history.state).toEqual({ keep: 1 });
-    expect(localStorage.length).toBe(0); // 필터 저장 0
+    expect(cards()).toEqual([]);
+    expect(document.querySelector('.ws-vet-filters, .ws-vet-modes, .ws-vet-report, .ws-vet-grid, .ws-region-chips')).toBeNull();
+    expect(document.getElementById('naver-maps-sdk')).toBeNull();
+    expect(document.body.textContent).not.toContain(VETS[0].name);
+    expect(f).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('의료 판단·금지 문구 0, 안내는 「병원에 문의」(visitNote)까지', () => {
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    const text = document.querySelector('main')?.textContent ?? '';
+    expect(text).toContain(COPY.vet.visitNote);
+    expect(text).not.toMatch(/괜찮|안전하|진단|치료|처방|최저가|판매순|베스트|정확도|회원가입|구매|응급/);
+  });
+});
+
+describe('K6 지역검색 프록시 결과', () => {
+  const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>('main.ws-vet-page .ws-vet-search-links a'));
+  const ok = (results: unknown[]) => ({ ok: true, json: () => Promise.resolve({ enabled: true, results }) }) as unknown as Response;
+  const off = { ok: true, json: () => Promise.resolve({ enabled: false }) } as unknown as Response;
+  const R = { name: '마포 병원', address: 'a', roadAddress: '서울 마포구 도로 2', tel: '02-123-4567', link: 'https://example.com', mapUrl: naverMapSearchUrl('마포 병원') };
+  const origFetch = vetSearchDeps.fetch;
+  const origMs = vetSearchDeps.debounceMs;
+  beforeEach(() => {
+    vetSearchDeps.debounceMs = 0;
+  });
+  afterEach(() => {
+    vetSearchDeps.fetch = origFetch;
+    vetSearchDeps.debounceMs = origMs;
+  });
+
+  it('enabled:true — 이름·주소·전화·네이버 지도 링크가 딥링크 아래에 추가되고 저장 0', async () => {
+    const f = vi.fn().mockResolvedValue(ok([R]));
+    vetSearchDeps.fetch = f;
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    expect(f).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '서울 마포구' } });
+    await waitFor(() => expect(document.querySelector('[data-ws-vet-results]')).not.toBeNull());
+    const box = document.querySelector('[data-ws-vet-results]') as HTMLElement;
+    expect(box.textContent).toContain('마포 병원');
+    expect(box.textContent).toContain('서울 마포구 도로 2');
+    expect(box.textContent).toContain('02-123-4567');
+    expect(within(box).getAllByRole('link', { name: new RegExp(VET_SEARCH_COPY.resultMapLink) })[0]).toHaveAttribute('href', R.mapUrl);
+    expect(f.mock.calls.map((c) => String(c[0])).sort()).toEqual([
+      `/api/vet/search?q=${encodeURIComponent('서울 마포구')}&kind=hospital`,
+      `/api/vet/search?q=${encodeURIComponent('서울 마포구')}&kind=shop`,
+    ].sort());
+    expect(links()).toHaveLength(2);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.length).toBe(0);
+    expect(box.textContent).not.toMatch(/진료 가능|추천|괜찮|안전하/);
+  });
+
+  it('enabled:false — 결과 없음·현행 유지, 이후 더 부르지 않는다', async () => {
+    const f = vi.fn().mockResolvedValue(off);
+    vetSearchDeps.fetch = f;
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '서울 마포구' } });
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(2));
+    expect(document.querySelector('[data-ws-vet-results]')).toBeNull();
+    expect(links()).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '부산 해운대구' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('오류(네트워크·HTTP 502) — 결과 없음·현행 유지·콘솔 오류 0', async () => {
+    vetSearchDeps.fetch = vi.fn().mockRejectedValue(new Error('x'));
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '서울 마포구' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector('[data-ws-vet-results]')).toBeNull();
+    vetSearchDeps.fetch = vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({}) } as unknown as Response);
+    fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: '서울 은평구' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector('[data-ws-vet-results]')).toBeNull();
+    expect(links()).toHaveLength(2);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('허용되지 않은 문자·1자 입력은 서버로 보내지 않는다', async () => {
+    const f = vi.fn().mockResolvedValue(ok([]));
+    vetSearchDeps.fetch = f;
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    for (const v of ['서', '서울<b>', '서울/마포']) fireEvent.change(screen.getByLabelText(VET_SEARCH_COPY.regionLabel), { target: { value: v } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(f).not.toHaveBeenCalled();
   });
 });
 
@@ -315,7 +274,11 @@ describe('VetCard', () => {
   });
 
   it('"제보됨" 배지 0 — verifiedAt 없는 병원도 배지 문구 없음(배지 자체 생략)', () => {
-    render(<VetPage page={vetPage()} capturedMain={null} />);
+    render(
+      <ul>
+        <VetCard vet={VETS[2]} />
+      </ul>,
+    );
     const c = document.querySelector('[data-ws-id="vetClinics#c"]') as HTMLElement;
     expect(c.querySelector('.ws-vet-badge')).toBeNull();
     expect(document.body.textContent).not.toContain(COPY.vet.reportedBadge);
@@ -323,223 +286,6 @@ describe('VetCard', () => {
   });
 });
 
-describe('빈 상태·visitNote', () => {
-  beforeEach(() => vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', 'k'));
-
-  it('/vet 병원 0: emptyAll + 제보하기(섹션 펼침), 필터·지도 0, visitNote 있음', () => {
-    render(<VetPage page={vetPage([])} capturedMain={null} />);
-    expect(screen.getByText(COPY.vet.emptyAll)).toBeInTheDocument();
-    expect(document.querySelector('.ws-vet-filters')).toBeNull();
-    expect(document.querySelectorAll('.ws-vet-map')).toHaveLength(0);
-    expect(document.getElementById('naver-maps-sdk')).toBeNull(); // 병원 0 → SDK 요청 0
-    expect(screen.getByText(COPY.vet.visitNote)).toBeInTheDocument();
-    const details = document.querySelector('details.ws-vet-report') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    fireEvent.click(screen.getByRole('link', { name: COPY.vet.reportLink }));
-    expect(details.open).toBe(true);
-  });
-
-  it('/vet/{region}: 제목·지역 칩(프리렌더 보관분, aria-current), emptyRegion 은 지역 0일 때', () => {
-    const html =
-      '<main class="ws-page"><ul class="ws-region-chips"><li><a href="/vet">전체</a></li>' +
-      '<li><a href="/vet/x" aria-current="page">서울 마포구</a></li><li><a href="/vet/y">서울 은평구</a></li></ul></main>';
-    render(<VetPage page={vetPage([VETS[0]], 'VET_REGION', '서울 마포구')} capturedMain={html} />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(COPY.vet.regionTitle.replace('{name}', '서울 마포구'));
-    const nav = screen.getByRole('list', { name: COPY.vet.regionsTitle });
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['전체', '서울 마포구', '서울 은평구']);
-    expect(within(nav).getByRole('link', { name: '서울 마포구' })).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).getByRole('link', { name: '전체' })).not.toHaveAttribute('aria-current');
-    // 레인 E: 지역 링크는 필터 칩이 아니다(프리렌더 마크업과 일치)
-    for (const l of within(nav).getAllByRole('link')) expect(l).not.toHaveClass('ws-filter-chip');
-    expect(screen.getByText(COPY.vet.visitNote)).toBeInTheDocument();
-  });
-
-  it('지역 칩 링크는 현재 필터 쿼리를 이어 간다(필터 없으면 href 그대로)', () => {
-    const html =
-      '<main class="ws-page"><ul class="ws-region-chips"><li><a href="/vet">전체</a></li>' +
-      '<li><a href="/vet/x" aria-current="page">서울 마포구</a></li></ul></main>';
-    window.history.replaceState(null, '', '/vet/x?treats=budgie&night=1');
-    const { unmount } = render(<VetPage page={vetPage(VETS, 'VET_REGION', '서울 마포구')} capturedMain={html} />);
-    const nav = screen.getByRole('list', { name: COPY.vet.regionsTitle });
-    expect(within(nav).getByRole('link', { name: '서울 마포구' })).toHaveAttribute('href', '/vet/x?treats=budgie&night=1');
-    unmount();
-    window.history.replaceState(null, '', '/vet/x');
-    render(<VetPage page={vetPage(VETS, 'VET_REGION', '서울 마포구')} capturedMain={html} />);
-    expect(within(screen.getByRole('list', { name: COPY.vet.regionsTitle })).getByRole('link', { name: '전체' })).toHaveAttribute('href', '/vet');
-  });
-
-  it('N2: 현재 칩 가운데 정렬은 scrollIntoView 없이 ul.scrollLeft 직접 설정(포커스 시작점 보존)', () => {
-    const html =
-      '<main class="ws-page"><ul class="ws-region-chips"><li><a href="/vet">전체</a></li>' +
-      '<li><a href="/vet/x" aria-current="page">서울 마포구</a></li><li><a href="/vet/y">서울 은평구</a></li></ul></main>';
-    const spy = vi.fn();
-    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
-    const orig = Object.getOwnPropertyDescriptor(proto, 'scrollIntoView');
-    proto.scrollIntoView = spy;
-    const defs: Array<[string, PropertyDescriptor | undefined]> = [];
-    const mock = (name: string, get: (this: HTMLElement) => number) => {
-      defs.push([name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)]);
-      Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
-    };
-    const isChips = (e: HTMLElement) => e.classList.contains('ws-region-chips');
-    mock('scrollWidth', function () { return isChips(this) ? 600 : 0; });
-    mock('clientWidth', function () { return isChips(this) ? 300 : 0; });
-    mock('offsetLeft', function () { return this.getAttribute('aria-current') === 'page' ? 400 : 0; });
-    mock('offsetWidth', function () { return this.getAttribute('aria-current') === 'page' ? 100 : 0; });
-    try {
-      render(<VetPage page={vetPage([VETS[0]], 'VET_REGION', '서울 마포구')} capturedMain={html} />);
-      const ul = screen.getByRole('list', { name: COPY.vet.regionsTitle }) as HTMLUListElement;
-      expect(ul.scrollLeft).toBe(300); // 400 - (300-100)/2 = 300, max = 300
-      expect(spy).not.toHaveBeenCalled();
-    } finally {
-      for (const [n, d] of defs) {
-        if (d) Object.defineProperty(HTMLElement.prototype, n, d);
-        else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[n];
-      }
-      if (orig) Object.defineProperty(proto, 'scrollIntoView', orig);
-      else delete proto.scrollIntoView;
-    }
-  });
-
-  it('레인 E: 조건 그룹 이름 · 지역 줄 힌트 기본 hidden', () => {
-    render(<VetPage page={vetPage([VETS[0]], 'VET', undefined)} capturedMain={null} />);
-    expect(screen.getByRole('group', { name: COPY.vet.filtersTitle })).toBeInTheDocument();
-    expect(screen.getByText(COPY.vet.regionsMore)).not.toBeVisible();
-    expect(screen.getByText(COPY.vet.regionsMore)).toHaveAttribute('hidden');
-  });
-});
-
-describe('R4-6 시안(hospital_list·hospital_map)', () => {
-  beforeEach(() => vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', ''));
-
-  it('병원 0(실시드 SLOT): 상태 머리 h2 「확인된 병원이 아직 없어요」 + emptyAll, 허구 병원·지도·채운 버튼 0, 제목 다음 방문 안내', () => {
-    render(<VetPage page={vetPage([])} capturedMain={null} />);
-    const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent(COPY.vet.title);
-    expect(h1.nextElementSibling).toHaveClass('ws-vet-note');
-    expect(h1.nextElementSibling).toHaveTextContent(COPY.vet.visitNote);
-    expect(document.querySelectorAll('.ws-vet-note')).toHaveLength(1);
-    const head = document.querySelector('[data-ws-state-kind="empty"]') as HTMLElement;
-    expect(head).not.toBeNull();
-    expect(head.querySelector('.ws-state-mark')).toBeNull(); // 시안 목록 빈 상태엔 표식 없음
-    expect(screen.getByRole('heading', { level: 2, name: COPY.vet.emptyTitle })).toBeInTheDocument();
-    expect(head).toHaveTextContent(COPY.vet.emptyAll);
-    expect(head.querySelector('a')).toHaveTextContent(COPY.vet.reportLink); // PRD US-013 제보하기(텍스트 링크)
-    expect(document.querySelectorAll('li.ws-vet, .ws-vet-map, img, svg')).toHaveLength(0);
-    expect(document.querySelectorAll('.ws-btn--fill')).toHaveLength(0); // 지역이 없으면 「지역 다시 선택하기」도 없다
-    expect(document.body.textContent).not.toMatch(/마포구|지도 예시/);
-  });
-
-  it('병원 0 + 홈에서 실어 온 ?treats=(노출 타입) → 제목 「{동물} 진료하는 병원」, 노출 타입 밖·형식 밖이면 기본 제목', () => {
-    window.history.replaceState(null, '', '/vet?treats=hamster-golden');
-    const { unmount } = render(<VetPage page={vetPage([])} capturedMain={null} />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${golden.displayName} 진료하는 병원`);
-    expect(window.location.search).toBe('?treats=hamster-golden'); // 쿼리를 다시 쓰지 않는다(필터 0)
-    unmount();
-    for (const q of ['?treats=nope', '?treats=Hamster', '']) {
-      window.history.replaceState(null, '', `/vet${q}`);
-      const r = render(<VetPage page={vetPage([])} capturedMain={null} />);
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(COPY.vet.title);
-      r.unmount();
-    }
-  });
-
-  it('병원 있음: 진료 동물 칩 「{동물} 진료」 켜면 제목도 그 동물, 끄면 기본 — 목록에 없는 동물 이름을 제목에 달지 않는다', () => {
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent(COPY.vet.title);
-    fireEvent.click(screen.getByRole('button', { name: '사랑앵무 진료' }));
-    expect(h1).toHaveTextContent('사랑앵무 진료하는 병원');
-    fireEvent.click(screen.getByRole('button', { name: '사랑앵무 진료' }));
-    expect(h1).toHaveTextContent(COPY.vet.title);
-  });
-
-  it('병원 있음 + 진료 병원 없는 동물 쿼리 → 제목 기본(필터 칩 밖 동물은 무시)', () => {
-    window.history.replaceState(null, '', '/vet?treats=budgie');
-    render(<VetPage page={vetPage([VETS[0]])} capturedMain={null} />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(COPY.vet.title);
-  });
-
-  it('목록|지도 탭(≤1023, 키 있음): 밑줄 탭 클래스 ws-vet-mode(필터 칩 아님), aria-pressed', () => {
-    vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', 'k'); // SDK 로딩 중에도 탭은 보인다(지도 칸 = 빈 블록)
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    const tabs = [screen.getByRole('button', { name: COPY.vet.listTab }), screen.getByRole('button', { name: COPY.vet.mapTab })];
-    for (const t of tabs) {
-      expect(t).toHaveClass('ws-vet-mode');
-      expect(t).not.toHaveClass('ws-filter-chip');
-    }
-    expect(tabs[0]).toHaveAttribute('aria-pressed', 'true');
-  });
-});
-
-describe('제보 폼(POST /api/vets/reports)', () => {
-  beforeEach(() => vi.stubEnv('VITE_NAVER_MAP_CLIENT_ID', ''));
-
-  function fill() {
-    fireEvent.change(screen.getByLabelText(COPY.vet.reportName), { target: { value: '새 동물병원' } });
-    fireEvent.change(screen.getByLabelText(COPY.vet.reportAddress), { target: { value: '서울 마포구 새길 1' } });
-    fireEvent.change(screen.getByLabelText(COPY.vet.reportPhone), { target: { value: '02-555-1234' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: '사랑앵무' }));
-  }
-  const reportStatus = () => within(document.querySelector('details.ws-vet-report') as HTMLElement).getByRole('status');
-  const submit = () => fireEvent.click(screen.getByRole('button', { name: COPY.vet.reportSubmit }));
-
-  it('202 → 접수 안내만, 목록·배지에 제보 병원 0, 입력 비움, 본문 4키(좌표·이메일 0)', async () => {
-    const send = vi.spyOn(vetReportApi, 'send').mockResolvedValue('ok');
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    fill();
-    submit();
-    await waitFor(() => expect(reportStatus()).toHaveTextContent(COPY.vet.reportThanks));
-    expect(send).toHaveBeenCalledWith({ name: '새 동물병원', address: '서울 마포구 새길 1', phone: '02-555-1234', treats: ['budgie'] });
-    expect(cards()).toEqual(['vetClinics#a', 'vetClinics#b', 'vetClinics#c']);
-    expect(document.body.textContent).not.toContain(COPY.vet.reportedBadge);
-    expect(document.querySelector('.ws-vets')?.textContent).not.toContain('새 동물병원');
-    expect(screen.getByLabelText(COPY.vet.reportName)).toHaveValue('');
-    expect(localStorage.length).toBe(0);
-  });
-
-  it('429 → "지금은 보낼 수 없어요" 안내, 입력 유지', async () => {
-    vi.spyOn(vetReportApi, 'send').mockResolvedValue('rate');
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    fill();
-    submit();
-    await waitFor(() => expect(reportStatus()).toHaveTextContent(COPY.vet.reportError));
-    expect(screen.getByLabelText(COPY.vet.reportName)).toHaveValue('새 동물병원');
-  });
-
-  it('278: 429 REPORT_DAILY_LIMIT(daily) → "오늘 제보가 많아요, 내일 다시 보내 주세요", 입력 유지(rate 안내와 다름)', async () => {
-    vi.spyOn(vetReportApi, 'send').mockResolvedValue('daily');
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    fill();
-    submit();
-    await waitFor(() => expect(reportStatus()).not.toBeEmptyDOMElement());
-    expect(COPY.vet.reportDaily).toBe('오늘 제보가 많아요, 내일 다시 보내 주세요');
-    expect(reportStatus().textContent).toBe(COPY.vet.reportDaily);
-    expect(reportStatus().textContent).not.toContain(COPY.vet.reportError);
-    expect(screen.getByLabelText(COPY.vet.reportName)).toHaveValue('새 동물병원');
-  });
-
-  it('서버 400 → 안내 문구, 입력 유지', async () => {
-    vi.spyOn(vetReportApi, 'send').mockResolvedValue('invalid');
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    fill();
-    submit();
-    await waitFor(() => expect(reportStatus()).not.toBeEmptyDOMElement());
-    expect(reportStatus().textContent).toBe(COPY.vet.reportInvalid);
-    expect(screen.getByLabelText(COPY.vet.reportPhone)).toHaveValue('02-555-1234');
-  });
-
-  it('사전 검사 위반 → 전송 0, 해당 필드 aria-invalid', () => {
-    const send = vi.spyOn(vetReportApi, 'send');
-    render(<VetPage page={vetPage()} capturedMain={null} />);
-    fill();
-    fireEvent.change(screen.getByLabelText(COPY.vet.reportPhone), { target: { value: '12' } });
-    submit();
-    expect(send).not.toHaveBeenCalled();
-    expect(screen.getByLabelText(COPY.vet.reportPhone)).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText(COPY.vet.reportName)).not.toHaveAttribute('aria-invalid');
-  });
-});
 
 describe('vetReportApi.send 상태 매핑', () => {
   it.each([

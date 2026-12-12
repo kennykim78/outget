@@ -134,6 +134,30 @@ export function ccLicenseOfUrl(url) {
   return m[1] === undefined ? 'CC0' : m[1] === 'by' ? 'CC_BY' : 'CC_BY_SA';
 }
 
+/**
+ * 01 plan D3 — CuratedProduct.offers[i].url 판매처 허용 호스트(정확 일치). engine/set-picks.ts OFFER_HOSTS 와 같은 값(패리티 시험).
+ *   운영자가 직접 확인해 입력한 상품 링크만(자동 수집 0, 불변식 1).
+ */
+export const OFFER_HOSTS = Object.freeze({
+  COUPANG: Object.freeze(['www.coupang.com']),
+  NAVER: Object.freeze(['smartstore.naver.com', 'brand.naver.com']),
+  ALIEXPRESS: Object.freeze(['ko.aliexpress.com', 'www.aliexpress.com']),
+  TEMU: Object.freeze(['www.temu.com']),
+});
+/** 판매처 링크 허용(독립 구현): https ∧ userinfo·포트 없음 ∧ 어느 판매처 허용 호스트 정확 일치 ∧ 경로 있음. */
+export function offerUrlAllowed(url) {
+  if (typeof url !== 'string') return false;
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || u.port !== '') return false;
+  if (!Object.values(OFFER_HOSTS).some((hs) => hs.includes(u.hostname))) return false;
+  return url.startsWith(`https://${u.hostname}/`) && u.pathname !== '/';
+}
+
 /** 사용 가능 사진 상태(S-R4 L-E) — engine PHOTO_USABLE_STATUSES 와 같다(패리티 테스트). SLOT·미지값 불가. */
 export const PHOTO_USABLE_STATUSES = new Set(['READY']);
 

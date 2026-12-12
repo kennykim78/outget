@@ -6,6 +6,7 @@
 //   3) 부모 테이블 prune(참조가 시드 행으로 옮겨진 뒤): AnimalType → SupplyItem → CareProfile → Taxon
 //   ReactionSignal·TaxonLegalRevision 은 건드리지 않는다. prune=false 면 1)·3) 생략(시드 번들의 항목만 지우고 재삽입).
 import type { SeedBundle } from '../engine/types.js';
+import type { SetPickRec } from '../engine/set-picks.js';
 import {
   mapAnimalType,
   mapCareProfile,
@@ -14,6 +15,7 @@ import {
   mapSetupBundle,
   mapSetupBundleItems,
   mapSupplyItem,
+  mapSetPick,
   mapSupplyRequirement,
   mapTaxon,
   mapTestimonial,
@@ -33,6 +35,8 @@ export const SEED_MODELS = [
   'curatedProduct',
   'vetClinic',
   'testimonial',
+  // 01 plan D1: 세트 고르기(set-picks.json — SEED_KEYS 밖 별도 입력). planSetPickWrites 가 따로 계획한다.
+  'setPick',
 ] as const;
 export type SeedModel = (typeof SEED_MODELS)[number];
 
@@ -49,6 +53,7 @@ export const MODEL_NAMES: Record<SeedModel, string> = {
   curatedProduct: 'CuratedProduct',
   vetClinic: 'VetClinic',
   testimonial: 'Testimonial',
+  setPick: 'SetPick',
 };
 
 export type WhereClause = Record<string, unknown>;
@@ -56,7 +61,7 @@ export type WhereClause = Record<string, unknown>;
 export type WriteOp =
   | { op: 'deleteMany'; model: SeedModel; where: WhereClause }
   | { op: 'upsert'; model: SeedModel; id: string; data: RowData }
-  | { op: 'insertMany'; model: 'setupBundleItem'; rows: RowData[] };
+  | { op: 'insertMany'; model: 'setupBundleItem' | 'setPick'; rows: RowData[] };
 
 /** (careProfileId, supplyItemId, specValues) → meetsMinSpec. 호출자가 engine.checkProfileMinSpec 로 만든다. */
 export type MeetsMinSpecRecompute = (
@@ -137,4 +142,26 @@ export function planSeedWrites(
     ops.push(keep('taxon', ids(bundle.taxa)));
   }
   return ops;
+}
+
+/**
+ * 01 plan D1 — 세트 고르기 쓰기(순수). planSeedWrites 결과를 감싼다: [setPick 지우기, ...main, setPick 넣기].
+ *   지우기를 맨 앞에 두는 까닭 — SetPick → SupplyItem 은 Restrict 라 부모 prune 전에 비워야 한다(번들은 Cascade).
+ *   넣기를 맨 뒤 — 세트·품목 upsert 뒤. prune=false 면 시드 번들의 고르기만 지우고 다시 넣는다.
+ *   picks 는 validateSeed(setPicks) errors 0 을 통과한 행이어야 한다(SP02 로 bundleId·supplyItemId 가 시드에 있음).
+ */
+export function planSetPickWrites(
+  bundle: SeedBundle,
+  picks: readonly SetPickRec[],
+  main: readonly WriteOp[],
+  opts: PlanOptions = {},
+): WriteOp[] {
+  const prune = opts.prune !== false;
+  const del: WriteOp = {
+    op: 'deleteMany',
+    model: 'setPick',
+    where: prune ? {} : { bundleId: { in: bundle.setupBundles.map((b) => b.id) } },
+  };
+  const rows = picks.map(mapSetPick);
+  return [del, ...main, ...(rows.length > 0 ? [{ op: 'insertMany', model: 'setPick', rows } as WriteOp] : [])];
 }

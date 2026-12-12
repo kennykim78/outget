@@ -58,8 +58,8 @@ const errorRules = (r: ValidateResult): string[] => r.errors.map((i) => i.rule);
 const warnRules = (r: ValidateResult): string[] => r.warnings.map((i) => i.rule);
 
 describe('seed:validate — lint 원시 함수', () => {
-  it('L01 정확 금지어 9개 + 전문가 N명 패턴', () => {
-    for (const t of ['괜찮다', '안전하다', '최저가', '판매순', '베스트', '정확도', '회원가입', '구매']) {
+  it('L01 정확 금지어 8개 + 전문가 N명 패턴', () => {
+    for (const t of ['괜찮다', '안전하다', '최저가', '판매순', '베스트', '정확도', '회원가입']) {
       expect(lintText(`이건 ${t} 문장`).map((h) => h.rule)).toContain('L01');
     }
     expect(lintText('전문가 4명이 봤다').map((h) => h.rule)).toEqual(['L01']);

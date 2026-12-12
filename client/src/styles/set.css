@@ -1,0 +1,324 @@
+/* S9·S10 — 세트 상세·구매 목록·공용 리스트·검색(05 spec §3.3~3.5·§4.2~4.4). 프리렌더 main[data-ws-route] 직접 겨냥(하이드레이션 전 DOM 포함).
+   단일 열, 읽기 폭 = 모달 폭(720, /privacy 선례). 토큰만 — 색 리터럴·그림자·그라디언트 0. 행은 목록(격자 0), 썸네일 96. */
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST'], [data-ws-route='SEARCH']) {
+  --ws-reading-w: var(--ws-modal-w);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  width: 100%;
+  max-width: var(--ws-reading-w);
+  margin-inline: auto;
+  padding-top: var(--ws-space-8);
+}
+
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST'], [data-ws-route='SEARCH']) h1 {
+  font-size: var(--ws-type-title-size);
+  line-height: var(--ws-type-title-lh);
+  font-weight: var(--ws-type-title-weight);
+  letter-spacing: var(--ws-type-title-tracking);
+}
+
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST'], [data-ws-route='SEARCH']) h2 {
+  font-size: var(--ws-type-section-size);
+  line-height: var(--ws-type-section-lh);
+  font-weight: var(--ws-type-section-weight);
+}
+
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST'], [data-ws-route='SEARCH']) a:not([class]) {
+  color: var(--ws-brand-text);
+  font-weight: var(--ws-type-cta-weight);
+}
+
+.ws-set-purpose,
+.ws-set-unsigned,
+.ws-buy-set {
+  color: var(--ws-ink-body);
+}
+
+.ws-set-fixture-banner {
+  padding: var(--ws-space-3);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-bg-100);
+  font-size: var(--ws-type-meta-size);
+}
+
+/* §3.4 SetSummary — 요약 블록(카드 아님) */
+.ws-set-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  padding: var(--ws-space-4);
+  border-radius: var(--ws-radius-lg);
+  background: var(--ws-bg-100);
+}
+
+.ws-set-total {
+  font-size: var(--ws-type-spec-lg-size);
+  line-height: var(--ws-type-spec-lg-lh);
+  font-weight: var(--ws-type-spec-lg-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+  .ws-set-summary {
+    padding: var(--ws-space-6);
+  }
+}
+
+/* §3.3 SetItemRow — 구분선 행 */
+.ws-set-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.ws-set-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  padding-block: var(--ws-space-4);
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.ws-set-row-item {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-type-label-size);
+  line-height: var(--ws-type-label-lh);
+  font-weight: var(--ws-type-label-weight);
+}
+
+main.ws-page[data-ws-route='SET_DETAIL'] h2.ws-set-row-item {
+  font-size: var(--ws-type-label-size);
+  line-height: var(--ws-type-label-lh);
+  font-weight: var(--ws-type-label-weight);
+}
+
+.ws-set-glyph {
+  margin-right: var(--ws-space-1);
+}
+
+.ws-set-product,
+.ws-set-cand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+}
+
+.ws-set-thumb {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--ws-radius-photo-mobile);
+  background: var(--ws-bg-100);
+}
+
+.ws-set-title {
+  color: var(--ws-ink);
+  overflow-wrap: anywhere;
+}
+
+.ws-set-price {
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-set-price--unknown {
+  color: var(--ws-status-check);
+}
+
+.ws-set-reason,
+.ws-set-empty {
+  color: var(--ws-ink-body);
+}
+
+.ws-set-go {
+  align-self: flex-start;
+  min-height: var(--ws-touch);
+}
+
+.ws-set-owned label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-height: var(--ws-touch);
+}
+
+.ws-set-row--owned :is(.ws-set-name, .ws-spec, .ws-set-badge, .ws-set-reason) {
+  color: var(--ws-ink-muted);
+}
+
+.ws-set-cands summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--ws-touch);
+  color: var(--ws-brand-text);
+  font-weight: var(--ws-type-cta-weight);
+  cursor: pointer;
+}
+
+.ws-set-cand-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-4);
+}
+
+.ws-set-cta .ws-btn,
+.ws-buy-open {
+  width: 100%;
+}
+
+/* §3.5 BuyOpener */
+.ws-buy-opener {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.ws-buy-open[aria-disabled='true'] {
+  opacity: var(--ws-disabled-opacity);
+  pointer-events: none;
+}
+
+.ws-buy-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin-top: var(--ws-space-6);
+}
+
+.ws-buy-opened {
+  color: var(--ws-ink-muted);
+}
+
+/* §4.4 리스트·검색 */
+.ws-list-rules,
+.ws-search-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.ws-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+
+.ws-search-form label {
+  flex-basis: 100%;
+}
+
+.ws-search-form .ws-btn {
+  flex: none;
+  align-self: stretch;
+  min-height: var(--ws-btn-h);
+}
+
+/* 용품 이름 목록 — 행 전체가 누를 자리(≥44, 단일 열 유지). */
+.ws-search-items a {
+  display: flex;
+  align-items: center;
+  min-height: var(--ws-touch);
+}
+
+.ws-search-form input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--ws-btn-h);
+  padding-inline: var(--ws-space-3);
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-radius-sm);
+  font: inherit;
+  font-size: var(--ws-type-body-size);
+}
+
+/* 44 터치: 세트 상세·구매 목록·공용 리스트의 텍스트 링크(전체 보기·검색 링크·상품 제목·용품 링크) + /setup 비교 제목 링크 */
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST']) :is(.ws-set-all, .ws-search, .ws-list-more, .ws-list-check, .ws-buy-back, .ws-buy-group li) a,
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST']) a.ws-set-title,
+main.ws-page[data-ws-route='SETUP'] .ws-bundle > h2 > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch);
+}
+
+.ws-list-base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ws-space-2);
+}
+
+.ws-list-figure {
+  font-size: var(--ws-type-spec-lg-size);
+  line-height: var(--ws-type-spec-lg-lh);
+  font-weight: var(--ws-type-spec-lg-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-search-type {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin-top: var(--ws-space-6);
+}
+
+/* S14 「참고 글」 목록(05 spec §3.7 · D-S11) — 홈 B(section.ws-home-sec.ws-tiplist)·세트 상세(section.ws-set-tips.ws-tiplist) 공용.
+   텍스트 목록(격자·사진 0), 항목 사이 구분선, 위험 상자는 /tips 와 같은 면(bg-100). 토큰만. */
+.ws-tiplist .ws-tiplist-items,
+.ws-tiplist .ws-tiplist-refs,
+.ws-tiplist .ws-tiplist-hazard-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ws-tiplist .ws-tiplist-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  padding-block: var(--ws-space-4);
+  border-top: 1px solid var(--ws-line);
+}
+
+.ws-tiplist .ws-tiplist-title {
+  color: var(--ws-ink);
+  font-weight: var(--ws-type-cta-weight);
+}
+
+.ws-tiplist .ws-tiplist-hazard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  padding: var(--ws-space-3);
+  border-radius: var(--ws-radius-lg);
+  background: var(--ws-bg-100);
+  color: var(--ws-ink);
+  font-size: var(--ws-type-meta-size);
+  line-height: var(--ws-type-meta-lh);
+}
+
+.ws-tiplist .ws-tiplist-hazard-label {
+  color: var(--ws-ink-muted);
+}
+
+.ws-tiplist .ws-tiplist-std a,
+.ws-tiplist a.ws-tip-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch);
+  color: var(--ws-brand-text);
+  font-weight: var(--ws-type-cta-weight);
+}
+
+.ws-tiplist a.ws-tip-source {
+  text-decoration: underline;
+}
+
+.ws-tiplist .ws-tiplist-refs {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-type-meta-size);
+  line-height: var(--ws-type-meta-lh);
+}
+
+.ws-tiplist .ws-tiplist-lead {
+  margin: 0;
+}

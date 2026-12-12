@@ -113,7 +113,11 @@ export {
   TIP_ARTICLE_HOSTS,
   TIP_COMMERCE_HOSTS,
   TIP_HAZARD_MIN_DOMAINS,
+  TIP_LIST_MAX,
+  TIP_LIST_MIN_DOMAINS,
   TIP_MULTI_LABEL_SUFFIXES,
+  pickTipList,
+  tipListSourcesOk,
   TIP_SECTION_CATEGORIES,
   TIP_VET_REVIEWER_TYPES,
   TIP_VET_REVIEW_REQUIRED,
@@ -154,3 +158,34 @@ export { WS_WIRE_VERSION, WS_WIRE_VERSION_AFF, decodeWsPage, encodeWsPage, toWsP
 export type { WsPageWire, WsWireAff, WsWireRequirement, WsWireSource } from './ws-wire.js';
 /** K1(51 레인 A): 친구 선택 정적 URL — 홈 A 부모 + L1 정적 본문(noindex·sitemap 제외). client shell/pickLink.ts PICK_PATH 와 같은 값. */
 export const PICK_PATH = '/pick';
+// 01 plan D1·D3 — 세트 고르기(set-picks.json)·운영자 판매처 링크(offers) 형식 상수·판정(노출 판정 아님).
+export {
+  OFFER_HOSTS,
+  OFFER_KEYS,
+  OFFER_PRICE_FRESH_DAYS,
+  OFFER_PRICE_MAX_KRW,
+  GATED_OFFER_SHOPS,
+  OFFER_SHOPS,
+  offerShopShown,
+  SET_PICK_FEED_PRODUCT_ID_RE,
+  SET_PICK_FEED_PROVIDERS,
+  SET_PICK_QTY_MAX,
+  SET_PICK_REASON_MAX,
+  SET_PICK_REF_KINDS,
+  offerUrlProblem,
+} from './set-picks.js';
+export type { CuratedOffer, OfferShop, SetPickFeedProvider, SetPickProductRef, SetPickRec, SetPickRefKind } from './set-picks.js';
+// S6 — 세트 상세·구매 목록 표시 모델(노출 판정은 exposure.ts 경유, 결제 0).
+export { SET_CANDIDATES_MAX, SET_TIERS, curatedProductView, feedRowPickKey, resolveSetPicks, setPicksAt, setTotals } from './set-resolve.js';
+export type {
+  ResolveSetPicksInput,
+  ResolvedSetView,
+  SetFeedInput,
+  SetItemView,
+  SetLinkView,
+  SetPriceView,
+  SetProductView,
+  SetShop,
+  SetShopGroup,
+  SetTotals,
+} from './set-resolve.js';

@@ -234,3 +234,71 @@ export function productFeedGate(
   if (!allowed.includes(stripSlash(origin.trim()))) return { on: false, reason: 'ORIGIN_NOT_ALLOWED' };
   return { on: true, reason: 'ON' };
 }
+
+// ── 01 plan D6(S4): 데모 픽스처 피드 — 실제 공식 API 피드와 구분 ─────────────
+//   파일 = server/product-feed/__fixture__/aliexpress.json. source 'FIXTURE'·terms.checkedAt null·모든 행 price null·imageUrl null·
+//   제목마다 「예시」. 읽는 조건 = WS_DEMO_FIXTURE=1 ∧ NODE_ENV≠production(cli). production 에서 켜면 cli exit 2.
+//   실제 피드 경로(loadProductFeeds·productFeedGate)는 이 파일을 읽지 않는다. 외부 호출 0 — 링크는 가짜 단축 코드, 이미지 없음.
+/** 픽스처 하위 디렉터리(DEFAULT_PRODUCT_FEED_DIR 아래). scripts/lib/rules-output.mjs C10-FIXTURE 와 같은 경로. */
+export const FIXTURE_FEED_SUBDIR = '__fixture__';
+/** 픽스처 공급자(지금은 하나). */
+export const FIXTURE_FEED_PROVIDER: FeedProvider = 'ALIEXPRESS';
+/** 픽스처 행 제목 필수 표지. */
+export const FIXTURE_TITLE_MARK = '예시';
+
+export type DemoFixtureGate = { on: false; problem: string | null } | { on: true; problem: null };
+
+/** WS_DEMO_FIXTURE=1 ∧ 비운영 → 켜짐. 운영에서 1 → problem(cli exit 2). 1 이 아닌 값은 꺼짐(조용히). */
+export function demoFixtureGate(env: Readonly<Record<string, string | undefined>>, production: boolean): DemoFixtureGate {
+  if ((env.WS_DEMO_FIXTURE ?? '').trim() !== '1') return { on: false, problem: null };
+  if (production) return { on: false, problem: 'WS_DEMO_FIXTURE=1 은 NODE_ENV=production 에서 금지(픽스처 피드는 데모·개발 빌드 전용)' };
+  return { on: true, problem: null };
+}
+
+const isoSecond = (ms: number): string => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+const ymd = (ms: number): string => {
+  const d = seoulDate(ms);
+  return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+};
+
+/**
+ * 픽스처 원문 검사 → 표시용 FeedFile. 무효면 throw(cli exit 2).
+ *   픽스처 고유 조건(source FIXTURE·checkedAt null·price null·imageUrl null·「예시」) 확인 뒤, 시각을 빌드 시각으로 옮긴 사본을
+ *   parseProductFeed(OFFICIAL_API 형식)로 다시 검사한다 — 행 모양·링크 형태·rank 규칙은 실제 피드와 같은 검사기.
+ */
+export function parseFixtureFeedText(text: string, nowMs: number): FeedFile {
+  const fail = (why: string): never => {
+    throw new Error(`product-feed: ${FIXTURE_FEED_SUBDIR}/${PRODUCT_FEED_FILES[FIXTURE_FEED_PROVIDER]} 무효 — ${why}`);
+  };
+  if (text.charCodeAt(0) === 0xfeff) fail('파일 앞 BOM(U+FEFF)');
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return fail('JSON 아님');
+  }
+  if (hasDuplicateJsonKey(text)) fail('같은 객체 안 중복 키');
+  if (hasForbiddenKey(json)) fail(`금지 키(${FORBIDDEN_KEYS.join('·')})`);
+  if (!isRecord(json) || !exactKeys(json, TOP_KEYS)) fail(`최상위 키는 ${TOP_KEYS.join('·')} 만`);
+  const o = json as Record<string, unknown>;
+  if (o.source !== 'FIXTURE') fail('source 는 FIXTURE 만(실제 피드와 구분)');
+  if (o.provider !== FIXTURE_FEED_PROVIDER) fail(`provider 는 ${FIXTURE_FEED_PROVIDER}`);
+  if (!isRecord(o.terms) || o.terms.checkedAt !== null) fail('terms.checkedAt 은 null(픽스처는 약관 확인 기록이 아니다)');
+  if (!Array.isArray(o.rows)) fail('rows 는 배열');
+  const rows = o.rows as unknown[];
+  rows.forEach((row, i) => {
+    if (!isRecord(row)) return fail(`rows[${i}] 객체 아님`);
+    if (row.price !== null) fail(`rows[${i}].price 는 null 만(픽스처 가격 표시 금지)`);
+    if (row.imageUrl !== null) fail(`rows[${i}].imageUrl 은 null 만(픽스처 외부 이미지 0)`);
+    if (typeof row.title !== 'string' || !row.title.includes(FIXTURE_TITLE_MARK)) fail(`rows[${i}].title 에 「${FIXTURE_TITLE_MARK}」 필수`);
+  });
+  const at = isoSecond(nowMs);
+  const shown = {
+    ...o,
+    source: 'OFFICIAL_API',
+    terms: { ...(o.terms as Record<string, unknown>), checkedAt: rows.length > 0 ? ymd(nowMs) : null },
+    generatedAt: rows.length > 0 ? at : null,
+    rows: rows.map((r) => ({ ...(r as Record<string, unknown>), fetchedAt: at })),
+  };
+  return parseProductFeed(shown, FIXTURE_FEED_PROVIDER, { nowMs });
+}

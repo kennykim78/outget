@@ -38,6 +38,7 @@ import {
   type PublicProduct,
   type PublicRequirement,
   type PublicTestimonial,
+  type SetProductView,
   type PublicVet,
   type ResolvedRequirement,
   type SeedBundle,
@@ -49,6 +50,7 @@ import {
   type SourceHint,
 } from '../engine/index.js';
 import { PRODUCT_IMAGE_ASSET_RE, PRODUCT_IMAGE_LICENSES_WITH_ASSET } from '../seed/validate-products.js';
+import type { SetModel } from './sets.js';
 
 /**
  * 상품 이미지 허용목록(SEC L6, R5 B3-2): 사용권 ∈ OWN_PHOTO·SELLER_PERMISSION·AFFILIATE_API(US-023) ∧ 운영자 자산 경로만.
@@ -107,6 +109,8 @@ export interface TipModel {
   mustCheck: string[];
   hazards: TipHazard[];
   references: Array<{ title: string; url: string; siteName: string }>;
+  /** 요약 작성 주체 = 시드 summaryCheck.checkedBy(읽기 전용, 노출 판정이 비지 않음·AI_DRAFT 아님을 보장). */
+  summaryBy: string;
 }
 
 export interface ItemModel {
@@ -143,6 +147,12 @@ export interface SiteModel {
   /** /credits 대상: 사용 가능 ∧ CC_BY·CC_BY_SA(저작자 표시 의무). */
   credits: CreditModel[];
   catalog: CatalogInput;
+  /** S7: 타입 id → 세트 상세 모델(sets.ts projectSets — SET_TIERS 순, resolveSetPicks 가 null 이 아닌 것만). 없으면 세트 라우트 0. */
+  sets?: ReadonlyMap<string, readonly SetModel[]>;
+  /** S7: `${typeId}|${itemId}` → 공용 리스트 CURATED 행(노출 순서 그대로). */
+  lists?: ReadonlyMap<string, readonly SetProductView[]>;
+  /** 승인 완비로 켜진 게이트 판매처(TEMU 등) → disclosure.ko. 꺼짐·미설정이면 없음 → 고지 DOM 0(shops/offer-shops.ts 가 계산). */
+  shopNotes?: Readonly<Record<string, string>>;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}/;
@@ -353,15 +363,23 @@ export function projectSite(seed: SeedBundle, asOf: string, affiliate?: Readonly
     });
 
     const bundleRows = seed.setupBundles.filter((b) => isBundleExposable(cat, at.id, b, asOf));
-    const bundles: PublicBundle[] = bundleRows.map((b) => ({
-      id: b.id,
-      tier: b.tier,
-      name: b.name,
-      purpose: b.purpose,
-      itemIds: [...b.itemIds],
-      estimatedRangeText: b.estimatedRangeText,
-      note: b.note,
-    }));
+    // 품목 자리 사진(resolvePhoto use=item, 종 가드 포함)을 그대로 재사용 — 번들 전용 사진 로직 없음.
+    const itemPhotoById = new Map<string, PublicPhoto>();
+    for (const r of requirements) if (r.pub.photo) itemPhotoById.set(r.item.id, r.pub.photo);
+    const bundles: PublicBundle[] = bundleRows.map((b) => {
+      const firstId = b.itemIds.find((id) => itemPhotoById.has(id));
+      const photo = firstId === undefined ? undefined : itemPhotoById.get(firstId);
+      return {
+        id: b.id,
+        tier: b.tier,
+        name: b.name,
+        purpose: b.purpose,
+        itemIds: [...b.itemIds],
+        estimatedRangeText: b.estimatedRangeText,
+        note: b.note,
+        ...(photo ? { photo } : {}),
+      };
+    });
     const products = requirements.flatMap((r) => r.products);
     const productRows = seed.curatedProducts.filter((p) => products.some((x) => x.id === p.id));
 
@@ -384,6 +402,7 @@ export function projectSite(seed: SeedBundle, asOf: string, affiliate?: Readonly
           mustCheck: [...x.mustCheck],
           hazards: TIP_HAZARDS.filter((h) => x.hazards.includes(h)),
           references: x.references.map((ref) => ({ title: ref.title, url: ref.url, siteName: ref.siteName })),
+          summaryBy: String((x.summaryCheck as { checkedBy?: unknown } | null | undefined)?.checkedBy ?? ''),
         });
       }
     }

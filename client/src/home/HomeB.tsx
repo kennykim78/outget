@@ -1,8 +1,8 @@
 // 홈 B(동물 선택) — R4 시안 home_selected 톤(R4-2) + PRD US-003·UX §3.1 B 섹션(R4-2b 복원, Kenny 11-14 15:21):
-//   컨텍스트 헤더(눈썹 · 이름 · 바꾸기, 섹션 아님) → 지금 필요한 것(요약 카드 + 남은 필수 항목 카드 · ≤767 은 항목 링크 줄)
-//   → 나중에 필요한 것(NOT_NOW 시드 레코드) → 처음 준비한다면(BundleCard 레일 → /setup) → {용품} 규격 확인(엔진 minSpecFigure 숫자)
-//   → 기준에 맞는 준비물(ProductCard 레일 → L7) → 몰에 올라온 상품(380 S2, 피드 변형 문서만) → {동물}를 진료하는 병원(VetCard 레일 또는 「확인된 병원이 아직 없어요」) → 저장 안내(L8).
-//   PRD 순서(지금 → 처음 준비 → 준비물 → 병원 → 저장)를 지키고 R4 시안 섹션(나중에·규격)은 관련 섹션 뒤에 둔다.
+//   컨텍스트 헤더(눈썹 · 이름 · 바꾸기 + S8 준비물 찾기 폼, 섹션 아님) → 처음 준비한다면(S8: 세트 카드 레일 맨 위 — SET_TIERS 추천 → 가성비,
+//   카드 → 세트 상세, 05 spec §4.1 · K7 문서 개정 대기) → 지금 필요한 것(요약 카드 + 남은 필수 항목 카드 · ≤767 은 항목 링크 줄)
+//   → 나중에 필요한 것(NOT_NOW 시드 레코드) → {용품} 규격 확인(엔진 minSpecFigure 숫자)
+//   → 기준에 맞는 준비물(ProductCard 레일 → L7) → 몰에 올라온 상품(380 S2, 피드 변형 문서만) → {동물}를 진료하는 병원(S8 정리: /vet 지도 검색 안내 + 링크) → 저장 안내(L8).
 //   숫자·품목명·이유·상품·병원은 전부 ws-data(시드 → resolveRequirement · 노출 판정) — 하드코딩 0, 재정렬 0(불변식 ③·⑥·⑦). 데이터 없는 섹션은 그리지 않는다(병원은 빈 안내).
 //   2질문(L3) 전: 개수 숫자 0 — 요약 카드 줄 "필수 준비를 먼저 확인해요", 항목 카드 neutral(상태 표시 없음).
 //   L3 후: 남은 필수 항목은 카드·링크 줄 모두 「! 먼저 준비」·「△ 확인 필요」(글리프 + 보이는 단어).
@@ -10,7 +10,7 @@
 //   서버 프리렌더 server/src/prerender/pages/type.ts typeMain 이 빈 저장소(L3 전·케이지 없음·미연결) 출력과 같은 태그·클래스·id·aria.
 //   route.typeId ≠ 저장된 ws.animalType 이면 저장 + species_selected{via:'url'} 1회(selection 이 같은 값이면 생략).
 import { useEffect, useMemo, useRef } from 'react';
-import { FEED_EXCLUDED_CATEGORIES, figureValueText, minSpecFigure, reasonLine, specLine, type PublicAnimalType, type PublicRequirement, type WsPageData } from '@ws/engine';
+import { FEED_EXCLUDED_CATEGORIES, SET_TIERS, figureValueText, minSpecFigure, reasonLine, specLine, type PublicAnimalType, type PublicRequirement, type WsPageData } from '@ws/engine';
 import { COPY, formatCopy, objectParticle } from '@ws/copy';
 import { useAnimalSelection } from '../animal/selection';
 import { deriveChecklist, type ChecklistRow, type ItemState } from '../checklist/derive';
@@ -25,29 +25,35 @@ import PhotoTile from '../ui/PhotoTile';
 import RailSection from '../ui/RailSection';
 import { copyAt, copyFmt } from '../ui/copyText';
 import { NO_FILTER, vetFilterSearch } from '../vet/filters';
-import { sortVets } from '../vet/order';
-import VetCard from '../vet/VetCard';
 import BundleCard from './BundleCard';
 import FeedCard, { FEED_HOME_NOTE_ID, FeedNote, feedCheckedLine } from './FeedCard';
+import HomeSearch from './HomeSearch';
 import ProductCard from './ProductCard';
+import TipList from './TipList';
+import type { CapturedTip } from './tipsCapture';
 
 export type NowState = 'neutral' | 'first' | 'check' | 'ready' | 'later';
 const STATE_OF: Record<ItemState, NowState> = { READY: 'ready', FIRST: 'first', CHECK: 'check', LATER: 'later' };
-/** 홈 B 병원 레일 상한(서버 TYPE_VETS_MAX 와 같은 값 — ws-data 가 이미 ≤20). */
-const MAX_VETS = 20;
+
+/** S8(05 spec §3.1, D-S3): 홈 세트 카드 = SET_TIERS 순(추천 → 가성비), USED_MIX 제외. 서버 type.ts homeSetBundles 와 같은 규칙. */
+export function homeSetBundles<B extends { tier: string }>(bundles: readonly B[]): B[] {
+  return SET_TIERS.flatMap((tier) => bundles.filter((b) => b.tier === tier));
+}
 
 // 사진(359 단계 5, 감사 356r M2): 고정 id 0 — 요약 카드·규격 = type.photos.nowLead·spec, 항목 카드 = requirement.photo(ws-data, 프리렌더 type.ts 와 같은 값).
 
 export interface HomeBProps {
   page: WsPageData;
   type: PublicAnimalType;
+  /** S14 「참고 글」 — 같은 문서 프리렌더 목록에서 읽은 팁(home/tipsCapture). 생략·[] 이면 섹션 없음. */
+  tips?: readonly CapturedTip[];
   onOpenL1(): void;
   onOpenL2(): void;
   /** 저장 안내 텍스트 링크 → L8(진입점 1/2, 스펙33 §5.9). */
   onOpenL8(): void;
 }
 
-/** 동물 컨텍스트가 있으면 /vet 에 그 동물 필터(VetPage 가 읽는 ?treats=)를 싣는다 — 최초 진입 시에만 적용, 이후는 병원 페이지가 소유. */
+/** /vet?treats= 링크(호출부 호환용 — S8 이후 홈 B 는 쓰지 않는다: S15 /vet 은 쿼리를 읽지 않는 지도 검색 페이지). */
 export function vetHrefFor(typeId: string): string {
   return `/vet${vetFilterSearch({ ...NO_FILTER, treats: typeId })}`;
 }
@@ -120,9 +126,8 @@ function NowLink({ row, state, href }: { row: ChecklistRow; state: NowState; hre
   );
 }
 
-export default function HomeB({ page, type, onOpenL1, onOpenL2, onOpenL8 }: HomeBProps) {
+export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpenL8 }: HomeBProps) {
   const { setup } = useSetup(type.id);
-  const vetHref = vetHrefFor(type.id);
   const selection = useAnimalSelection(page.data.types);
   const answered = setup !== null && setup.answeredAt !== null;
 
@@ -168,11 +173,9 @@ export default function HomeB({ page, type, onOpenL1, onOpenL2, onOpenL8 }: Home
   const linked = useSaveLinked();
 
   // 처음 준비한다면 · 기준에 맞는 준비물 · 병원 — ws-data 그대로(서버 노출 판정·순서, 재정렬·재판정 0).
-  const bundles = page.data.bundles;
+  const bundles = useMemo(() => homeSetBundles(page.data.bundles), [page.data.bundles]);
   const ownedIds = new Set(setup?.owned ?? []);
   const products = page.data.products;
-  const vets = useMemo(() => sortVets(page.data.vets).slice(0, MAX_VETS), [page.data.vets]); // /vet 과 같은 순서(vet/order.ts 단일 출처).
-  const typeNames = useMemo(() => new Map(page.data.types.map((t) => [t.id, t.displayName] as const)), [page.data.types]);
   const itemOf = (supplyItemId: string) => reqs.find((r) => r.supplyItemId === supplyItemId)?.item;
   // 362 N10(D-2·D-7): 피드 변형 문서의 홈 레일 카드 — 운영자 카드 전부 뒤, ws-data data.feed.rail 순서 그대로(pageData isWsFeedData 검사 통과분).
   //   일반 참고 정보 종은 0장, 노출 요구사항 밖·FOOD/HEALTH 품목 카드는 그리지 않는다(서버 selectFeedRows 와 같은 규칙 — 방어 심화).
@@ -225,7 +228,22 @@ export default function HomeB({ page, type, onOpenL1, onOpenL2, onOpenL8 }: Home
         <a className="ws-context-change" data-ws-action="change-animal" href={PICK_PATH} aria-label={COPY.nav.changeFriend} onClick={pickLinkClick(onOpenL1)}>
           {COPY.homeB.change}
         </a>
+        <HomeSearch />
       </section>
+
+      {/* 처음 준비한다면 — S8: 세트 카드(SET_TIERS 노출 구성안만, 0 이면 섹션 없음), 카드 → 세트 상세, 카드 노출 시 bundle_viewed */}
+      {bundles.length > 0 ? (
+        <RailSection id="bundles" kind="bundle" tone="home" title={COPY.homeB.bundlesTitle} prevLabel={prev} nextLabel={next}>
+          {bundles.map((b) => (
+            <BundleCard
+              key={b.id}
+              bundle={b}
+              href={encodeURI(`/${type.slug}/setup/${b.id}`)}
+              remainingCount={answered && ownedIds.size > 0 ? b.itemIds.filter((id) => !ownedIds.has(id)).length : null}
+            />
+          ))}
+        </RailSection>
+      ) : null}
 
       {/* 지금 필요한 것 — 채운 CTA 는 이 페이지에 하나(요약 카드) */}
       <section className="ws-home-sec ws-now" data-ws-section="now" data-ws-answered={answered ? '1' : '0'} aria-labelledby="ws-sec-now-title">
@@ -289,27 +307,6 @@ export default function HomeB({ page, type, onOpenL1, onOpenL2, onOpenL8 }: Home
             })}
           </ul>
         </section>
-      ) : null}
-
-      {/* 처음 준비한다면 — 노출 구성안만(0 이면 섹션 없음), 카드 노출 시 bundle_viewed, 아래 링크 → /setup */}
-      {bundles.length > 0 ? (
-        <RailSection
-          id="bundles"
-          kind="bundle"
-          tone="home"
-          title={COPY.homeB.bundlesTitle}
-          foot={{ label: COPY.setup.detailLink, href: encodeURI(`/${type.slug}/setup`) }}
-          prevLabel={prev}
-          nextLabel={next}
-        >
-          {bundles.map((b) => (
-            <BundleCard
-              key={b.id}
-              bundle={b}
-              remainingCount={answered && ownedIds.size > 0 ? b.itemIds.filter((id) => !ownedIds.has(id)).length : null}
-            />
-          ))}
-        </RailSection>
       ) : null}
 
       {/* {용품} 규격 확인 — 엔진 minSpecFigure(규칙 값 그대로), 숫자 규칙 없으면 섹션 없음 */}
@@ -396,31 +393,17 @@ export default function HomeB({ page, type, onOpenL1, onOpenL2, onOpenL8 }: Home
         </RailSection>
       ) : null}
 
-      {/* 병원 — ws-data.vets(서버가 treats∋타입·노출 병원 ≤20 으로 거름, SLOT 0) 카드 레일 + /vet(?treats=). 0 이면 빈 안내 + 링크(허구 병원 0) */}
-      {vets.length > 0 ? (
-        <RailSection
-          id="vet"
-          kind="vet"
-          tone="home"
-          title={vetTitle}
-          lead={[COPY.homeB.vetLead, COPY.homeB.vetAsk]}
-          foot={{ label: COPY.homeB.vetLink, href: vetHref }}
-          prevLabel={prev}
-          nextLabel={next}
-        >
-          {vets.map((v) => (
-            <VetCard key={v.id} vet={v} typeNames={typeNames} />
-          ))}
-        </RailSection>
-      ) : (
-        <section className="ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">
-          <SectionHead id="ws-sec-vet-title" title={vetTitle} lead={COPY.homeB.vetEmpty} />
-          <a className="ws-home-link" href={vetHref}>
-            {COPY.homeB.vetLink}
-            <Arrow />
-          </a>
-        </section>
-      )}
+      {/* S14 참고 글(05 §3.7) — 몰 레일 뒤·병원 앞(서버 typeMain 과 같은 자리). 0 건이면 섹션 없음 */}
+      <TipList slug={type.slug} tips={tips} reqs={reqs} />
+
+      {/* 병원 — S8 정리: /vet(시·군·구 → 네이버 지도 검색, S15) 안내 한 줄 + 링크. 병원 카드 레일 없음(ws-data vets 는 보존) */}
+      <section className="ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">
+        <SectionHead id="ws-sec-vet-title" title={vetTitle} lead={COPY.vet.searchLead} />
+        <a className="ws-home-link" href="/vet">
+          {COPY.homeB.vetLink}
+          <Arrow />
+        </a>
+      </section>
 
       {/* 저장 안내 — /save 는 텍스트 링크(L8) */}
       <section className="ws-home-sec ws-save-sec" data-ws-section="save" aria-labelledby="ws-save-title">

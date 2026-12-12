@@ -20,11 +20,15 @@ export type NavCurrent = 'home' | 'supplies' | 'vet' | null;
 
 /** 현재 메뉴(프리렌더 navCurrent 와 같은 표). */
 export function navCurrentFor(kind: RouteKind): NavCurrent {
+  // S7: 세트 상세·구매 목록·공용 리스트는 동물 홈 하위(서버 pages/common.ts navCurrent 와 같은 표). /search 는 null.
   switch (kind) {
     case 'HOME':
     case 'FAMILY':
     case 'TYPE':
     case 'SETUP':
+    case 'SET_DETAIL':
+    case 'SET_BUY':
+    case 'ITEM_LIST':
       return 'home';
     case 'SUPPLIES':
     case 'SUPPLY_ITEM':
