@@ -4,6 +4,9 @@
 
 export type LinkFormName = 'COUPANG_A' | 'ALIEXPRESS_SELECT';
 
+/** strictOffer 면제 기존 3몰. */
+const LEGACY_SHOP_IDS: readonly string[] = ['COUPANG', 'NAVER', 'ALIEXPRESS'];
+
 export interface ShopConfig {
   shopId: string;
   displayNameKo: string;
@@ -200,6 +203,9 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
       if (!discOk) errors.push(`${w}: feed.enabled 이면 disclosure 승인 필드(approvedBy·approvedAt 포함)가 모두 있어야 함`);
       if (!firstOk) errors.push(`${w}: feed.enabled 이면 firstOn(몰별 첫 ON 승인)이 있어야 함 — 문구 승인만으로는 통과 불가`);
     }
+
+    // 신규 몰은 strictOffer=true 필수 — 기존 3몰만 예외(12/12 총괄 14:2x).
+    if (typeof shopId === 'string' && !LEGACY_SHOP_IDS.includes(shopId) && raw.strictOffer !== true) errors.push(`${w}: 신규 몰("${shopId}")은 strictOffer=true 필수(기존 COUPANG·NAVER·ALIEXPRESS 만 예외)`);
 
     // 엄격 offer 몰: offer.enabled=true 이면 feed 와 무관하게 고지 승인 + 몰별 첫 ON 승인 필수(12/12 총괄 14:2x 결정).
     if (raw.strictOffer === true && offerEnabled) {

@@ -5,6 +5,7 @@ import { hostBindingDigestInput, validateShopsConfig } from '../shops/shops-sche
 
 const shop = (id: string, host: string, file: string) => ({
   shopId: id,
+  strictOffer: true, // 신규 몰(비 기존 3몰)은 필수
   displayNameKo: '시험몰',
   buttonLabelKo: '시험몰에서 보기',
   offer: { enabled: false, hosts: [host], requirePath: true },
@@ -36,12 +37,12 @@ describe('shops-schema', () => {
           'TESTA|feed|COUPANG_A|a.json',
           'TESTA|offer|a.example.com',
           'TESTA|shop',
-          'TESTA|strictOffer|false',
+          'TESTA|strictOffer|true',
           'TESTB|feedImage|img.b.example.org',
           'TESTB|feed|COUPANG_A|b.json',
           'TESTB|offer|b.example.org',
           'TESTB|shop',
-          'TESTB|strictOffer|false',
+          'TESTB|strictOffer|true',
         ].join('\n'),
       );
   });
@@ -76,7 +77,7 @@ describe('shops-schema', () => {
     s.disclosure = null;
     const r = validateShopsConfig(cfg(s));
     expect(r.ok).toBe(true);
-    if (r.ok) expect(hostBindingDigestInput(r.shops)).toBe(['TESTA|feed|null', 'TESTA|offer|a.example.com', 'TESTA|shop', 'TESTA|strictOffer|false'].join('\n'));
+    if (r.ok) expect(hostBindingDigestInput(r.shops)).toBe(['TESTA|feed|null', 'TESTA|offer|a.example.com', 'TESTA|shop', 'TESTA|strictOffer|true'].join('\n'));
   });
   it('offer 만 있는 NAVER 모양(호스트 2개, offer.enabled=true, 승인 없음) 통과', () => {
     const s: any = {
@@ -92,11 +93,15 @@ describe('shops-schema', () => {
   });
   it('feed.enabled=false 이면 firstOn null·미승인 고지로 통과', () => {
     const s: any = base();
+    s.shopId = 'COUPANG'; // 기존 몰(strictOffer 면제)의 동작
+    delete s.strictOffer;
     s.offer.enabled = true;
     expect(validateShopsConfig(cfg(s)).ok).toBe(true);
   });
   it('feed null 이면 enabled 관련 거부 없음(offer.enabled=true, firstOn null)', () => {
     const s: any = base();
+    s.shopId = 'COUPANG';
+    delete s.strictOffer;
     s.feed = null;
     s.offer.enabled = true;
     const r = validateShopsConfig(cfg(s));
@@ -185,8 +190,10 @@ describe('strictOffer 몰', () => {
     expect(r.ok).toBe(true);
   });
   it('strictOffer false·없음이면 offer.enabled=true 가 승인 없이 통과(기존 몰 동작)', () => {
-    expect(validateShopsConfig(strict((s) => ((s.strictOffer = false), (s.offer.enabled = true)))).ok).toBe(true);
+    expect(validateShopsConfig(strict((s) => ((s.shopId = 'NAVER'), (s.strictOffer = false), (s.offer.enabled = true)))).ok).toBe(true);
     const s: any = base();
+    s.shopId = 'NAVER';
+    delete s.strictOffer;
     s.offer.enabled = true;
     expect(validateShopsConfig(cfg(s)).ok).toBe(true);
   });

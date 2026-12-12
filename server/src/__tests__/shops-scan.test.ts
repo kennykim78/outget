@@ -209,6 +209,7 @@ describe('C10-AFF-SHOPS 기본 승인 해시로 대응 변경 거부', () => {
       withDefault((d) =>
         d.shops.push({
           shopId: 'NEWSHOP',
+          strictOffer: true,
           displayNameKo: '새',
           buttonLabelKo: '새',
           offer: { enabled: false, hosts: [], requirePath: true },
@@ -244,7 +245,6 @@ describe('C10-AFF-SHOPS TEMU(둘째 몰, offer 꺼짐)', () => {
 });
 
 describe('C10-AFF-SHOPS strictOffer(TEMU)', () => {
-  const hashFail = (p: string[]) => expect(p.some((m) => m.includes('해시 불일치'))).toBe(true);
   const withDefault = (f: (d: Doc) => void): string[] => {
     const d = real();
     f(d);
@@ -278,8 +278,74 @@ describe('C10-AFF-SHOPS strictOffer(TEMU)', () => {
     expect(validateShopsConfig(a).ok).toBe(true);
     expect(aff.shopsProblems(JSON.stringify(a), digestOf(a))).toEqual([]);
   });
-  it('strictOffer 를 지우면 해시 FAIL', () => hashFail(withDefault((d) => delete tm(d).strictOffer)));
-  it('strictOffer 를 false 로 바꾸면 해시 FAIL', () => hashFail(withDefault((d) => (tm(d).strictOffer = false))));
+  const newShopMsg = (p: string[]) => expect(p.some((m) => m.includes('신규 몰'))).toBe(true);
+  it('TEMU strictOffer 를 지우면 신규 몰 규칙 거부(TS·mjs)', () => {
+    const d = real();
+    delete tm(d).strictOffer;
+    newShopMsg(aff.shopsProblems(JSON.stringify(d), digestOf(d)));
+    expect(validateShopsConfig(d).ok).toBe(false);
+  });
+  it('TEMU strictOffer=false 명시도 신규 몰 규칙 거부(TS·mjs)', () => {
+    const d = real();
+    tm(d).strictOffer = false;
+    newShopMsg(aff.shopsProblems(JSON.stringify(d), digestOf(d)));
+    expect(validateShopsConfig(d).ok).toBe(false);
+  });
+  it('strictOffer 변경은 어떻게든 통과 못 함(해시 또는 신규 몰 규칙)', () => {
+    expect(withDefault((d) => delete tm(d).strictOffer).length).toBeGreaterThan(0);
+    expect(withDefault((d) => (tm(d).strictOffer = false)).length).toBeGreaterThan(0);
+  });
+  it('새 몰(NEWSHOP) 추가 시 strictOffer 없으면 거부, true 면 통과', () => {
+    const mk = (strict: boolean | undefined) => {
+      const d = real();
+      const n = JSON.parse(JSON.stringify(tm(d)));
+      n.shopId = 'NEWSHOP';
+      n.offer.hosts = ['www.newshop.com'];
+      if (strict === undefined) delete n.strictOffer;
+      else n.strictOffer = strict;
+      d.shops.push(n);
+      return d;
+    };
+    for (const v of [undefined, false] as const) {
+      const d = mk(v);
+      newShopMsg(aff.shopsProblems(JSON.stringify(d), digestOf(d)));
+      expect(validateShopsConfig(d).ok).toBe(false);
+    }
+    const ok = mk(true);
+    expect(aff.shopsProblems(JSON.stringify(ok), digestOf(ok))).toEqual([]);
+    expect(validateShopsConfig(ok).ok).toBe(true);
+  });
+  describe('strictOffer ON 문서 필드 하나씩 누락·변형 — TS·mjs 판정 일치', () => {
+    const fullOn = (): Doc => {
+      const d = real();
+      const t = tm(d);
+      t.offer.enabled = true;
+      t.disclosure = { ko: '고지', source: '약관', checkedAt: '2026-12-12', approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+      t.firstOn = { approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+      return d;
+    };
+    const cases: Array<[string, (t: any) => void]> = [];
+    for (const k of ['ko', 'source', 'checkedAt', 'approvedBy', 'approvedAt'])
+      for (const [n, v] of [['빈 문자열', ''], ['공백', '  '], ['비문자열', 7], ['null', null]] as const)
+        cases.push([`disclosure.${k}=${n}`, (t) => (t.disclosure[k] = v)]);
+    for (const k of ['checkedAt', 'approvedAt']) for (const v of ['2026-13-40', '2026-02-30', '12/12/2026']) cases.push([`disclosure.${k}=${v}`, (t) => (t.disclosure[k] = v)]);
+    for (const k of ['approvedBy', 'approvedAt'])
+      for (const [n, v] of [['빈 문자열', ''], ['공백', '  '], ['비문자열', 7], ['잘못된 날짜', '2026-02-30']] as const)
+        if (!(k === 'approvedBy' && n === '잘못된 날짜')) cases.push([`firstOn.${k}=${n}`, (t) => (t.firstOn[k] = v)]);
+    cases.push(['disclosure=null', (t) => (t.disclosure = null)], ['firstOn=null', (t) => (t.firstOn = null)]);
+    it('기준 문서는 통과', () => {
+      const d = fullOn();
+      expect(aff.shopsProblems(JSON.stringify(d), digestOf(d))).toEqual([]);
+      expect(validateShopsConfig(d).ok).toBe(true);
+    });
+    for (const [name, f] of cases)
+      it(`${name} 거부`, () => {
+        const d = fullOn();
+        f(tm(d));
+        expect(aff.shopsProblems(JSON.stringify(d), digestOf(d)).length).toBeGreaterThan(0);
+        expect(validateShopsConfig(d).ok).toBe(false);
+      });
+  });
   it('기존 몰에 strictOffer=true 를 붙이면 정규 문자열이 달라지고(해시 변경) 승인 없는 offer 는 구조 거부', () => {
     const d = real();
     d.shops[0].strictOffer = true;

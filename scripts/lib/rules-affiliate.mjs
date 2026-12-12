@@ -1474,6 +1474,8 @@ const SHOP_FILE_RE = /^[a-z0-9][a-z0-9._-]*\.json$/;
 const SHOP_ID_RE = /^[A-Z0-9_]{2,20}$/;
 const SHOP_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const SHOP_TLD_RE = /^[a-z]{2,24}$/;
+/** strictOffer 면제(기존 승인 설계) 3몰. 이 밖의 몰은 strictOffer=true 필수(명시 false·누락 모두 거부) — 총괄 12/12 14:2x 「새로 붙는 몰」. */
+const LEGACY_SHOP_IDS = ['COUPANG', 'NAVER', 'ALIEXPRESS'];
 const SHOP_LINK_FORMS = ['COUPANG_A', 'ALIEXPRESS_SELECT'];
 export function isShopHost(h) {
   if (typeof h !== 'string' || h.length === 0 || h.length > 253) return false;
@@ -1611,6 +1613,7 @@ export function shopsProblems(rawText, approvedDigest = APPROVED_SHOP_HOST_DIGES
         firstOk = nonEmpty(f.approvedBy) && realDate(f.approvedAt);
       }
     }
+    if (typeof s.shopId === 'string' && !LEGACY_SHOP_IDS.includes(s.shopId) && s.strictOffer !== true) bad.push(`${w}: 신규 몰(${L(s.shopId)})은 strictOffer=true 필수(기존 COUPANG·NAVER·ALIEXPRESS 만 예외)`);
     if (s.strictOffer === true && isObj(s.offer) && s.offer.enabled === true) {
       if (!discOk) bad.push(`${w}: strictOffer 몰은 offer.enabled 이면 disclosure 승인 필드(checkedAt·approvedBy·approvedAt 포함)가 모두 있어야 함`);
       if (!firstOk) bad.push(`${w}: strictOffer 몰은 offer.enabled 이면 firstOn(몰별 첫 ON 승인)이 있어야 함`);
