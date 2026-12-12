@@ -1464,8 +1464,8 @@ function checkFeedFiles(root, add, bw) {
 // ── C10-AFF-SHOPS — 제휴처 설정(server/affiliate/affiliate-shops.json) 독립 검증(TS 검증기 import 0) ──────
 export const SHOPS_FILE = 'server/affiliate/affiliate-shops.json';
 const SHOPS_ANCHOR = 'server/src/shops/shops-schema.ts';
-// 실제 저장소에만 있는 파일(축소 픽스처는 엔진·서버 진입점을 흉내 내므로 앵커로 쓰지 않는다).
-const SHOPS_REPO_ANCHORS = ['Dockerfile'];
+// 실제 저장소에만 있는 파일 — 어느 하나라도 있으면 운영 트리(OR). 축소 픽스처가 만드는 엔진·서버 진입점·Dockerfile(C7 시험)은 앵커로 쓰지 않는다. Codex 12/12 발견 1.
+const SHOPS_REPO_ANCHORS = ['scripts/prerender.mjs', '.github/workflows/ci.yml'];
 /** 승인된 대응(몰 존재·feed 존재/linkForm/file·offer·feedImage 호스트 정렬 문자열)의 sha256. 변경은 총괄 승인 후 사람이 손으로만 갱신한다(자동 갱신 코드 없음).
  *  상수 갱신 근거: 형식 확장(Codex 발견 1). 2026-12-12 테무(TEMU, www.temu.com, offer 꺼짐·피드 없음) 몰 추가 — 총괄 지시로 사람이 손으로 갱신. */
 export const APPROVED_SHOP_HOST_DIGEST = 'cc88dd5fc880a8b11cdc22f3f2ba5576456d442c5f972d9d081c290a81fca373';

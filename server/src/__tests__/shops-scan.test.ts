@@ -50,7 +50,8 @@ function tree(files: Record<string, string>, anchor = true, schema = anchor): st
   if (anchor) {
     mkdirSync(join(root, 'server', 'src'), { recursive: true });
     writeFileSync(join(root, 'server', 'src', 'index.ts'), '// anchor\n');
-    writeFileSync(join(root, 'Dockerfile'), '# anchor\n');
+    mkdirSync(join(root, 'scripts'), { recursive: true });
+    writeFileSync(join(root, 'scripts', 'prerender.mjs'), '// anchor\n');
   }
   if (schema) {
     mkdirSync(join(root, 'server', 'src', 'shops'), { recursive: true });
@@ -153,8 +154,11 @@ describe('트리 검사 — 맵 검사 제외·누락', () => {
     const r = scan(tree({ [aff.SHOPS_FILE]: REAL }, true, false));
     expect(r.some((x) => x.msg.includes('검증기 파일이 없다'))).toBe(true);
   });
-  it('Dockerfile 앵커만 있어도 필수(엔진·서버 진입점은 픽스처가 흉내 내므로 앵커 아님)', () => {
-    const root = tree({ Dockerfile: '# d\n' }, false, false);
+  it('prerender.mjs·ci.yml 앵커만 있어도 필수, Dockerfile 만으로는 앵커 아님(C7 픽스처가 만든다)', () => {
+    const root = tree({ 'scripts/prerender.mjs': '// p\n' }, false, false);
+    const ci = tree({ '.github/workflows/ci.yml': 'a: 1\n' }, false, false);
+    expect(scan(ci).filter((x) => x.rule === 'C10-AFF-SHOPS').length).toBe(2);
+    expect(scan(tree({ Dockerfile: '# d\n' }, false, false)).filter((x) => x.rule === 'C10-AFF-SHOPS').length).toBe(0);
     expect(scan(root).filter((x) => x.rule === 'C10-AFF-SHOPS').length).toBe(2);
   });
   it('앵커 없는 축소 트리는 무관', () => {
