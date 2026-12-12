@@ -1467,8 +1467,9 @@ const SHOPS_ANCHOR = 'server/src/shops/shops-schema.ts';
 // 실제 저장소에만 있는 파일 — 어느 하나라도 있으면 운영 트리(OR). 축소 픽스처가 만드는 엔진·서버 진입점·Dockerfile(C7 시험)은 앵커로 쓰지 않는다. Codex 12/12 발견 1.
 const SHOPS_REPO_ANCHORS = ['scripts/prerender.mjs', '.github/workflows/ci.yml'];
 /** 승인된 대응(몰 존재·feed 존재/linkForm/file·offer·feedImage 호스트 정렬 문자열)의 sha256. 변경은 총괄 승인 후 사람이 손으로만 갱신한다(자동 갱신 코드 없음).
+ *  2026-12-12 총괄 14:2x 결정: 몰별 strictOffer 줄(없음=false) 추가로 입력 형식 변경, TEMU strictOffer=true — 사람이 손으로 새 값 교체.
  *  상수 갱신 근거: 형식 확장(Codex 발견 1). 2026-12-12 테무(TEMU, www.temu.com, offer 꺼짐·피드 없음) 몰 추가 — 총괄 지시로 사람이 손으로 갱신. */
-export const APPROVED_SHOP_HOST_DIGEST = 'cc88dd5fc880a8b11cdc22f3f2ba5576456d442c5f972d9d081c290a81fca373';
+export const APPROVED_SHOP_HOST_DIGEST = '1b89223052494cbe6fae409ab83559beadb8abcbc18147dbe9ab768117f23fe2';
 const SHOP_FILE_RE = /^[a-z0-9][a-z0-9._-]*\.json$/;
 const SHOP_ID_RE = /^[A-Z0-9_]{2,20}$/;
 const SHOP_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -1505,6 +1506,7 @@ export function shopsDigestInput(doc) {
   const lines = [];
   for (const s of doc.shops) {
     lines.push(`${s.shopId}|shop`);
+    lines.push(`${s.shopId}|strictOffer|${s.strictOffer === true}`);
     lines.push(s.feed ? `${s.shopId}|feed|${s.feed.linkForm}|${s.feed.file}` : `${s.shopId}|feed|null`);
     for (const h of s.offer.hosts) lines.push(`${s.shopId}|offer|${h}`);
     if (s.feed) for (const h of s.feed.imageHosts) lines.push(`${s.shopId}|feedImage|${h}`);
@@ -1513,8 +1515,8 @@ export function shopsDigestInput(doc) {
   return lines.join('\n');
 }
 export const shopsDigest = (doc) => createHash('sha256').update(shopsDigestInput(doc), 'utf8').digest('hex');
-const exactKeys = (o, keys, where, bad) => {
-  for (const k of Object.keys(o)) if (!keys.includes(k)) bad.push(`${where}: 알 수 없는 키 ${L(k)}`);
+const exactKeys = (o, keys, where, bad, optional = []) => {
+  for (const k of Object.keys(o)) if (!keys.includes(k) && !optional.includes(k)) bad.push(`${where}: 알 수 없는 키 ${L(k)}`);
   for (const k of keys) if (!Object.hasOwn(o, k)) bad.push(`${where}: 키 ${k} 없음`);
 };
 /** 설정 원문 검사 — 문제 목록(빈 배열 = 통과). 해시 비교 포함. */
@@ -1542,7 +1544,8 @@ export function shopsProblems(rawText, approvedDigest = APPROVED_SHOP_HOST_DIGES
   doc.shops.forEach((s, i) => {
     const w = `shops[${i}]`;
     if (!isObj(s)) return bad.push(`${w}: 객체여야 함`);
-    exactKeys(s, ['shopId', 'displayNameKo', 'buttonLabelKo', 'offer', 'feed', 'disclosure', 'firstOn'], w, bad);
+    exactKeys(s, ['shopId', 'displayNameKo', 'buttonLabelKo', 'offer', 'feed', 'disclosure', 'firstOn'], w, bad, ['strictOffer']);
+    if (Object.hasOwn(s, 'strictOffer') && typeof s.strictOffer !== 'boolean') bad.push(`${w}.strictOffer: boolean`);
     if (typeof s.shopId !== 'string' || !SHOP_ID_RE.test(s.shopId)) bad.push(`${w}.shopId: 대문자 A-Z0-9_ 2~20자`);
     else if (ids.has(s.shopId)) bad.push(`${w}.shopId: 중복 ${L(s.shopId)}`);
     else ids.add(s.shopId);
@@ -1607,6 +1610,10 @@ export function shopsProblems(rawText, approvedDigest = APPROVED_SHOP_HOST_DIGES
         if (!realDate(f.approvedAt)) bad.push(`${w}.firstOn.approvedAt: YYYY-MM-DD`);
         firstOk = nonEmpty(f.approvedBy) && realDate(f.approvedAt);
       }
+    }
+    if (s.strictOffer === true && isObj(s.offer) && s.offer.enabled === true) {
+      if (!discOk) bad.push(`${w}: strictOffer 몰은 offer.enabled 이면 disclosure 승인 필드(checkedAt·approvedBy·approvedAt 포함)가 모두 있어야 함`);
+      if (!firstOk) bad.push(`${w}: strictOffer 몰은 offer.enabled 이면 firstOn(몰별 첫 ON 승인)이 있어야 함`);
     }
     if (feedOn) {
       if (!discOk) bad.push(`${w}: feed.enabled 이면 disclosure 승인 필드 전부 필요`);

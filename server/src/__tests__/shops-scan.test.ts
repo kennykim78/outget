@@ -243,6 +243,68 @@ describe('C10-AFF-SHOPS TEMU(둘째 몰, offer 꺼짐)', () => {
   it('TEMU 호스트가 다른 몰과 겹치면 거부', () => expect(mut((d) => d.shops[3].offer.hosts.push('www.coupang.com')).some((m) => m.includes('중복'))).toBe(true));
 });
 
+describe('C10-AFF-SHOPS strictOffer(TEMU)', () => {
+  const hashFail = (p: string[]) => expect(p.some((m) => m.includes('해시 불일치'))).toBe(true);
+  const withDefault = (f: (d: Doc) => void): string[] => {
+    const d = real();
+    f(d);
+    return aff.shopsProblems(JSON.stringify(d));
+  };
+  const tm = (d: Doc) => d.shops.find((s) => s.shopId === 'TEMU')!;
+  it('TEMU strictOffer=true, 기존 3몰은 키 없음', () => {
+    expect(tm(real()).strictOffer).toBe(true);
+    for (const s of real().shops.filter((x) => x.shopId !== 'TEMU')) expect(Object.hasOwn(s, 'strictOffer')).toBe(false);
+  });
+  it('TEMU offer.enabled=true 만 켜면 거부(구조 규칙)', () => {
+    const p = mut((d) => (tm(d).offer.enabled = true));
+    expect(p.some((m) => m.includes('strictOffer'))).toBe(true);
+  });
+  it('disclosure·firstOn 다 채우면 구조 통과(feed null 유지)', () => {
+    const p = mut((d) => {
+      const t = tm(d);
+      t.offer.enabled = true;
+      t.disclosure = { ko: '고지', source: '약관', checkedAt: '2026-12-12', approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+      t.firstOn = { approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+    });
+    expect(p).toEqual([]);
+  });
+  it('TS·mjs 판정 일치(켜기만 / 다 채움)', () => {
+    const a = real();
+    tm(a).offer.enabled = true;
+    expect(validateShopsConfig(a).ok).toBe(false);
+    expect(aff.shopsProblems(JSON.stringify(a), digestOf(a)).length).toBeGreaterThan(0);
+    tm(a).disclosure = { ko: '고지', source: '약관', checkedAt: '2026-12-12', approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+    tm(a).firstOn = { approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+    expect(validateShopsConfig(a).ok).toBe(true);
+    expect(aff.shopsProblems(JSON.stringify(a), digestOf(a))).toEqual([]);
+  });
+  it('strictOffer 를 지우면 해시 FAIL', () => hashFail(withDefault((d) => delete tm(d).strictOffer)));
+  it('strictOffer 를 false 로 바꾸면 해시 FAIL', () => hashFail(withDefault((d) => (tm(d).strictOffer = false))));
+  it('기존 몰에 strictOffer=true 를 붙이면 정규 문자열이 달라지고(해시 변경) 승인 없는 offer 는 구조 거부', () => {
+    const d = real();
+    d.shops[0].strictOffer = true;
+    expect(aff.shopsDigestInput(d)).not.toBe(aff.shopsDigestInput(real()));
+    expect(aff.shopsProblems(JSON.stringify(d)).length).toBeGreaterThan(0);
+  });
+  it('기존 몰 strictOffer=false 명시는 없음과 같은 정규 문자열', () => {
+    const a = real();
+    const b = real();
+    b.shops[0].strictOffer = false;
+    expect(aff.shopsDigestInput(b)).toBe(aff.shopsDigestInput(a));
+  });
+  it('기존 3몰 판정 불변: 원본 통과, offer.enabled 켠 상태 그대로 통과', () => {
+    expect(aff.shopsProblems(REAL)).toEqual([]);
+    for (const id of ['COUPANG', 'NAVER', 'ALIEXPRESS']) expect(real().shops.find((s) => s.shopId === id)!.offer.enabled).toBe(true);
+  });
+  for (const v of ['true', 1, null, 'yes'])
+    it(`비 boolean strictOffer ${JSON.stringify(v)} 거부`, () => {
+      expect(mut((d) => (tm(d).strictOffer = v)).some((m) => m.includes('strictOffer: boolean'))).toBe(true);
+      const d = real();
+      tm(d).strictOffer = v;
+      expect(validateShopsConfig(d).ok).toBe(false);
+    });
+});
+
 describe('C10-AFF-SHOPS 중복 키 원문', () => {
   const dupMsg = (p: string[]) => expect(p.some((m) => m.includes('중복 키'))).toBe(true);
   it('중복 version', () => dupMsg(aff.shopsProblems(REAL.replace('"version": 1,', '"version": 2, "version": 1,'))));

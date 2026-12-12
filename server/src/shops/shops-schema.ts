@@ -18,6 +18,8 @@ export interface ShopConfig {
   } | null;
   disclosure: { ko: string; source: string; checkedAt: string; approvedBy: string; approvedAt: string } | null;
   firstOn: { approvedBy: string; approvedAt: string } | null;
+  /** 엄격 offer 표시(없음=false). true 인 몰은 offer.enabled=true 이면 disclosure·firstOn 승인 필수. */
+  strictOffer?: boolean;
 }
 
 export type ShopsValidation =
@@ -55,8 +57,8 @@ export function isExactHost(h: unknown): h is string {
   return TLD_RE.test(labels[labels.length - 1]);
 }
 
-function checkKeys(o: Record<string, unknown>, allowed: string[], where: string, errors: string[]): void {
-  for (const k of Object.keys(o)) if (!allowed.includes(k)) errors.push(`${where}: 알 수 없는 키 "${k}"`);
+function checkKeys(o: Record<string, unknown>, allowed: string[], where: string, errors: string[], optional: string[] = []): void {
+  for (const k of Object.keys(o)) if (!allowed.includes(k) && !optional.includes(k)) errors.push(`${where}: 알 수 없는 키 "${k}"`);
   for (const k of allowed) if (!Object.hasOwn(o, k)) errors.push(`${where}: 키 "${k}" 없음`);
 }
 
@@ -108,7 +110,8 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
       return;
     }
     const before = errors.length;
-    checkKeys(raw, ['shopId', 'displayNameKo', 'buttonLabelKo', 'offer', 'feed', 'disclosure', 'firstOn'], w, errors);
+    checkKeys(raw, ['shopId', 'displayNameKo', 'buttonLabelKo', 'offer', 'feed', 'disclosure', 'firstOn'], w, errors, ['strictOffer']);
+    if (Object.hasOwn(raw, 'strictOffer') && typeof raw.strictOffer !== 'boolean') errors.push(`${w}.strictOffer: boolean`);
     const shopId = raw.shopId;
     if (typeof shopId !== 'string' || !SHOP_ID_RE.test(shopId)) errors.push(`${w}.shopId: 대문자 A-Z0-9_ 2~20자`);
     else if (seenIds.has(shopId)) errors.push(`${w}.shopId: 중복 "${shopId}"`);
@@ -124,12 +127,14 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
     };
 
     let feedEnabled = false;
+    let offerEnabled = false;
 
     const offer = raw.offer;
     if (!isObj(offer)) errors.push(`${w}.offer: 객체여야 함`);
     else {
       checkKeys(offer, ['enabled', 'hosts', 'requirePath'], `${w}.offer`, errors);
       if (typeof offer.enabled !== 'boolean') errors.push(`${w}.offer.enabled: boolean`);
+      else offerEnabled = offer.enabled;
       if (offer.requirePath !== true) errors.push(`${w}.offer.requirePath: true 로 고정`);
       for (const h of checkHosts(offer.hosts, `${w}.offer.hosts`, errors)) claim(h, 'offer', `${w}.offer.hosts`);
     }
@@ -196,6 +201,12 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
       if (!firstOk) errors.push(`${w}: feed.enabled 이면 firstOn(몰별 첫 ON 승인)이 있어야 함 — 문구 승인만으로는 통과 불가`);
     }
 
+    // 엄격 offer 몰: offer.enabled=true 이면 feed 와 무관하게 고지 승인 + 몰별 첫 ON 승인 필수(12/12 총괄 14:2x 결정).
+    if (raw.strictOffer === true && offerEnabled) {
+      if (!discOk) errors.push(`${w}: strictOffer 몰은 offer.enabled 이면 disclosure 승인 필드(checkedAt·approvedBy·approvedAt 포함)가 모두 있어야 함`);
+      if (!firstOk) errors.push(`${w}: strictOffer 몰은 offer.enabled 이면 firstOn(몰별 첫 ON 승인)이 있어야 함`);
+    }
+
     if (errors.length === before) shops.push(raw as unknown as ShopConfig);
   });
 
@@ -203,11 +214,12 @@ export function validateShopsConfig(input: unknown): ShopsValidation {
 }
 
 // 승인 해시 고정용 정규 문자열(해시 계산은 하지 않음). mjs shopsDigestInput 과 바이트 동일해야 한다.
-// 줄: `몰|shop`(몰 존재) · `몰|feed|null` 또는 `몰|feed|<linkForm>|<file>` · `몰|offer|호스트` · `몰|feedImage|호스트`. 정렬 후 \n 결합.
+// 줄: `몰|shop`(몰 존재) · `몰|strictOffer|true|false`(없음=false 로 정규화) · `몰|feed|null` 또는 `몰|feed|<linkForm>|<file>` · `몰|offer|호스트` · `몰|feedImage|호스트`. 정렬 후 \n 결합.
 export function hostBindingDigestInput(shops: ShopConfig[]): string {
   const lines: string[] = [];
   for (const s of shops) {
     lines.push(`${s.shopId}|shop`);
+    lines.push(`${s.shopId}|strictOffer|${s.strictOffer === true}`);
     lines.push(s.feed ? `${s.shopId}|feed|${s.feed.linkForm}|${s.feed.file}` : `${s.shopId}|feed|null`);
     for (const h of s.offer.hosts) lines.push(`${s.shopId}|offer|${h}`);
     if (s.feed) for (const h of s.feed.imageHosts) lines.push(`${s.shopId}|feedImage|${h}`);

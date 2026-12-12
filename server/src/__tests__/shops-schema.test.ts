@@ -36,10 +36,12 @@ describe('shops-schema', () => {
           'TESTA|feed|COUPANG_A|a.json',
           'TESTA|offer|a.example.com',
           'TESTA|shop',
+          'TESTA|strictOffer|false',
           'TESTB|feedImage|img.b.example.org',
           'TESTB|feed|COUPANG_A|b.json',
           'TESTB|offer|b.example.org',
           'TESTB|shop',
+          'TESTB|strictOffer|false',
         ].join('\n'),
       );
   });
@@ -74,7 +76,7 @@ describe('shops-schema', () => {
     s.disclosure = null;
     const r = validateShopsConfig(cfg(s));
     expect(r.ok).toBe(true);
-    if (r.ok) expect(hostBindingDigestInput(r.shops)).toBe(['TESTA|feed|null', 'TESTA|offer|a.example.com', 'TESTA|shop'].join('\n'));
+    if (r.ok) expect(hostBindingDigestInput(r.shops)).toBe(['TESTA|feed|null', 'TESTA|offer|a.example.com', 'TESTA|shop', 'TESTA|strictOffer|false'].join('\n'));
   });
   it('offer 만 있는 NAVER 모양(호스트 2개, offer.enabled=true, 승인 없음) 통과', () => {
     const s: any = {
@@ -140,6 +142,56 @@ describe('shops-schema', () => {
   it('정규식·미등록 linkForm 거부', () => {
     expect(errs(mut((s) => (s.feed.linkForm = '^https://a\\.com/.*$')))).toContain('linkForm');
     expect(errs(mut((s) => (s.feed.linkForm = 'OTHER')))).toContain('linkForm');
+  });
+});
+
+describe('strictOffer 몰', () => {
+  const strict = (f: (s: any) => void = () => {}) => {
+    const s: any = base();
+    s.feed = null;
+    s.disclosure = null;
+    s.strictOffer = true;
+    f(s);
+    return cfg(s);
+  };
+  it('offer 꺼짐이면 승인 없이 통과, 정규 문자열에 strictOffer|true', () => {
+    const r = validateShopsConfig(strict());
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(hostBindingDigestInput(r.shops)).toContain('TESTA|strictOffer|true');
+  });
+  it('offer.enabled=true 만 켜면 거부', () => {
+    const e = errs(strict((s) => (s.offer.enabled = true)));
+    expect(e).toContain('strictOffer');
+    expect(e).toContain('disclosure');
+    expect(e).toContain('firstOn');
+  });
+  it('disclosure 만 있고 firstOn 없으면 거부', () => {
+    const e = errs(
+      strict((s) => {
+        s.offer.enabled = true;
+        s.disclosure = { ko: '고지', source: '약관', checkedAt: '2026-12-12', approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+      }),
+    );
+    expect(e).toContain('firstOn');
+  });
+  it('disclosure·firstOn 다 채우면 통과(feed null)', () => {
+    const r = validateShopsConfig(
+      strict((s) => {
+        s.offer.enabled = true;
+        s.disclosure = { ko: '고지', source: '약관', checkedAt: '2026-12-12', approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+        s.firstOn = { approvedBy: 'Kenny', approvedAt: '2026-12-12' };
+      }),
+    );
+    expect(r.ok).toBe(true);
+  });
+  it('strictOffer false·없음이면 offer.enabled=true 가 승인 없이 통과(기존 몰 동작)', () => {
+    expect(validateShopsConfig(strict((s) => ((s.strictOffer = false), (s.offer.enabled = true)))).ok).toBe(true);
+    const s: any = base();
+    s.offer.enabled = true;
+    expect(validateShopsConfig(cfg(s)).ok).toBe(true);
+  });
+  it('비 boolean 거부', () => {
+    for (const v of ['true', 1, null, 'yes']) expect(errs(strict((s) => (s.strictOffer = v)))).toContain('strictOffer: boolean');
   });
 });
 
