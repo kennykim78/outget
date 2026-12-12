@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- 변이 시험용 느슨한 문서 형 */
 // C10-AFF-SHOPS(mjs 독립 구현) — TS 검증기와 같은 판정·같은 정규 문자열·해시 고정·맵 검사 제외.
 import { afterAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -49,6 +50,7 @@ function tree(files: Record<string, string>, anchor = true, schema = anchor): st
   if (anchor) {
     mkdirSync(join(root, 'server', 'src'), { recursive: true });
     writeFileSync(join(root, 'server', 'src', 'index.ts'), '// anchor\n');
+    writeFileSync(join(root, 'Dockerfile'), '# anchor\n');
   }
   if (schema) {
     mkdirSync(join(root, 'server', 'src', 'shops'), { recursive: true });
@@ -151,8 +153,8 @@ describe('트리 검사 — 맵 검사 제외·누락', () => {
     const r = scan(tree({ [aff.SHOPS_FILE]: REAL }, true, false));
     expect(r.some((x) => x.msg.includes('검증기 파일이 없다'))).toBe(true);
   });
-  it('엔진 앵커(server/src/engine/index.ts)만 있어도 필수', () => {
-    const root = tree({ 'server/src/engine/index.ts': '// e\n' }, false, false);
+  it('Dockerfile 앵커만 있어도 필수(엔진·서버 진입점은 픽스처가 흉내 내므로 앵커 아님)', () => {
+    const root = tree({ Dockerfile: '# d\n' }, false, false);
     expect(scan(root).filter((x) => x.rule === 'C10-AFF-SHOPS').length).toBe(2);
   });
   it('앵커 없는 축소 트리는 무관', () => {

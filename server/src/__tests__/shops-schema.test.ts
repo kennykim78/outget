@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- 변이 시험용 느슨한 문서 형 */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { hostBindingDigestInput, validateShopsConfig } from '../shops/shops-schema.js';

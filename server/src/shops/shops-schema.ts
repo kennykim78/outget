@@ -66,7 +66,7 @@ function nonEmptyStr(v: unknown): v is string {
 
 function checkFile(f: unknown): string | null {
   if (typeof f !== 'string' || f.length === 0) return '문자열이어야 함';
-  if (/[\/\\]/.test(f)) return '경로 구분자 금지';
+  if (/[/\\]/.test(f)) return '경로 구분자 금지';
   if (f.includes('..')) return '".." 금지';
   if (/^[A-Za-z]:/.test(f)) return '드라이브 경로 금지';
   if (f.startsWith('.') || /[\s\0:]/.test(f)) return '허용되지 않는 문자';
