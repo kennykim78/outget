@@ -43,8 +43,21 @@ export interface SetPickRec {
 
 // ── 운영자 판매처 링크(D3) ─────────────────────────────────────
 /** 판매처(운영자가 직접 확인해 입력 — 자동 수집 0, 불변식 1). */
-export const OFFER_SHOPS = Object.freeze(['COUPANG', 'NAVER', 'ALIEXPRESS'] as const);
+export const OFFER_SHOPS = Object.freeze(['COUPANG', 'NAVER', 'ALIEXPRESS', 'TEMU'] as const);
 export type OfferShop = (typeof OFFER_SHOPS)[number];
+
+/**
+ * 설정(server/affiliate/affiliate-shops.json) 승인이 있어야만 화면·프리렌더에 나오는 판매처(strictOffer 몰).
+ *   시드 형식 검증(offerUrlProblem)은 통과해도, 켜진 몰 집합(enabledOfferShops — 로더가 계산해 인자로 넘김)에 없으면 조용히 숨긴다(fail-closed).
+ *   기존 3몰은 항상 표시(동작 불변).
+ */
+export const GATED_OFFER_SHOPS: readonly OfferShop[] = Object.freeze(['TEMU'] as const);
+
+/** 이 판매처의 offer 를 지금 보여도 되는가. 게이트 몰은 enabled 에 있을 때만. */
+export function offerShopShown(shop: OfferShop, enabled: readonly string[] | undefined): boolean {
+  if (!GATED_OFFER_SHOPS.includes(shop)) return true;
+  return Array.isArray(enabled) && enabled.includes(shop);
+}
 
 /**
  *   상품 페이지 호스트만 — 제휴 리디렉터·단축 링크·검색 결과는 받지 않는다(제휴 링크는 PROVIDERS 경로, C10-AFF-HOST).
@@ -54,6 +67,7 @@ export const OFFER_HOSTS: Readonly<Record<OfferShop, readonly string[]>> = Objec
   COUPANG: Object.freeze(['www.coupang.com']),
   NAVER: Object.freeze(['smartstore.naver.com', 'brand.naver.com']),
   ALIEXPRESS: Object.freeze(['ko.aliexpress.com', 'www.aliexpress.com']),
+  TEMU: Object.freeze(['www.temu.com']),
 });
 
 /** 가격 상한(원) — 오타 방어(형식 검사용, 표시·정렬 입력 아님). */

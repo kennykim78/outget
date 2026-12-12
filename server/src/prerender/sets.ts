@@ -34,7 +34,7 @@ export const listKey = (typeId: string, itemId: string): string => `${typeId}|${
  * 타입마다 SET_TIERS 순(추천 → 가성비, D-S3) 노출 구성안의 상세 모델 + 요구사항마다 공용 리스트 CURATED 행.
  *   picks 는 validate(SP00~SP08) 통과분(cli.ts setPicksOf). 엔진이 형식·AI_DRAFT·중복을 다시 본다(fail-closed).
  */
-export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'>, asOf: string, picks: readonly SetPickRec[]): SiteSets {
+export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'>, asOf: string, picks: readonly SetPickRec[], enabledOfferShops: readonly string[] = []): SiteSets {
   const sets = new Map<string, SetModel[]>();
   const lists = new Map<string, SetProductView[]>();
   const recOf = new Map<string, CuratedProductRec>(seed.curatedProducts.map((p) => [p.id, p]));
@@ -53,6 +53,7 @@ export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'
           asOf,
           buildAtMs: 0, // feed null — 피드 판정을 부르지 않는다
           isTitleBanned: () => true,
+          enabledOfferShops,
         });
         if (view) out.push({ bundle: b, view, hasPicks: picks.some((p) => p !== null && typeof p === 'object' && p.bundleId === b.id) });
       }
@@ -61,7 +62,7 @@ export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'
     for (const r of t.requirements) {
       const rows = r.products.flatMap((p) => {
         const rec = recOf.get(p.id);
-        return rec ? [curatedProductView(rec, p.verdict, asOf)] : [];
+        return rec ? [curatedProductView(rec, p.verdict, asOf, enabledOfferShops)] : [];
       });
       lists.set(listKey(t.id, r.item.id), rows);
     }

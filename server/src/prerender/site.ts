@@ -80,6 +80,11 @@ export interface BuildSiteOptions {
    *   구매 목록 라우트 0(서명 전). 세트 화면은 피드 없이 그린다(피드 변형 0 — 가정, 보고서 참조).
    */
   setPicks?: readonly SetPickRec[];
+  /**
+   * 승인 완비로 켜진 게이트 판매처(TEMU 등)와 고지 문안(cli.ts 가 shops/offer-shops.ts loadEnabledOfferShops 로 계산).
+   *   없음 = 전부 꺼짐 — 시드 offers 에 게이트 몰이 있어도 숨기고 고지 DOM 도 0(산출물 바이트 불변).
+   */
+  enabledOfferShops?: { shops: readonly string[]; disclosures: Readonly<Record<string, string>> };
 }
 
 /** 294: /privacy 비노출 빌드의 #root 표식 — 클라이언트(client/src/app/privacyPage.ts)가 푸터·L8 처리방침 링크를 숨긴다. */
@@ -246,7 +251,16 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
   const origin = normalizeOrigin(opts.origin);
   const siteIndexable = opts.indexable === true;
   const model = projectSite(seed, opts.asOf, opts.affiliate);
-  const ss = projectSets(seed, model, opts.asOf, opts.setPicks ?? []);
+  const enabledShops = opts.enabledOfferShops?.shops ?? [];
+  const ss = projectSets(seed, model, opts.asOf, opts.setPicks ?? [], enabledShops);
+  if (enabledShops.length > 0) {
+    const notes: Record<string, string> = {};
+    for (const id of enabledShops) {
+      const ko = opts.enabledOfferShops?.disclosures[id];
+      if (ko) notes[id] = ko; // 고지 문안 없는 몰은 링크도 못 보이게 하려면 엔진 쪽 enabled 에서 빠져야 한다 — 로더가 둘을 같이 채운다
+    }
+    model.shopNotes = notes;
+  }
   model.sets = ss.sets;
   model.lists = ss.lists;
   const policy = opts.privacyPolicy ?? PRIVACY_POLICY;

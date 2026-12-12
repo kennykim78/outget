@@ -142,6 +142,7 @@ export const OFFER_HOSTS = Object.freeze({
   COUPANG: Object.freeze(['www.coupang.com']),
   NAVER: Object.freeze(['smartstore.naver.com', 'brand.naver.com']),
   ALIEXPRESS: Object.freeze(['ko.aliexpress.com', 'www.aliexpress.com']),
+  TEMU: Object.freeze(['www.temu.com']),
 });
 /** 판매처 링크 허용(독립 구현): https ∧ userinfo·포트 없음 ∧ 어느 판매처 허용 호스트 정확 일치 ∧ 경로 있음. */
 export function offerUrlAllowed(url) {

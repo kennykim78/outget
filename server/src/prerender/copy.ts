@@ -624,7 +624,7 @@ export const COPY = deepFreeze({
     fixtureBanner: sent('화면 시연용 예시 상품이 들어 있어요. 실제로 파는 상품이 아니에요'),
     fixtureChip: '예시',
     unsigned: sent('상품을 채우는 중이에요. 지금은 품목과 참고 범위만 보여 드려요'),
-    shops: { COUPANG: '쿠팡', NAVER: '네이버', ALIEXPRESS: '알리익스프레스' },
+    shops: { COUPANG: '쿠팡', NAVER: '네이버', ALIEXPRESS: '알리익스프레스', TEMU: '테무' },
   },
   buy: {
     title: '구매 목록',

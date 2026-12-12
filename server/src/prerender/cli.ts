@@ -33,6 +33,7 @@ import { lintText } from '../seed/lint.js';
 import { BODY_MARKER, HEAD_MARKER } from './template.js';
 import { seoulToday } from '../config/dates.js';
 import { setPicksOf } from '../seed/validate-setpicks.js';
+import { loadEnabledOfferShops } from '../shops/offer-shops.js';
 
 // seoulToday 는 config/dates.ts 로 이동(277 B) — 기존 import 경로 호환용 재 export.
 export { seoulToday };
@@ -47,6 +48,8 @@ export interface PrerenderIo {
   mascotDir?: string;
   /** 362 N7: 빌드 시각(ms) — 상품 피드 만료 단계(full/noprice/nofeed) 판정에만. 기본 Date.now. 산출물에는 쓰지 않는다. 테스트 주입용. */
   nowMs?: () => number;
+  /** 게이트 판매처(TEMU) 승인 설정 원문(기본 server/affiliate/affiliate-shops.json 읽기). 테스트 주입용 — 읽기 실패는 모든 게이트 몰 숨김(fail-closed). */
+  shopsConfigText?: () => string;
 }
 
 export const WS_DATA_MAX_BYTES = 32 * 1024;
@@ -374,11 +377,15 @@ export async function runPrerenderCli(argv: readonly string[], io: PrerenderIo):
     }
   }
 
+  // 게이트 판매처(TEMU) offer 노출 승인: 설정 파일 → 켜진 몰 집합. 읽기·검증 실패면 빈 집합(숨김) + stderr 한 줄. 네트워크 0.
+  const offerShops = loadEnabledOfferShops(io.shopsConfigText);
+  if (offerShops.problem !== null) io.stderr(`prerender: 게이트 판매처 모두 숨김(fail-closed) — ${offerShops.problem}`);
+
   let b: SiteBuild;
   try {
     // G-4: 지도 키는 존재 여부만 넘긴다(값은 프리렌더 산출물에 들어가지 않는다).
     const vetMap = (io.env.VITE_NAVER_MAP_CLIENT_ID ?? '').trim() !== '';
-    b = buildSite(asSeedBundle(raw), { template, origin, indexable, seedDigest: seedDigest(args.seedDir), asOf, mascots, vetMap, production, affiliate, productFeed, ...(fixtureGate.on ? { demoFixture: true } : {}), setPicks: setPicksOf(setPicks) });
+    b = buildSite(asSeedBundle(raw), { template, origin, indexable, seedDigest: seedDigest(args.seedDir), asOf, mascots, vetMap, production, affiliate, productFeed, ...(fixtureGate.on ? { demoFixture: true } : {}), setPicks: setPicksOf(setPicks), enabledOfferShops: offerShops });
   } catch (e) {
     io.stderr(`prerender: ${(e as Error).message}`);
     return 1;

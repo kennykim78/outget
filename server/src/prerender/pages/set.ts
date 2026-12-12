@@ -201,6 +201,18 @@ export function totalsBlock(v: Pick<ResolvedSetView, 'totals'>, withFilled: bool
     .join('\n');
 }
 
+/**
+ * 승인된 게이트 판매처(TEMU 등) 링크가 화면에 있으면 설정 disclosure.ko 한 줄씩(SiteModel.shopNotes 는 로더가 승인 완비 몰만 채운다).
+ *   꺼짐이면 shopNotes 가 비어 있어 항상 빈 문자열 → DOM 변화 0. 몰 id 정렬 순 — 같은 입력 = 같은 바이트.
+ */
+function shopNoteLines(m: SiteModel, products: ReadonlyArray<SetProductView | null | undefined>): string[] {
+  const notes = m.shopNotes;
+  if (!notes) return [];
+  const shown = new Set<string>();
+  for (const p of products) if (p && !p.fixture && p.link && Object.hasOwn(notes, p.link.shop)) shown.add(p.link.shop);
+  return [...shown].sort().map((id) => `<p class="ws-t-meta ws-aff-note" data-ws-aff="note-shop" data-ws-shop-note="${a(id)}">${h(notes[id] ?? '')}</p>`);
+}
+
 function anyAffiliate(v: ResolvedSetView): boolean {
   return v.items.some((it) => [it.picked, ...it.candidates].some((p) => p !== null && !p.fixture && p.link?.affiliate === true));
 }
@@ -246,6 +258,7 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
       : '',
     totalsBlock(v, true),
     aff ? affNote('a', SET_AFF_NOTE_ID) : '',
+    ...shopNoteLines(m, v.items.flatMap((it) => (it.picked ? [it.picked, ...it.candidates] : []))), // 빈자리 행은 후보를 그리지 않는다 — 실제 렌더되는 행만
     `<ol class="ws-set-items">\n${v.items.map((it) => setRow(t, it)).join('\n')}\n</ol>`,
     s.hasPicks ? `<p class="ws-set-cta"><a class="ws-btn ws-btn--fill" href="${a(buyHref)}" data-ws-set-buy>${h(COPY.set.toBuy)}</a></p>` : '',
     b.note ? `<p class="ws-bundle-note">${h(b.note)}</p>` : '',
@@ -328,6 +341,7 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
     });
     main = [
       aff ? affNote('a', SET_AFF_NOTE_ID) : '',
+      ...shopNoteLines(m, tt.openOrder.map((id) => at(id).picked)),
       opener,
       ...groups,
       nameList(tt.unlinkedItemIds, 'ws-buy-group--unlinked', COPY.buy.unlinkedGroup),
@@ -387,6 +401,7 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     figureLine,
     minRows.length ? `<h2>${h(COPY.supplyLayer.min)}</h2>\n<ul class="ws-list-rules">\n${minRows.join('\n')}\n</ul>` : '',
     `<h2>${h(COPY.list.curatedHead)}</h2>`,
+    ...shopNoteLines(m, rows),
     rows.length
       ? `<ul class="ws-set-items">\n${rows.map((p) => `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="${a(r.item.id)}" data-ws-source="${p.source}">${productBody(t, r, p, `${t.id}/${r.item.id} 리스트`, true)}</li>`).join('\n')}\n</ul>`
       : `<p class="ws-list-empty">${h(COPY.list.empty)}</p>`,

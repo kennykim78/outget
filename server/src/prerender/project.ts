@@ -151,6 +151,8 @@ export interface SiteModel {
   sets?: ReadonlyMap<string, readonly SetModel[]>;
   /** S7: `${typeId}|${itemId}` → 공용 리스트 CURATED 행(노출 순서 그대로). */
   lists?: ReadonlyMap<string, readonly SetProductView[]>;
+  /** 승인 완비로 켜진 게이트 판매처(TEMU 등) → disclosure.ko. 꺼짐·미설정이면 없음 → 고지 DOM 0(shops/offer-shops.ts 가 계산). */
+  shopNotes?: Readonly<Record<string, string>>;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}/;

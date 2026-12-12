@@ -15,6 +15,7 @@ import {
   OFFER_PRICE_MAX_KRW,
   SET_PICK_FEED_PRODUCT_ID_RE,
   SET_PICK_QTY_MAX,
+  offerShopShown,
   offerUrlProblem,
   type CuratedOffer,
   type OfferShop,
@@ -209,13 +210,18 @@ export interface ResolveSetPicksInput {
   buildAtMs: number;
   /** 콘텐츠 린트 금지어 판정(seed/lint.ts 주입 — selectFeedRows 와 같은 계약). */
   isTitleBanned: (title: string) => boolean;
+  /**
+   * 설정 승인(offer.enabled ∧ disclosure 승인 ∧ firstOn)이 확인된 게이트 판매처 집합(예: TEMU) — 로더(shops/offer-shops.ts)가 계산해 넘긴다.
+   *   엔진은 파일을 읽지 않는다. 없음·빈 배열 = 게이트 몰 offer 는 전부 숨김(fail-closed, 기존 3몰은 영향 0).
+   */
+  enabledOfferShops?: readonly string[];
 }
 
-/** 운영자 입력 순서 그대로 첫 유효 offer(가격은 보지 않고 고르지도 않는다 — 불변식 3). 형식은 validate O01 과 같은 판정으로 다시 본다. */
-const firstOffer = (offers: readonly CuratedOffer[] | undefined): CuratedOffer | null => {
+/** 운영자 입력 순서 그대로 첫 유효 offer(가격은 보지 않고 고르지도 않는다 — 불변식 3). 형식은 validate O01 과 같은 판정으로 다시 본다. 승인 전 게이트 몰 offer 는 건너뛴다. */
+const firstOffer = (offers: readonly CuratedOffer[] | undefined, enabled?: readonly string[]): CuratedOffer | null => {
   if (!Array.isArray(offers)) return null;
   for (const o of offers) {
-    if (o && offerUrlProblem(o.shop, o.url) === null) return o;
+    if (o && offerUrlProblem(o.shop, o.url) === null && offerShopShown(o.shop, enabled)) return o;
   }
   return null;
 };
@@ -241,12 +247,12 @@ function offerPrice(o: CuratedOffer | null, asOf: string | null): SetPriceView |
  * S7: 공용 상품 리스트(/{slug}/list/{item})가 세트와 같은 행 모델을 쓰도록 CURATED 표시 모델만 연다.
  *   노출 판정은 하지 않는다 — 호출부는 orderExposableProducts 를 통과한 상품(프리렌더 RequirementModel.products)만 넘긴다.
  */
-export function curatedProductView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED', asOf: string | null = null): SetProductView {
-  return curatedView(p, verdict, asOf);
+export function curatedProductView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED', asOf: string | null = null, enabledOfferShops?: readonly string[]): SetProductView {
+  return curatedView(p, verdict, asOf, enabledOfferShops);
 }
 
-function curatedView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED', asOf: string | null): SetProductView {
-  const offer = firstOffer(p.offers);
+function curatedView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED', asOf: string | null, enabledOfferShops?: readonly string[]): SetProductView {
+  const offer = firstOffer(p.offers, enabledOfferShops);
   return {
     source: 'CURATED',
     productId: p.id,
@@ -344,7 +350,7 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       if (ref.kind === 'CURATED' && typeof ref.id === 'string') {
         const hit = ordered.find((x) => x.product.id === ref.id);
         if (hit) {
-          picked = curatedView(hit.product, hit.verdict, asOf);
+          picked = curatedView(hit.product, hit.verdict, asOf, input.enabledOfferShops);
           pickedCurated = hit.product.id;
         }
       } else if (ref.kind === 'FEED' && typeof ref.productId === 'string') {
@@ -357,7 +363,7 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       }
     }
 
-    const curCands = ordered.filter((x) => x.product.id !== pickedCurated).map((x) => curatedView(x.product, x.verdict, asOf));
+    const curCands = ordered.filter((x) => x.product.id !== pickedCurated).map((x) => curatedView(x.product, x.verdict, asOf, input.enabledOfferShops));
     const feedCands = feedOk
       .filter((x) => !(pickedFeed && x.provider === pickedFeed.provider && feedRowPickKey(x.url) === pickedFeed.key))
       .map((x) => feedView(x, feed?.fixture === true))
