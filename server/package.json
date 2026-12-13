@@ -24,7 +24,7 @@
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "express": "^4.21.2",
-    "express-rate-limit": "^8.7.5",
+    "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.2"
   },
   "devDependencies": {
@@ -33,7 +33,7 @@
     "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^22.10.2",
     "@types/supertest": "^7.2.1",
-    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.18.0",
     "eslint": "^8.57.1",
     "prisma": "^5.22.0",
