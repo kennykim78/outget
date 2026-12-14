@@ -10,23 +10,55 @@ import { feedGoLabel, feedLinkProps, type FeedProvider } from './feedLink';
 
 export const CATALOG_PAGE = 8;
 
-/**
- * BELOW 의 사유가 치수라고 확정되는 품목 — 최소 규격이 cm 값의 「이상」 조건뿐이면 미달은 작다는 뜻밖에 없다.
- *   다른 조건(재질·간격 이하 등)이 섞이면 파일만으로 사유를 알 수 없어 문구를 붙이지 않는다.
- */
-export function belowMeansSmall(r: PublicRequirement): boolean {
-  const rules = r.minSpec.rules;
-  return rules.length > 0 && rules.every((x) => x.op === 'gte' && /Cm$/.test(x.key));
-}
-
-function FitLine({ fit, small }: { fit: PublicFeedCatalogRow['fit']; small: boolean }) {
+function FitLine({ fit, tooSmall }: { fit: PublicFeedCatalogRow['fit']; tooSmall: boolean }) {
   if (fit === 'MET') return <span className="ws-t-label ws-feed-badge ws-feed-badge--listed">{COPY.feed.badgeListed}</span>;
   if (fit === 'UNKNOWN') return <span className="ws-t-meta ws-muted">{COPY.feed.fitUnknown}</span>;
-  if (fit === 'BELOW' && small) return <span className="ws-t-meta ws-catalog-small">{COPY.feed.tooSmall}</span>;
+  // 판정 사유는 서버가 정한다(크기 하한 미달일 때만 tooSmall) — 클라 재판정 0.
+  if (fit === 'BELOW' && tooSmall) return <span className="ws-t-meta ws-catalog-small">{COPY.feed.tooSmall}</span>;
   return null;
 }
 
-const noteIdFor = (itemId: string, provider: FeedProvider): string => (provider === 'COUPANG' ? feedNoteId(itemId) : `${feedNoteId(itemId)}-ali`);
+export const catalogNoteId = (base: string, provider: FeedProvider): string => (provider === 'COUPANG' ? base : `${base}-ali`);
+
+/** 격자용 제목 — 짧은 표시형이 원문을 줄였으면 말줄임표를 붙인다. */
+export function catalogTitle(title: string, itemId: string): string {
+  const short = shortFeedTitle(title, itemId);
+  return short === title ? title : `${short}…`;
+}
+
+/** 「전체 상품」 카드 — L4 목록과 동물 홈 격자가 같이 쓴다. 카드 전체가 몰 링크 하나. */
+export function CatalogCard({
+  row,
+  itemId,
+  fallback,
+  noteId,
+  checked,
+}: {
+  row: PublicFeedCatalogRow;
+  itemId: string;
+  fallback: PublicRequirement['photo'];
+  noteId: string;
+  /** 확인일 줄 — null 이면 가격도 내지 않는다. */
+  checked: string | null;
+}) {
+  return (
+    <li className="ws-catalog-card" data-ws-fit={row.fit}>
+      <a className="ws-catalog-link" {...feedLinkProps(row.provider, row.url, noteId)}>
+        <FeedThumb imageUrl={row.imageUrl} fallback={fallback} />
+        <span className="ws-t-meta ws-feed-title">{catalogTitle(row.title, itemId)}</span>
+        {checked !== null && row.price ? (
+          <>
+            <span className="ws-t-cta ws-feed-amount">{feedPriceText(row.price.amount)}</span>
+            <span className="ws-t-meta ws-muted ws-catalog-checked">{checked}</span>
+          </>
+        ) : null}
+        <FitLine fit={row.fit} tooSmall={row.tooSmall} />
+        <span className="ws-t-label ws-muted">{`${COPY.feed.affLabel} · ${feedGoLabel(row.provider)}`}</span>
+        <span className="ws-visually-hidden">{` ${COPY.a11y.newWindow}`}</span>
+      </a>
+    </li>
+  );
+}
 
 export default function FeedCatalog({
   requirement,
@@ -43,7 +75,6 @@ export default function FeedCatalog({
   const itemId = requirement.supplyItemId;
   const titleId = 'ws-catalog-title';
   const checked = catalog && showPrice && catalog.priceCheckedOn !== undefined ? feedCheckedLine(catalog.priceCheckedOn) : null;
-  const small = belowMeansSmall(requirement);
   const providers = catalog ? Array.from(new Set(catalog.rows.map((x) => x.provider))) : [];
 
   return (
@@ -59,26 +90,19 @@ export default function FeedCatalog({
       ) : (
         <>
           {providers.map((p) => (
-            <FeedNote key={p} id={noteIdFor(itemId, p)} provider={p} />
+            <FeedNote key={p} id={catalogNoteId(feedNoteId(itemId), p)} provider={p} />
           ))}
           {checked ? <p className="ws-t-meta ws-muted">{COPY.feed.priceMayDiffer}</p> : null}
           <ul className="ws-catalog-grid" role="list">
             {catalog.rows.slice(0, limit).map((row) => (
-              <li key={row.url} className="ws-catalog-card" data-ws-fit={row.fit}>
-                <a className="ws-catalog-link" {...feedLinkProps(row.provider, row.url, noteIdFor(itemId, row.provider))}>
-                  <FeedThumb imageUrl={row.imageUrl} fallback={requirement.photo} />
-                  <span className="ws-t-meta ws-feed-title">{shortFeedTitle(row.title, itemId)}</span>
-                  {checked !== null && row.price ? (
-                    <>
-                      <span className="ws-t-cta ws-feed-amount">{feedPriceText(row.price.amount)}</span>
-                      <span className="ws-t-meta ws-muted ws-catalog-checked">{checked}</span>
-                    </>
-                  ) : null}
-                  <FitLine fit={row.fit} small={small} />
-                  <span className="ws-t-label ws-muted">{`${COPY.feed.affLabel} · ${feedGoLabel(row.provider)}`}</span>
-                  <span className="ws-visually-hidden">{` ${COPY.a11y.newWindow}`}</span>
-                </a>
-              </li>
+              <CatalogCard
+                key={row.url}
+                row={row}
+                itemId={itemId}
+                fallback={requirement.photo}
+                noteId={catalogNoteId(feedNoteId(itemId), row.provider)}
+                checked={checked}
+              />
             ))}
           </ul>
           {catalog.rows.length > limit ? (

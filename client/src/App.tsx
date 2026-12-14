@@ -15,7 +15,7 @@ import { routeView } from './app/routeView';
 import StaticMain from './app/StaticMain';
 import type { CapturedStatic } from './app/staticCapture';
 import HomeA from './home/HomeA';
-import HomeB from './home/HomeB';
+import HomeBFeed from './home/HomeBFeed';
 import { tipsFromCaptured } from './home/tipsCapture';
 import Footer from './shell/Footer';
 import { feedFooterOn } from './supply/feedBlock';
@@ -87,7 +87,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   if (rv.view === 'homeA') {
     view = <HomeA page={page} continueType={continueType} onPick={openL1} />;
   } else if (rv.view === 'homeB') {
-    view = <HomeB page={livePage} type={rv.type} tips={capturedTips} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
+    view = <HomeBFeed page={livePage} type={rv.type} tips={capturedTips} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
   } else if (rv.view === 'vet') {
     const fallback = <StaticMain kind={page.route.kind} html={captured.main} />;
     view = (

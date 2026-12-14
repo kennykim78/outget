@@ -363,6 +363,8 @@ export interface PublicFeedCatalogRow {
   imageUrl: string | null;
   price?: { amount: number; currency: 'KRW' } | null;
   fit: 'MET' | 'PARTIAL' | 'UNKNOWN' | 'BELOW';
+  /** 크기 하한 조건에서의 미달일 때만 참(fit === 'BELOW' 안에서). */
+  tooSmall: boolean;
 }
 
 export interface PublicFeedCatalog {

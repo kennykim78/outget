@@ -68,7 +68,8 @@ describe('전체 상품 JSON 산출', () => {
     expect(Object.keys(j)).toEqual(['v', 'typeId', 'supplyItemId', 'generalInfo', 'priceCheckedOn', 'rows']);
     expect(j).toMatchObject({ v: 1, typeId: G, supplyItemId: 'wheel', generalInfo: false, priceCheckedOn: '2026-11-23' });
     expect(j.rows.map((r) => [r.title, r.fit])).toEqual([[MET, 'MET'], [UNKNOWN, 'UNKNOWN'], [BELOW, 'BELOW']]);
-    expect(Object.keys(j.rows[0])).toEqual(['provider', 'title', 'url', 'imageUrl', 'price', 'fit']);
+    expect(Object.keys(j.rows[0])).toEqual(['provider', 'title', 'url', 'imageUrl', 'price', 'fit', 'tooSmall']);
+    expect(j.rows.map((r) => r.tooSmall)).toEqual([false, false, true]);
     expect(on.files.get(FULL)).not.toMatch(/"rank"|"keyword"|"fetchedAt"|"dropped"|"verdict"|010-1234/);
   });
 

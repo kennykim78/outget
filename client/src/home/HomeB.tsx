@@ -1,5 +1,5 @@
 // 홈 B(동물 선택) — R4 시안 home_selected 톤(R4-2) + PRD US-003·UX §3.1 B 섹션(R4-2b 복원, Kenny 11-14 15:21):
-//   컨텍스트 헤더(이름 · 바꾸기 + S8 준비물 찾기 폼, 섹션 아님) → 지금 필요한 것(필수 항목 칩 한 줄 + 개수 한 줄 · L2 텍스트 링크)
+//   컨텍스트 헤더(이름 · 바꾸기 + S8 준비물 찾기 폼, 섹션 아님) → (피드 켜짐) 품목 칩 + 「전체 상품」 격자(feedGrid 자리, HomeBFeed) → 지금 필요한 것(필수 항목 칩 한 줄 + 개수 한 줄 · L2 텍스트 링크)
 //   → 기준에 맞는 준비물(ProductCard 2열 격자 → L7) → 몰에 올라온 상품(380 S2, 피드 변형 문서만) → 아직 비어 있는 품목(접힘)
 //   → 처음 준비한다면(세트 카드: 이름·개수·범위만, SET_TIERS 추천 → 가성비) → 나중에 필요한 것(접힘) → {용품} 규격 확인(접힘)
 //   → 참고 글 → {동물}를 진료하는 병원(접힘) → 저장 안내 링크(L8). 접힘은 네이티브 details(JS 없이 열리고 내용은 HTML 에 있다).
@@ -51,7 +51,11 @@ export interface HomeBProps {
   onOpenL2(): void;
   /** 저장 안내 텍스트 링크 → L8(진입점 1/2, 스펙33 §5.9). */
   onOpenL8(): void;
+  /** 동물 홈 「전체 상품」 격자 — HomeBFeed 가 만들어 넣는다(이 모듈은 피드 파서를 import 하지 않는다, C10-AFF-IMPORT). */
+  feedGrid?: { node: ReactNode; itemIds: ReadonlySet<string> };
 }
+
+const NO_ITEMS: ReadonlySet<string> = new Set();
 
 /** /vet?treats= 링크(호출부 호환용 — S8 이후 홈 B 는 쓰지 않는다: S15 /vet 은 쿼리를 읽지 않는 지도 검색 페이지). */
 export function vetHrefFor(typeId: string): string {
@@ -129,7 +133,7 @@ function NowLink({ row, state, href }: { row: ChecklistRow; state: NowState; hre
   );
 }
 
-export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpenL8 }: HomeBProps) {
+export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpenL8, feedGrid }: HomeBProps) {
   const { setup } = useSetup(type.id);
   const selection = useAnimalSelection(page.data.types);
   const answered = setup !== null && setup.answeredAt !== null;
@@ -185,8 +189,11 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
     const r = reqs.find((x) => x.supplyItemId === c.supplyItemId);
     return c.provider === 'COUPANG' && r !== undefined && !r.generalInfo && !FEED_EXCLUDED_CATEGORIES.includes(r.item.category);
   }) : [];
+  const inGrid = feedGrid?.itemIds ?? NO_ITEMS;
+  // 몰 레일의 품목이 전부 격자에 있으면 같은 상품을 두 번 보이지 않는다(읽기 실패 품목이 있으면 레일 유지).
+  const mallCards = feedCards.every((c) => inGrid.has(c.supplyItemId)) ? [] : feedCards;
   // 격자에 카드가 하나라도 있을 때만 「아직 비어 있는 품목」(지금은 필요 없는 항목 제외).
-  const carded = new Set([...products.map((p) => p.supplyItemId), ...feedCards.map((c) => c.supplyItemId)]);
+  const carded = new Set([...products.map((p) => p.supplyItemId), ...feedCards.map((c) => c.supplyItemId), ...inGrid]);
   const emptyReqs = carded.size > 0 ? reqs.filter((r) => r.priority !== 'NOT_NOW' && !carded.has(r.supplyItemId)) : [];
   const feedChecked = feed?.stage === 'full' ? feedCheckedLine(feed.priceCheckedOn) : null;
   const vetTitle = formatCopy(COPY.homeB.vetTitle, { animal: objectParticle(type.displayName) });
@@ -233,6 +240,8 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
         </a>
         <HomeSearch />
       </section>
+
+      {feedGrid?.node}
 
       {/* 지금 필요한 것 — 필수 항목 칩 한 줄. 개수 한 줄 + L2 를 여는 텍스트 링크 */}
       <section className="ws-home-sec ws-now" data-ws-section="now" data-ws-answered={answered ? '1' : '0'} aria-labelledby="ws-sec-now-title">
@@ -285,7 +294,7 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
       ) : null}
 
       {/* 380 S2: 몰에 올라온 상품 — 운영자 확인 준비물과 섞지 않는 별도 레일(바로 아래). 피드 카드 0 이면 레일 없음. */}
-      {feedCards.length > 0 ? (
+      {mallCards.length > 0 ? (
         <RailSection
           id="mall"
           kind="product"
@@ -296,7 +305,7 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
           prevLabel={prev}
           nextLabel={next}
         >
-          {feedCards.map((c) => {
+          {mallCards.map((c) => {
             const r = reqs.find((x) => x.supplyItemId === c.supplyItemId) as PublicRequirement;
             return (
               <FeedCard

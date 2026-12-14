@@ -11,7 +11,7 @@ import { reactionApi } from '../reaction/reactionStore';
 import { golden, pageOf, req } from '../test/fixtures';
 import LayerHost from '../ui/layer/LayerHost';
 import { layerStore } from '../ui/layer/useLayer';
-import { belowMeansSmall, CATALOG_PAGE } from './FeedCatalog';
+import { CATALOG_PAGE, catalogTitle } from './FeedCatalog';
 import { feedCatalogPathFor, feedDeps, parseFeedCatalog, resetFeedCacheForTest } from './feedBlock';
 import { feedDisclosure } from './feedLink';
 import { compatDeps } from './useCageCompat';
@@ -37,7 +37,7 @@ const NOPRICE: WsFeedData = { v: 1, stage: 'noprice', freshMs: FRESH, items: ['w
 const FITS = ['MET', 'PARTIAL', 'UNKNOWN', 'BELOW'] as const;
 
 function row(n: number, fit: string = 'MET', over: Record<string, unknown> = {}) {
-  return { provider: 'COUPANG', title: `햄스터 쳇바퀴 모델${n}`, url: `https://link.coupang.com/a/Ca${n}x`, imageUrl: null, price: { amount: 12900, currency: 'KRW' }, fit, ...over };
+  return { provider: 'COUPANG', title: `햄스터 쳇바퀴 모델${n}`, url: `https://link.coupang.com/a/Ca${n}x`, imageUrl: null, price: { amount: 12900, currency: 'KRW' }, fit, tooSmall: fit === 'BELOW', ...over };
 }
 const noPrice = (r: ReturnType<typeof row>) => {
   const { price: _p, ...rest } = r;
@@ -115,10 +115,18 @@ describe('「전체 상품」 경로·파서', () => {
     expect(parseFeedCatalog(noprice(), { ...EX, stage: 'noprice' })).not.toBeNull();
   });
 
-  it('「작아요」는 최소 규칙이 cm 「이상」뿐일 때만', () => {
-    expect(belowMeansSmall(wheel())).toBe(true);
-    expect(belowMeansSmall(wheel({ minSpec: { rules: [] } }))).toBe(false);
-    expect(belowMeansSmall(wheel({ minSpec: { rules: [{ key: 'barGapMm', op: 'lte', value: 8, reason: 'r' }] } }))).toBe(false);
+  it('tooSmall 은 불리언 필수, BELOW 행에만 참일 수 있다', () => {
+    const { tooSmall: _t, ...missing } = row(1);
+    void _t;
+    expect(parseFeedCatalog(full([missing]), EX)).toBeNull();
+    expect(parseFeedCatalog(full([row(1, 'BELOW', { tooSmall: 'yes' })]), EX)).toBeNull();
+    expect(parseFeedCatalog(full([row(1, 'MET', { tooSmall: true })]), EX)).toBeNull();
+    expect(parseFeedCatalog(full([row(1, 'BELOW', { tooSmall: false })]), EX)).not.toBeNull();
+  });
+
+  it('줄인 제목에만 말줄임표', () => {
+    expect(catalogTitle('햄스터 쳇바퀴', 'wheel')).toBe('햄스터 쳇바퀴');
+    expect(catalogTitle('햄스터 쳇바퀴 조용한 원목 받침 대형 소동물 실내 놀이 장난감 모음 구성', 'wheel').endsWith('…')).toBe(true);
   });
 });
 
@@ -157,6 +165,13 @@ describe('L4 「전체 상품」 화면', () => {
     expect(d.querySelector('[data-ws-part="catalog"] .ws-badge, [data-ws-part="catalog"] .ws-product, [data-ws-part="catalog"] .ws-like')).toBeNull();
     const folds = Array.from(d.querySelectorAll('details.ws-fold')) as HTMLDetailsElement[];
     expect(folds.map((f) => [f.getAttribute('data-ws-fold'), f.open])).toEqual([['why', false], ['source', false], ['search', false]]);
+  });
+
+  it('크기와 무관한 미달(tooSmall 거짓)에는 「작아요」를 붙이지 않는다', async () => {
+    serve(full([row(1, 'BELOW', { tooSmall: false })]));
+    const d = openL4(FULL);
+    await loaded(1);
+    expect(cards(d)[0]).not.toHaveTextContent(COPY.feed.tooSmall);
   });
 
   it('noprice: .all.noprice 파일 · 가격·확인일 0', async () => {

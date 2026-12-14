@@ -4,7 +4,7 @@
 //   응답 검사는 fail-closed(형식이 하나라도 어긋나면 블록 전체를 버린다 — 「실패」 상태, 행 0):
 //     키 집합 정확 · 단계(noprice 면 priceCheckedOn·price 키 자체가 없어야) · 링크 isFeedLink · 이미지 isFeedImageUrl ·
 //     GENERAL_INFO(398 불변식 7 — 블록·요구사항·타입 중 하나라도)면 블록 거부(배지 무관, 362 D-7 폐기)·요청 0 · 알리 행 거부(고지 문안 Kenny 결정 전, 프리렌더 feed.ts 와 같은 막음).
-//   이 파일은 HomeB(클라 순서 모듈)가 import 하지 않는다 — 홈 레일 데이터는 pageData isWsFeedData 가 이미 검사했다.
+//   이 파일은 HomeB(클라 순서 모듈)가 import 하지 않는다(홈 상품 격자는 HomeBFeed 가 읽는다) — 홈 레일 데이터는 pageData isWsFeedData 가 이미 검사했다.
 import { useCallback, useEffect, useState } from 'react';
 import {
   FEED_EXCLUDED_CATEGORIES,
@@ -92,8 +92,8 @@ export function parseFeedBlock(raw: unknown, ex: FeedExpect): PublicFeedBlock | 
   return raw as unknown as PublicFeedBlock;
 }
 
-const CAT_ROW_KEYS = ['provider', 'title', 'url', 'imageUrl', 'fit'] as const;
-const CAT_ROW_KEYS_PRICE = ['provider', 'title', 'url', 'imageUrl', 'price', 'fit'] as const;
+const CAT_ROW_KEYS = ['provider', 'title', 'url', 'imageUrl', 'fit', 'tooSmall'] as const;
+const CAT_ROW_KEYS_PRICE = ['provider', 'title', 'url', 'imageUrl', 'price', 'fit', 'tooSmall'] as const;
 const CAT_KEYS = ['v', 'typeId', 'supplyItemId', 'generalInfo', 'rows'] as const;
 const CAT_KEYS_FULL = ['v', 'typeId', 'supplyItemId', 'generalInfo', 'priceCheckedOn', 'rows'] as const;
 const FITS: readonly unknown[] = ['MET', 'PARTIAL', 'UNKNOWN', 'BELOW'];
@@ -108,7 +108,8 @@ function isCatalogRow(v: unknown, full: boolean): v is PublicFeedCatalogRow {
   if (!isFeedLink(provider, v.url)) return false;
   if (v.imageUrl !== null && !isFeedImageUrl(provider, v.imageUrl)) return false;
   if (full && !isPrice(v.price)) return false;
-  return FITS.includes(v.fit);
+  // 「작아요」 표시는 BELOW 행에만 있을 수 있다.
+  return FITS.includes(v.fit) && typeof v.tooSmall === 'boolean' && (!v.tooSmall || v.fit === 'BELOW');
 }
 
 /** 「전체 상품」 파일 검사(fail-closed, 키 집합 정확) — 행 순서는 파일 그대로, 행 수 상한 없음. */
@@ -230,6 +231,31 @@ function useFeedFile<T extends { rows: readonly unknown[] }>(path: string | null
   }, [path, typeId, itemId, stage, generalInfo, parse, nonce]);
   const retry = useCallback(() => setNonce((n) => n + 1), []);
   return { state, retry };
+}
+
+/**
+ * 동물 홈 상품 격자 — 여러 품목의 「전체 상품」 파일을 한 번에 읽는다. 실패·404·형식 오류 품목은 그 품목만 빠진다.
+ *   null = 아직(첫 렌더 포함 — 프리렌더와 같은 출력). 결과 순서 = targets 순서.
+ */
+export function useFeedCatalogs(
+  targets: readonly { itemId: string; path: string }[],
+  ex: Omit<FeedHookExpect, 'itemId'>,
+): PublicFeedCatalog[] | null {
+  const { typeId, stage, generalInfo } = ex;
+  const key = JSON.stringify([typeId, stage, generalInfo, targets.map((t) => [t.itemId, t.path])]);
+  const [result, setResult] = useState<{ key: string; catalogs: PublicFeedCatalog[] } | null>(null);
+  useEffect(() => {
+    if (stage === null || targets.length === 0) return;
+    let live = true;
+    void Promise.all(targets.map((t) => load(t.path, { typeId, itemId: t.itemId, stage, generalInfo }, parseFeedCatalog))).then((all) => {
+      if (live) setResult({ key, catalogs: all.flatMap((o) => (o.kind === 'ready' ? [o.block] : [])) });
+    });
+    return () => {
+      live = false;
+    };
+    // targets 는 key 에 들어 있다.
+  }, [key]);
+  return result !== null && result.key === key ? result.catalogs : null;
 }
 
 /** L4 피드 상태. path 가 null 이면 항상 none(요청 안 함). */
