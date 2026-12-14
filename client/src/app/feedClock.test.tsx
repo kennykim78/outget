@@ -21,6 +21,7 @@ const doc = (): WsFeedData => ({
   freshMs: FRESH,
   priceCheckedOn: '2026-11-23',
   items: ['wheel'],
+  all: ['wheel'],
   rail: [{ supplyItemId: 'wheel', provider: 'COUPANG', title: '몰 원문 상품명', url: 'https://link.coupang.com/a/Mk1x', imageUrl: null, price: { amount: 12900, currency: 'KRW' }, verdict: 'OK', specValues: {} }],
 });
 

@@ -90,11 +90,13 @@ export function cspForPath(p: string, feedImgHosts: readonly string[] = []): str
 //   허용은 분류와 따로: 피드 JSON 은 decode 한 원문(앞 '/' 하나 뗀 것)이 manifest 목록과 정확히 같을 때만 — 우회 표기는 단계와 무관하게 404.
 const FEED_PAGE_SEG_RE = /^index\.feed/;
 const FEED_DIR_SEG = 'feed';
+/** feed-manifest.json(+사전 압축본) — 서버가 디스크에서 읽는 내부 파일. 직접 요청은 피드 켜짐·꺼짐과 무관하게 404. */
+const FEED_MANIFEST_SEG_RE = /^feed-manifest\.json(?:\.(?:br|gz))?$/;
 /** 분류용 세그먼트 키(허용 판정엔 쓰지 않는다): ADS 접미·끝 점/공백(Windows 가 떼는 것) 제거 + 소문자. */
 const feedSegKey = (seg: string): string => seg.replace(/:[\s\S]*$/, '').replace(/[. ]+$/, '').toLowerCase();
 
-type FeedClass = 'page' | 'json' | null;
-/** dist 상대 경로(posix·역슬래시 섞여도 됨) → 피드 분류. 변형 HTML(index.feed*) 이 어느 세그먼트든 'page', feed 디렉터리 아래면 'json'. */
+type FeedClass = 'page' | 'json' | 'manifest' | null;
+/** dist 상대 경로(posix·역슬래시 섞여도 됨) → 피드 분류. 변형 HTML(index.feed*) 이 어느 세그먼트든 'page', feed-manifest.json 은 'manifest', feed 디렉터리 아래면 'json'. */
 export function feedPathClass(rel: string): FeedClass {
   const segs: string[] = [];
   for (const seg of rel.replace(/\\/g, '/').split('/')) {
@@ -104,6 +106,7 @@ export function feedPathClass(rel: string): FeedClass {
   }
   const keys = segs.map(feedSegKey);
   if (keys.some((k) => FEED_PAGE_SEG_RE.test(k))) return 'page';
+  if (keys.some((k) => FEED_MANIFEST_SEG_RE.test(k))) return 'manifest';
   if (keys.includes(FEED_DIR_SEG)) return 'json';
   return null;
 }

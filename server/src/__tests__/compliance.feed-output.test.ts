@@ -58,9 +58,9 @@ afterAll(() => {
 const raw = (s: SeedBundle): Record<string, unknown[]> => Object.fromEntries(Object.keys(SEED_FILES).map((k) => [k, (s[k as keyof SeedBundle] ?? []) as unknown[]]));
 
 type Popular = { COUPANG: string[]; ALIEXPRESS: string[] };
-function scanBuilt(buildAtMs: number, mutate: (files: Map<string, string>) => void = () => {}, inject: { build?: Popular; scan?: Popular } = {}): Finding[] {
+function scanBuilt(buildAtMs: number, mutate: (files: Map<string, string>) => void = () => {}, inject: { build?: Popular; scan?: Popular; rows?: FeedRowIn[] } = {}): Finding[] {
   const sorting = inject.build ? { sorts: { COUPANG: 'S' }, popularSorts: inject.build } : {};
-  const b = buildSite(seed, { ...opt(), productFeed: { rows: ROWS, generatedAt: GEN, buildAtMs, isTitleBanned: (t) => lintText(t).length > 0, ...sorting } });
+  const b = buildSite(seed, { ...opt(), productFeed: { rows: inject.rows ?? ROWS, generatedAt: GEN, buildAtMs, isTitleBanned: (t) => lintText(t).length > 0, ...sorting } });
   const files = new Map(b.files);
   mutate(files);
   const root = mkdtempSync(join(tmpdir(), 'ws-362-'));
@@ -147,6 +147,19 @@ describe('N12 피드 산출물(C11-FEED-OUT·C2-PRICE·C8)', () => {
       files.set(k, JSON.stringify({ ...d, commission: 1, price: 3 }));
     });
     expect(r.filter((x) => x.rule === 'C11-FEED-OUT').length, JSON.stringify(r)).toBeGreaterThanOrEqual(2);
+  });
+
+  it('추천 0 + 전체 ≥1(data.feed.items 빈 배열) 빌드 — 산출물 FAIL 0', () => {
+    const rows = [ROWS[3]]; // 미달 행만
+    let seen = false;
+    expect(scanBuilt(GEN_MS + H, (f) => (seen = f.get('hamster/golden/index.feed.html')?.includes('"items":[],"all":["wheel"]') === true), { rows })).toEqual([]);
+    expect(seen).toBe(true);
+    expect(scanBuilt(GEN_MS + 80 * H, () => {}, { rows })).toEqual([]);
+  });
+
+  it('data.feed.all 에 food → C11-FEED-OUT', () => {
+    const r = scanBuilt(GEN_MS + H, edit(T_FULL, (s) => s.replace(/"all":\["/, '"all":["food","')));
+    expect(r.some((x) => x.rule === 'C11-FEED-OUT' && /data\.feed\.all.*FOOD\/HEALTH/.test(x.message)), JSON.stringify(r)).toBe(true);
   });
 
   // 362 N16(365/367 틈): FOOD/HEALTH 품목 피드 0 을 산출물 스캐너가 따로 잠근다 — ws-data data.feed.items/rail · 피드 JSON 경로/본문.

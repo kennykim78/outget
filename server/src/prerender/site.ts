@@ -177,12 +177,13 @@ function pageFeedFor(page: BuiltPage, feed: FeedOutput, stage: FeedLiveStage): P
       const b = blockOf(id);
       if (included.has(id) && b) blocks.set(id, b);
     }
-    if (blocks.size === 0) return null;
+    const all = data.all.filter((id) => included.has(id));
+    if (blocks.size === 0 && all.length === 0) return null;
     const items = [...blocks.keys()];
     const sit: WsFeedData =
       stage === 'full' && data.priceCheckedOn !== undefined
-        ? { v: 1, stage, freshMs: data.freshMs, priceCheckedOn: data.priceCheckedOn, items, rail: [] }
-        : { v: 1, stage, freshMs: data.freshMs, items, rail: [] };
+        ? { v: 1, stage, freshMs: data.freshMs, priceCheckedOn: data.priceCheckedOn, items, all, rail: [] }
+        : { v: 1, stage, freshMs: data.freshMs, items, all, rail: [] };
     return { blocks, data: sit };
   }
   return null;

@@ -6,11 +6,12 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { buildSearchKeyword, createCatalog, resolveRequirement, type AnimalTypeRec, type PublicFeedCatalog } from '../engine/index.js';
+import { buildSearchKeyword, createCatalog, FEED_EXCLUDED_CATEGORIES, isWsFeedData, resolveRequirement, type AnimalTypeRec, type PublicFeedCatalog, type PublicFeedRailCard } from '../engine/index.js';
 import type { FeedRowIn } from '../engine/feed-types.js';
 import { securityHeaders } from '../middleware/security-headers.js';
 import { mountSpa } from '../middleware/spa.js';
-import { buildSite, type BuildSiteOptions } from '../prerender/site.js';
+import { FEED_WS_DATA_MAX_BYTES, feedWsDataBytes, fitWsFeed } from '../prerender/feed-out.js';
+import { buildSite, type BuildSiteOptions, type SiteBuild } from '../prerender/site.js';
 import { lintText } from '../seed/lint.js';
 import { realSeed } from './fixtures/prerender-seed.js';
 import { REAL_AS_OF, baseOptions } from './fixtures/affiliate/baseline.js';
@@ -88,17 +89,112 @@ describe('전체 상품 JSON 산출', () => {
     expect((on.feedRail.get(G) ?? []).map((c) => c.title)).toEqual([MET]);
   });
 
-  it('미달 행만 있는 품목: 전체 목록만 — 블록·HTML 변형·레일 0, 나머지 파일은 off 와 바이트 동일', () => {
-    const b = buildSite(seed, opts(GEN_MS + H, [row('wheel', BELOW)]));
-    expect([...b.files.keys()].filter((k) => !off.files.has(k)).sort()).toEqual(['feed-manifest.json', FULL, NOPRICE]);
-    for (const [k, v] of off.files) expect(b.files.get(k), k).toBe(v);
-    expect(b.feedPages).toEqual([]);
-    expect(b.feedRail.size).toBe(0);
-  });
-
   it('−80h 는 noprice 만, −170h 는 0', () => {
     expect(catalogKeys(buildSite(seed, opts(GEN_MS + 80 * H)).files)).toEqual([NOPRICE]);
     expect(catalogKeys(buildSite(seed, opts(GEN_MS + 170 * H)).files)).toEqual([]);
+  });
+});
+
+const WS_DATA_RE = /<script id="ws-data" type="application\/json">[\s\S]*?<\/script>/;
+const feedOf = (b: SiteBuild, file: string) => b.feedPages.find((p) => p.file === file)?.data.data.feed;
+
+describe('data.feed.all — 추천 0 + 전체 ≥1', () => {
+  const b = buildSite(seed, opts(GEN_MS + H, [row('wheel', BELOW)]));
+
+  it('전체 목록·manifest·HTML 변형만 더해지고 블록·레일 0, 기본 파일은 off 와 바이트 동일', () => {
+    const added = [...b.files.keys()].filter((k) => !off.files.has(k));
+    expect(added.filter((k) => k.endsWith('.json')).sort()).toEqual(['feed-manifest.json', FULL, NOPRICE]);
+    for (const k of added.filter((x) => !x.endsWith('.json'))) expect(k).toMatch(/\/index\.feed(-noprice)?\.html$/);
+    for (const [k, v] of off.files) expect(b.files.get(k), k).toBe(v);
+    expect(b.feedRail.size).toBe(0);
+  });
+
+  it('TYPE·SIT 변형의 data.feed = items·rail 빈 배열 + all, 마크업은 기본 파일과 같다(ws-data 만 다름)', () => {
+    const want = { v: 1, stage: 'full', freshMs: GEN_MS, priceCheckedOn: '2026-11-23', items: [], all: ['wheel'], rail: [] };
+    for (const f of ['hamster/golden/index.feed.html', 'hamster/golden/supplies/wheel/index.feed.html', 'supplies/wheel/hamster-golden/index.feed.html']) {
+      expect(feedOf(b, f), f).toEqual(want);
+      expect(isWsFeedData(feedOf(b, f))).toBe(true);
+      const base = b.files.get(f.replace('index.feed.html', 'index.html')) as string;
+      expect((b.files.get(f) as string).replace(WS_DATA_RE, ''), f).toBe(base.replace(WS_DATA_RE, ''));
+    }
+    const m = JSON.parse(b.files.get('feed-manifest.json') as string);
+    expect(m.pages.full).toContain('hamster/golden/index.feed.html');
+  });
+
+  it('noprice 쪽 data.feed 는 가격·확인일 키 0', () => {
+    const pages = b.feedPages.filter((p) => p.stage === 'noprice');
+    expect(pages.length).toBeGreaterThan(0);
+    for (const p of pages) expect(JSON.stringify(p.data.data.feed), p.file).not.toMatch(/"price"|priceCheckedOn/);
+    expect(feedOf(b, 'hamster/golden/index.feed-noprice.html')).toEqual({ v: 1, stage: 'noprice', freshMs: GEN_MS, items: [], all: ['wheel'], rail: [] });
+  });
+
+  it('추천이 있으면 all 은 items 를 포함하고 요구사항 순서, FOOD 0', () => {
+    const on = buildSite(seed, opts(GEN_MS + H, [...ROWS, row('hideout', '햄스터 나무 은신처')]));
+    const f = feedOf(on, 'hamster/golden/index.feed.html');
+    const order = on.model.types.find((t) => t.id === G)!.requirements.map((r) => r.item.id);
+    expect(f?.all).toEqual(order.filter((id) => id === 'wheel' || id === 'hideout'));
+    for (const id of f?.items ?? []) expect(f?.all).toContain(id);
+  });
+});
+
+describe('data.feed 없음', () => {
+  const noFeed = (x: SiteBuild) => {
+    expect(x.feedPages).toEqual([]);
+    expect([...x.files.keys()].filter((k) => !off.files.has(k))).toEqual([]);
+    for (const p of x.pages) expect(p.data.data.feed, p.route.path).toBeUndefined();
+  };
+  it('피드 꺼짐', () => noFeed(off));
+  it('만료(−170h)', () => noFeed(buildSite(seed, opts(GEN_MS + 170 * H, [row('wheel', BELOW)]))));
+  it('FOOD/HEALTH 행만', () => noFeed(buildSite(seed, opts(GEN_MS + H, [row('food', '햄스터 사료')]))));
+  it('GENERAL_INFO 체인 행만', () => {
+    const asOf = '2026-11-25';
+    const robo = 'hamster-robo';
+    const at = seed.animalTypes.find((a) => a.id === robo) as AnimalTypeRec;
+    const r = resolveRequirement(cat, robo, 'wheel')!;
+    const giOff = buildSite(seed, baseOptions(asOf));
+    const x = buildSite(seed, {
+      ...baseOptions(asOf),
+      productFeed: { rows: [{ ...row('wheel', MET), animalTypeId: robo, keyword: buildSearchKeyword(at, r) }], generatedAt: GEN, buildAtMs: GEN_MS + H, isTitleBanned: () => false },
+    });
+    expect([...giOff.files.keys()].some((k) => k.startsWith('hamster/robo'))).toBe(true);
+    expect(x.feedPages).toEqual([]);
+    expect([...x.files.keys()].filter((k) => !giOff.files.has(k))).toEqual([]);
+  });
+});
+
+describe('data.feed 예산(1.5KB)', () => {
+  const card = (id: string): PublicFeedRailCard => ({
+    supplyItemId: id,
+    provider: 'COUPANG',
+    title: '햄스터 '.repeat(20),
+    url: 'https://link.coupang.com/a/Abcd12',
+    imageUrl: null,
+    verdict: 'OK',
+    specValues: { diameterCm: 30 },
+  });
+
+  it('넘치면 레일 카드만 뒤에서 빠지고 items·all 은 그대로', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `item-${i}`);
+    const f = fitWsFeed('noprice', GEN_MS, '2026-11-23', ids, ids, ids.map(card));
+    expect(f.items).toEqual(ids);
+    expect(f.all).toEqual(ids);
+    expect(f.rail.length).toBeGreaterThan(0);
+    expect(f.rail.length).toBeLessThan(ids.length);
+    expect(f.rail.map((c) => c.supplyItemId)).toEqual(ids.slice(0, f.rail.length));
+    expect(feedWsDataBytes(f)).toBeLessThanOrEqual(FEED_WS_DATA_MAX_BYTES);
+  });
+
+  it('목록만으로 넘치면 잘라 내지 않고 빌드 실패', () => {
+    const all = Array.from({ length: 60 }, (_, i) => `long-supply-item-id-${i}`);
+    expect(() => fitWsFeed('full', GEN_MS, '2026-11-23', [], all, [])).toThrow(/품목 목록만으로/);
+  });
+
+  it('실시드 최악(모든 타입의 비 FOOD/HEALTH 품목 전부가 items·all)도 예산 안', () => {
+    for (const t of off.model.types) {
+      const ids = t.requirements.filter((r) => !FEED_EXCLUDED_CATEGORIES.includes(r.item.category)).map((r) => r.item.id);
+      const f = { v: 1 as const, stage: 'full' as const, freshMs: GEN_MS, priceCheckedOn: '2026-11-23', items: ids, all: ids, rail: [] };
+      expect(feedWsDataBytes(f), `${t.id} ${ids.length}품목`).toBeLessThanOrEqual(FEED_WS_DATA_MAX_BYTES);
+    }
   });
 });
 

@@ -1,6 +1,7 @@
 // 362 N6·N7·N9 — 상품 피드 정적 산출물(C1: ws-data 밖). 노출 결정은 engine selectFeedRows(추천)·selectFeedCatalog(전체 상품) 두 곳, 여기는 직렬화·변형만.
 //   파일: {slug}/feed/{item}.json(full, 가격 있음) · {item}.noprice.json(가격 키 0) · feed-manifest.json(site.ts 가 pages 를 채워 쓴다).
-//   전체 상품(불변식 3·7 개정 12/14): {item}.all.json · {item}.all.noprice.json — 같은 단계·manifest·런타임 가드. 블록·ws-data·홈 레일·HTML 에는 싣지 않는다.
+//   전체 상품(불변식 3·7 개정 12/14): {item}.all.json · {item}.all.noprice.json — 같은 단계·manifest·런타임 가드. 블록·홈 레일·HTML 마크업에는 싣지 않고,
+//   ws-data 에는 파일이 있는 품목 id 만 data.feed.all 로 싣는다(행 0).
 //   단계(빌드 시각 기준): full → 두 변형 / noprice → noprice 만 / nofeed(168h 초과·generatedAt 없음) → 파일·manifest 0.
 //   이미 지난 단계의 변형은 만들지 않는다. 빌드 시각은 어떤 파일에도 쓰지 않는다(manifest 는 generatedAt 파생값만).
 //   홈 레일 모델(D-2): LISTED_PASS 블록의 첫 행만(398: GENERAL_INFO 체인은 selectFeedRows 가 null — 블록·JSON·레일 0), 품목당 1장. N9: 단계별 ws-data data.feed(레일 카드 1.5KB 예산 안) + 마크업용 블록.
@@ -106,10 +107,13 @@ export function feedWsDataBytes(f: WsFeedData): number {
   return Buffer.byteLength(`,"feed":${jsonForScript(f)}`, 'utf8');
 }
 
-/** data.feed 조립 + 예산 맞추기(레일 카드를 뒤에서부터 뺀다 — 요구사항 순서 앞 카드 우선, 결정론). 형식 위반·품목만으로 초과면 throw. */
-export function fitWsFeed(stage: FeedLiveStage, freshMs: number, checkedOn: string, items: string[], rail: readonly PublicFeedRailCard[]): WsFeedData {
+/**
+ * data.feed 조립 + 예산 맞추기. 빠지는 것은 레일 카드뿐(뒤에서부터 — 요구사항 순서 앞 카드 우선, 결정론).
+ *   items·all 은 자르지 않는다(잘리면 「목록 없음」 거짓 정보). 형식 위반·품목 목록만으로 초과면 throw.
+ */
+export function fitWsFeed(stage: FeedLiveStage, freshMs: number, checkedOn: string, items: string[], all: string[], rail: readonly PublicFeedRailCard[]): WsFeedData {
   const cards = [...rail];
-  const make = (): WsFeedData => ({ v: 1, stage, freshMs, ...(stage === 'full' ? { priceCheckedOn: checkedOn } : {}), items: [...items], rail: [...cards] });
+  const make = (): WsFeedData => ({ v: 1, stage, freshMs, ...(stage === 'full' ? { priceCheckedOn: checkedOn } : {}), items: [...items], all: [...all], rail: [...cards] });
   let f = make();
   while (feedWsDataBytes(f) > FEED_WS_DATA_MAX_BYTES && cards.length > 0) {
     cards.pop();
@@ -140,6 +144,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
     if (!segs.every((s) => SAFE_SEG.test(s))) throw new Error(`feed-out: slug 형식 밖 ${t.id}`);
     const cards: PublicFeedRailCard[] = [];
     const blocks: FeedTypeOut['blocks'] = new Map();
+    const allIds: string[] = [];
     for (const r of t.requirements) {
       const itemId = r.item.id;
       if (!SAFE_SEG.test(itemId)) throw new Error(`feed-out: 품목 id 형식 밖 ${t.id}/${itemId}`);
@@ -147,6 +152,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
       // 전체 상품: 추천 블록이 비어도(모두 미달·미확인) 낸다. SAFE_SEG 는 '.' 을 막으므로 {item}.all 은 품목 파일과 겹치지 않는다.
       const all = selectFeedCatalog(cat, t.id, itemId, input.rows, selectOpts);
       if (all !== null && all.rows.length > 0) {
+        allIds.push(itemId);
         for (const st of stages) {
           const file = feedJsonFile(t.slug, `${itemId}.all`, st);
           out.files.set(file, `${JSON.stringify(catalogJson(t.id, itemId, all, st === 'full', checkedOn))}\n`);
@@ -171,7 +177,8 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
       }
     }
     if (cards.length > 0) out.rail.set(t.id, cards);
-    if (blocks.size === 0) continue;
+    // 추천 0 이어도 전체 목록이 있으면 data.feed 를 낸다(items·rail 빈 배열).
+    if (blocks.size === 0 && allIds.length === 0) continue;
     const items = [...blocks.keys()];
     const data: FeedTypeOut['data'] = {};
     for (const st of stages) {
@@ -180,7 +187,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
           ? c
           : { supplyItemId: c.supplyItemId, provider: c.provider, title: c.title, url: c.url, imageUrl: c.imageUrl, verdict: c.verdict, specValues: c.specValues },
       );
-      data[st] = fitWsFeed(st, genMs, checkedOn, items, stCards);
+      data[st] = fitWsFeed(st, genMs, checkedOn, items, allIds, stCards);
     }
     out.types.set(t.id, { blocks, data });
   }

@@ -188,6 +188,33 @@ describe('N11 WS_FEED_IMG_HOSTS', () => {
   });
 });
 
+describe('feed-manifest.json 직접 요청 404(서버 내부 읽기는 유지)', () => {
+  const paths = ['/feed-manifest.json', '/feed-manifest.json.br', '/feed-manifest.json.gz', '/FEED-MANIFEST.JSON', '/feed-manifest%2Ejson',
+    '/feed-manifest.json.', '/feed-manifest.json%20', '/feed-manifest.json::$DATA', '//feed-manifest.json', '/%5Cfeed-manifest.json',
+    `/${T}/..%2F..%2Ffeed-manifest.json`];
+
+  it.each([['public'], ['']])('WS_PRODUCT_FEED=%j: GET/HEAD 전부 404', async (value) => {
+    const d = dist();
+    writeFileSync(join(d, 'feed-manifest.json.br'), brotliCompressSync(Buffer.from('MANIFEST')));
+    writeFileSync(join(d, 'feed-manifest.json.gz'), gzipSync(Buffer.from('MANIFEST')));
+    const app = appFor(d, GEN_MS + H, { WS_PRODUCT_FEED: value });
+    for (const p of paths) {
+      const r = await request(app).get(p).set('Accept-Encoding', 'br, gzip');
+      expect(r.status, p).toBe(404);
+      expect(r.text, p).toBe('NOT-FOUND-PAGE');
+      expect((await request(app).head(p)).status, p).toBe(404);
+    }
+    // 서버는 계속 읽는다 — 켜짐이면 변형이 골라진다
+    expect((await get(app, `/${T}`)).text).toBe(value === 'public' ? 'TYPE-FULL' : 'TYPE-DEFAULT');
+  });
+
+  it('prerender manifest 없는 fallback 도 404', async () => {
+    const d = dist();
+    rmSync(join(d, 'prerender-manifest.json'));
+    expect((await get(appFor(d, GEN_MS + H), '/feed-manifest.json')).status).toBe(404);
+  });
+});
+
 describe('408-A 런타임 피드 스위치', () => {
   const hosts = { WS_FEED_IMG_HOSTS: 'ae01.alicdn.com' };
   const offValues = [undefined, '', ' \t\n ', 'private', 'PUBLIC', 'Public', ' public x ', '1', 'pub lic', 'public\u200b'];

@@ -594,7 +594,7 @@ export function typeData(m: SiteModel, t: TypeModel): WsPageData['data'] {
 
 /** 362 N9 ws-data data.feed — site.ts 가 만든 단계 값(feed-out fitWsFeed)을 그대로(마크업 레일과 같은 목록). */
 function typeFeedData(feed: PageFeed, t: TypeModel): NonNullable<WsPageData['data']['feed']> {
-  for (const id of feed.data.items) if (!t.requirements.some((r) => r.item.id === id)) throw new Error(`pages: ${t.id} data.feed 품목 ${id} 이 노출 요구사항에 없다`);
+  for (const id of [...feed.data.items, ...feed.data.all]) if (!t.requirements.some((r) => r.item.id === id)) throw new Error(`pages: ${t.id} data.feed 품목 ${id} 이 노출 요구사항에 없다`);
   return feed.data;
 }
 
