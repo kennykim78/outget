@@ -432,7 +432,8 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
           <Fold on={listOn} fold="source" title={COPY.supplyLayer.source}>
             {verifiedPart}
           </Fold>
-          <Fold on={listOn} fold="search" title={COPY.supplyLayer.findWithCondition}>
+          {/* 제휴 검색 링크·고지가 그려지는 블록은 접지 않는다(프리렌더 layerL4 와 같은 규칙). */}
+          <Fold on={listOn && !affiliateDisclosureOn(r.searchLinks)} fold="search" title={COPY.supplyLayer.findWithCondition}>
             {listOn ? compatPart : null}
             {searchPart}
           </Fold>

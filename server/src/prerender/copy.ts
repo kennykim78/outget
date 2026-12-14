@@ -401,6 +401,8 @@ export const COPY = deepFreeze({
     reasonCageBelowMin: '내 케이지 조건에서 최소 요구 미충족',
     likeAria: '마음에 들어요',
     supplyBasisLink: '{name} 기준 보기 ›',
+    foldDetail: '자세히 보기',
+    sameItem: '같은 {name} 다른 상품',
     priceNote: sent('가격·판매처는 검색 결과에서 확인해요'),
   },
   /**
@@ -626,6 +628,7 @@ export const COPY = deepFreeze({
     reasonLabel: '이 제품을 넣은 이유',
     candidates: '다른 후보 {n}개',
     candidatesAll: '{item} 전체 보기 ›',
+    findItem: '찾기',
     owned: '이미 있어요',
     ownedNote: '가진 것 · 합계에서 빠져요',
     emptySlot: sent('아직 고른 상품이 없어요'),

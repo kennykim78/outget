@@ -126,11 +126,14 @@ describe('L7 ProductLayer', () => {
       at('.ws-product-detail-img'),
       at('.ws-product-detail-row'),
       at('.ws-product-detail-spec'),
-      at('.ws-product-detail-verified'),
-      at('[data-ws-part="reasons"]'),
-      at('.ws-compat-link'),
+      at('details[data-ws-fold="detail"]'),
       kids.findIndex((el) => el.querySelector('.ws-search') !== null),
     ];
+    // 마지막 검수·추천 이유·기준 링크는 「자세히 보기」 안(HTML 에는 남는다).
+    const fold = body.querySelector('details[data-ws-fold="detail"]') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')).toHaveTextContent(COPY.product.foldDetail);
+    for (const sel of ['.ws-product-detail-verified', '[data-ws-part="reasons"]', '.ws-compat-link']) expect(fold.querySelector(sel)).not.toBeNull();
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(eyebrow).toBe(kids[0]); // 제휴 꺼짐: 고지 B 없음 → 첫 자식
@@ -187,7 +190,7 @@ describe('L7 ProductLayer', () => {
     vi.spyOn(reactionCounts, 'get').mockResolvedValue({ p1: n as number | null });
     const d = openL7();
     expect(reactionCounts.get).toHaveBeenCalledWith(['p1']);
-    const like = within(d).getByRole('button', { name: COPY.product.likeAria });
+    const like = within(d.querySelector('.ws-product-detail-row') as HTMLElement).getByRole('button', { name: COPY.product.likeAria });
     if (shown === null) {
       await act(async () => undefined);
       expect(like.textContent).not.toMatch(/\d/);
@@ -198,7 +201,7 @@ describe('L7 ProductLayer', () => {
 
   it('♥ 토글: aria-pressed, 켤 때만 reaction_like{productId}, ws.reactions.like 저장, POST/DELETE', () => {
     const d = openL7();
-    const like = within(d).getByRole('button', { name: COPY.product.likeAria });
+    const like = within(d.querySelector('.ws-product-detail-row') as HTMLElement).getByRole('button', { name: COPY.product.likeAria });
     fireEvent.click(like);
     expect(like).toHaveAttribute('aria-pressed', 'true');
     expect(like).toHaveTextContent('♥');
@@ -280,10 +283,28 @@ describe('L7 ProductLayer', () => {
     p.data.products[0] = { ...P1, imageAsset: '/assets/products/p1.webp' };
     p.data.products[1] = { ...P2, imageAsset: 'https://cdn.example.com/x.jpg' };
     let d = openL7('p1', p);
-    expect(d.querySelector('img')).toHaveAttribute('src', '/assets/products/p1.webp');
+    expect(d.querySelector('img.ws-product-detail-img')).toHaveAttribute('src', '/assets/products/p1.webp');
     act(() => layerStore.open('L7', { typeId: golden.id, productId: 'p2' }));
     d = screen.getByRole('dialog', { name: '합성 바퀴 B' });
-    expect(d.querySelector('img')).toBeNull();
+    expect(d.querySelector('img.ws-product-detail-img')).toBeNull();
+  });
+
+  it('「같은 {항목} 다른 상품」 = 같은 품목의 노출 상품만(자기 제외, 순서 유지)', () => {
+    const d = openL7('p2');
+    const sec = d.querySelector('[data-ws-part="products"]') as HTMLElement;
+    expect(sec.querySelector('h3')).toHaveTextContent(formatCopy(COPY.product.sameItem, { name: '쳇바퀴' }));
+    expect(Array.from(sec.querySelectorAll('li.ws-product')).map((li) => li.getAttribute('data-ws-id'))).toEqual(['curatedProducts#p1', 'curatedProducts#p3']);
+  });
+
+  it('판매처 버튼이 있으면 검색은 접힘 · 꼬리 채움 버튼 0 · 채움 CTA 1 · 가격 지어내지 않음', () => {
+    const p = page();
+    p.data.products[0] = { ...P1, offer: { shop: 'COUPANG', url: 'https://www.coupang.com/vp/products/1', affiliate: false, priceKrw: null, checkedOn: null, stale: false } };
+    const d = openL7('p1', p);
+    expect((d.querySelector('details[data-ws-fold="search"]') as HTMLDetailsElement).open).toBe(false);
+    expect(d.querySelector('.ws-product-detail-find')).toBeNull();
+    expect(d.querySelectorAll('.ws-btn--fill')).toHaveLength(1);
+    expect(d).toHaveTextContent(COPY.set.payAtShop);
+    expect(d.querySelector('[data-ws-price]')).toBeNull();
   });
 });
 

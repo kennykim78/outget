@@ -205,6 +205,8 @@ test('X1 데모 완주 — 홈 A → L1 → 홈 B → L3 → L2 → L4 → L5/L6
     await expect(L7).toBeVisible();
     await expect(L7.locator('.ws-badge')).toContainText('기준 충족');
     await expect(L7.locator('.ws-badge [data-ws-glyph="ok"]')).toHaveText('○');
+    // 추천 이유·검수일·기준 링크는 「자세히 보기」 접힘 — 펼쳐서 본다.
+    await tap(page, L7.locator('details[data-ws-fold="detail"] > summary'));
     await expect(L7.locator('[data-ws-part="reasons"] li').first()).toBeVisible();
     const noCommerce = async (label: string) => {
       const t = withoutPriceNotes(await L7.innerText());

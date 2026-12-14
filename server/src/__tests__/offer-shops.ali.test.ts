@@ -159,7 +159,7 @@ describe('상품 상세(L7) 판매처 버튼', () => {
     const html = pageOf(b, L7);
     const aside = asideOf(html);
     expect(aside).toContain(`href="${COUPANG}"`);
-    expect(aside).toContain('class="ws-btn ws-btn--outline ws-set-go"');
+    expect(aside).toContain('class="ws-btn ws-btn--fill ws-set-go"');
     expect(aside).toContain('쿠팡에서 보기');
     expect(aside).toContain('data-ws-price="12000" data-ws-checked-on="2026-12-01"');
     expect(aside).toContain('최종 결제액과 다를 수 있어요');

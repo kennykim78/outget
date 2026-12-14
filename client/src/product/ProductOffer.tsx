@@ -31,7 +31,7 @@ export default function ProductOffer({ offer }: { offer: PublicOffer }) {
             </p>
           ) : null}
           <a
-            className="ws-btn ws-btn--outline ws-set-go"
+            className="ws-btn ws-btn--fill ws-set-go"
             href={offer.url}
             target="_blank"
             rel={affiliate ? 'sponsored nofollow noopener noreferrer' : 'noopener noreferrer'}
@@ -41,6 +41,7 @@ export default function ProductOffer({ offer }: { offer: PublicOffer }) {
             {formatCopy(COPY.set.goShop, { shop: COPY.set.shops[offer.shop] })}
             <span className="ws-visually-hidden">{` ${COPY.a11y.newWindow}`}</span>
           </a>
+          <p className="ws-t-meta">{COPY.set.payAtShop}</p>
         </>
       )}
       {priced && !stale ? <p className="ws-t-meta">{COPY.set.finalDiffers}</p> : null}
