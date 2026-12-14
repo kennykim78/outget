@@ -49,7 +49,7 @@ const row = (t: string, i: string, title: string): FeedRowIn => {
   seq += 1;
   return { provider: 'COUPANG', animalTypeId: t, supplyItemId: i, keyword: kw(t, i), rank: seq, title, url: `https://link.coupang.com/a/Mk${seq}x`, imageUrl: null, price: { amount: 12900, currency: 'KRW' }, fetchedAt: GEN };
 };
-const ROWS: FeedRowIn[] = [row(G, 'wheel', '햄스터 쳇바퀴 30cm 통면'), row(G, 'wheel', '햄스터 쳇바퀴 32cm 통면'), row(G, 'hideout', '햄스터 나무 은신처')];
+const ROWS: FeedRowIn[] = [row(G, 'wheel', '햄스터 쳇바퀴 30cm 통면'), row(G, 'wheel', '햄스터 쳇바퀴 32cm 통면'), row(G, 'hideout', '햄스터 나무 은신처'), row(G, 'wheel', '햄스터 쳇바퀴 20cm 통면')]; // 마지막 = 미달(전체 상품 JSON 에만)
 
 const temps: string[] = [];
 afterAll(() => {

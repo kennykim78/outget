@@ -348,6 +348,31 @@ export interface PublicFeedBlock {
 }
 
 /**
+ * 「전체 상품」 목록(불변식 3·7 개정 12/14): 정적 JSON /{slug}/feed/{item}.all.json(full)·{item}.all.noprice.json.
+ *   값은 엔진 selectFeedCatalog 결과만 — 추천 영역(PublicFeedBlock·홈 레일)과 섞지 않는다. 행 순서 = MET > PARTIAL > UNKNOWN > BELOW(상한 없음).
+ *   fit 은 표기 값 분류이지 판정 배지가 아니다. 수집 메타(rank·keyword·fetchedAt)·제외 집계(dropped)는 싣지 않는다.
+ *   noprice 변형: priceCheckedOn·rows[].price 키 자체가 없다.
+ */
+export interface PublicFeedCatalogRow {
+  provider: 'COUPANG' | 'ALIEXPRESS';
+  title: string;
+  url: string;
+  imageUrl: string | null;
+  price?: { amount: number; currency: 'KRW' } | null;
+  fit: 'MET' | 'PARTIAL' | 'UNKNOWN' | 'BELOW';
+}
+
+export interface PublicFeedCatalog {
+  v: 1;
+  typeId: string;
+  supplyItemId: string;
+  /** 398(불변식 7): 항상 false(GENERAL_INFO 체인은 파일 0). */
+  generalInfo: boolean;
+  priceCheckedOn?: string;
+  rows: PublicFeedCatalogRow[];
+}
+
+/**
  * 362 N6 홈 B 레일 최소 카드(D-2: LISTED_PASS ∧ 비 GENERAL_INFO, 품목당 1장 = 정렬 첫 행). N9 프리렌더·N10 클라가 그린다.
  *   verdict·specValues 는 규격 한 줄(engine specLine)과 클라 방어 검사용 — LISTED_PASS 카드라 null 이 없다.
  */

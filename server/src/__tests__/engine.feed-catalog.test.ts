@@ -144,10 +144,11 @@ describe('selectFeedCatalog — 분류·정렬', () => {
     }
     expect(met).toBeGreaterThan(0);
   });
-  it('추천·세트·홈 레일·클라이언트는 selectFeedCatalog 를 부르지 않는다', () => {
+  it('추천·세트·클라이언트는 selectFeedCatalog 를 부르지 않는다(프리렌더는 전체 상품 JSON 을 내는 feed-out.ts 한 곳)', () => {
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
     const files = [...walk(join(HERE, '..', 'prerender')), join(HERE, '..', 'engine', 'set-resolve.ts'), ...walk(join(HERE, '..', '..', '..', 'client', 'src'))];
-    expect(files.filter((f) => /\.(ts|tsx)$/.test(f) && readFileSync(f, 'utf8').includes('selectFeedCatalog'))).toEqual([]);
+    const callers = files.filter((f) => /\.(ts|tsx)$/.test(f) && readFileSync(f, 'utf8').includes('selectFeedCatalog'));
+    expect(callers).toEqual([join(HERE, '..', 'prerender', 'feed-out.ts')]);
   });
 });
 

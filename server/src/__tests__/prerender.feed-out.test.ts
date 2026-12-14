@@ -61,8 +61,12 @@ describe('N6 정적 피드 JSON', () => {
   it('/hamster/golden/feed/wheel.json 생성, FOOD/HEALTH 품목 JSON 0', () => {
     expect(feedKeys(on.files)).toEqual([
       'feed-manifest.json',
+      'hamster/golden/feed/hideout.all.json',
+      'hamster/golden/feed/hideout.all.noprice.json',
       'hamster/golden/feed/hideout.json',
       'hamster/golden/feed/hideout.noprice.json',
+      'hamster/golden/feed/wheel.all.json',
+      'hamster/golden/feed/wheel.all.noprice.json',
       'hamster/golden/feed/wheel.json',
       'hamster/golden/feed/wheel.noprice.json',
     ]);
@@ -96,7 +100,8 @@ describe('N6 정적 피드 JSON', () => {
   });
 
   it('행이 남지 않는 품목은 파일 0, 행 0 이면 manifest 도 0', () => {
-    const b = buildSite(seed, opts(GEN_MS + H, [row(G, 'wheel', '햄스터 쳇바퀴 25cm 통면')]));
+    // 규격 미달 행은 전체 상품 목록(.all)에는 남으므로, 두 선택기 모두 버리는 제목으로 본다.
+    const b = buildSite(seed, opts(GEN_MS + H, [row(G, 'wheel', '햄스터 쳇바퀴 30cm 통면 010-1234-5678')]));
     expect(feedKeys(b.files)).toEqual([]);
   });
 });
@@ -142,8 +147,8 @@ describe('N7 만료 변형', () => {
       priceUntil: '2026-11-26T09:12:00+09:00',
       blockUntil: '2026-11-30T09:12:00+09:00',
       variants: {
-        full: ['hamster/golden/feed/hideout.json', 'hamster/golden/feed/wheel.json'],
-        noprice: ['hamster/golden/feed/hideout.noprice.json', 'hamster/golden/feed/wheel.noprice.json'],
+        full: ['hamster/golden/feed/hideout.all.json', 'hamster/golden/feed/hideout.json', 'hamster/golden/feed/wheel.all.json', 'hamster/golden/feed/wheel.json'],
+        noprice: ['hamster/golden/feed/hideout.all.noprice.json', 'hamster/golden/feed/hideout.noprice.json', 'hamster/golden/feed/wheel.all.noprice.json', 'hamster/golden/feed/wheel.noprice.json'],
       },
       pages: { full: b.feedPages.filter((x) => x.stage === 'full').map((x) => x.file).sort(), noprice: b.feedPages.filter((x) => x.stage === 'noprice').map((x) => x.file).sort() },
     });
@@ -158,7 +163,13 @@ describe('N7 만료 변형', () => {
 
   it('빌드 −80h: full 미생성, noprice 에 가격 키·가격 줄 0', () => {
     const b = buildSite(seed, opts(GEN_MS + 80 * H));
-    expect(feedKeys(b.files)).toEqual(['feed-manifest.json', 'hamster/golden/feed/hideout.noprice.json', 'hamster/golden/feed/wheel.noprice.json']);
+    expect(feedKeys(b.files)).toEqual([
+      'feed-manifest.json',
+      'hamster/golden/feed/hideout.all.noprice.json',
+      'hamster/golden/feed/hideout.noprice.json',
+      'hamster/golden/feed/wheel.all.noprice.json',
+      'hamster/golden/feed/wheel.noprice.json',
+    ]);
     const m = JSON.parse(b.files.get('feed-manifest.json') as string);
     expect(m.variants.full).toEqual([]);
     for (const k of feedKeys(b.files).filter((x) => x.endsWith('.noprice.json'))) expect(b.files.get(k)).not.toMatch(/price/i);

@@ -122,6 +122,8 @@ describe('CLI 상품 피드 게이트', () => {
     expect(r.code).toBe(0);
     expect(files(out).filter((f) => f.includes('/feed/') || f === 'feed-manifest.json')).toEqual([
       'feed-manifest.json',
+      'hamster/golden/feed/wheel.all.json',
+      'hamster/golden/feed/wheel.all.noprice.json',
       'hamster/golden/feed/wheel.json',
       'hamster/golden/feed/wheel.noprice.json',
     ]);
@@ -150,7 +152,7 @@ describe('CLI 상품 피드 게이트', () => {
     const r = await run(['--out', out, '--seed-dir', seedDir, '--product-feed-dir', VALID], PROD_ON, GEN_MS + 80 * H);
     expect(r.err).toEqual([]);
     expect(r.code).toBe(0);
-    expect(files(out).filter((f) => f.includes('/feed/'))).toEqual(['hamster/golden/feed/wheel.noprice.json']);
+    expect(files(out).filter((f) => f.includes('/feed/'))).toEqual(['hamster/golden/feed/wheel.all.noprice.json', 'hamster/golden/feed/wheel.noprice.json']);
     expect(readFileSync(join(out, 'hamster/golden/feed/wheel.noprice.json'), 'utf8')).not.toMatch(/price/);
   });
 });
