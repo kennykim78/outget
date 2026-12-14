@@ -1,5 +1,6 @@
-// 362 N6·N7·N9 — 상품 피드 정적 산출물(C1: ws-data 밖). 노출 결정은 engine selectFeedRows 한 곳, 여기는 직렬화·변형만.
+// 362 N6·N7·N9 — 상품 피드 정적 산출물(C1: ws-data 밖). 노출 결정은 engine selectFeedRows(추천)·selectFeedCatalog(전체 상품) 두 곳, 여기는 직렬화·변형만.
 //   파일: {slug}/feed/{item}.json(full, 가격 있음) · {item}.noprice.json(가격 키 0) · feed-manifest.json(site.ts 가 pages 를 채워 쓴다).
+//   전체 상품(불변식 3·7 개정 12/14): {item}.all.json · {item}.all.noprice.json — 같은 단계·manifest·런타임 가드. 블록·ws-data·홈 레일·HTML 에는 싣지 않는다.
 //   단계(빌드 시각 기준): full → 두 변형 / noprice → noprice 만 / nofeed(168h 초과·generatedAt 없음) → 파일·manifest 0.
 //   이미 지난 단계의 변형은 만들지 않는다. 빌드 시각은 어떤 파일에도 쓰지 않는다(manifest 는 generatedAt 파생값만).
 //   홈 레일 모델(D-2): LISTED_PASS 블록의 첫 행만(398: GENERAL_INFO 체인은 selectFeedRows 가 null — 블록·JSON·레일 0), 품목당 1장. N9: 단계별 ws-data data.feed(레일 카드 1.5KB 예산 안) + 마크업용 블록.
@@ -7,10 +8,14 @@ import { FEED_POPULAR_SORTS, FEED_SCREEN_ROWS, feedDeadlines, feedFreshAt, feedJ
 import {
   createCatalog,
   isWsFeedData,
+  selectFeedCatalog,
   selectFeedRows,
+  type FeedCatalog,
   type FeedManifest,
   type FeedSelection,
   type PublicFeedBlock,
+  type PublicFeedCatalog,
+  type PublicFeedCatalogRow,
   type PublicFeedRailCard,
   type PublicFeedRow,
   type SeedBundle,
@@ -87,6 +92,15 @@ function block(typeId: string, itemId: string, s: FeedSelection, withPrice: bool
   };
 }
 
+/** 전체 상품 목록 — 행 상한 없음, 원제목 그대로. */
+function catalogJson(typeId: string, itemId: string, c: FeedCatalog, withPrice: boolean, checkedOn: string): PublicFeedCatalog {
+  const rows = c.rows.map((r): PublicFeedCatalogRow => {
+    const base = { provider: r.provider, title: r.title, url: r.url, imageUrl: r.imageUrl };
+    return withPrice ? { ...base, price: r.price, fit: r.fit } : { ...base, fit: r.fit };
+  });
+  return { v: 1, typeId, supplyItemId: itemId, generalInfo: false, ...(withPrice ? { priceCheckedOn: checkedOn } : {}), rows };
+}
+
 /** ws-data 에 붙는 바이트 수(`,"feed":` + jsonForScript 값). */
 export function feedWsDataBytes(f: WsFeedData): number {
   return Buffer.byteLength(`,"feed":${jsonForScript(f)}`, 'utf8');
@@ -129,12 +143,17 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
     for (const r of t.requirements) {
       const itemId = r.item.id;
       if (!SAFE_SEG.test(itemId)) throw new Error(`feed-out: 품목 id 형식 밖 ${t.id}/${itemId}`);
-      const s = selectFeedRows(cat, t.id, itemId, input.rows, {
-        asOf,
-        buildAtMs: input.buildAtMs,
-        generatedAt: input.generatedAt,
-        isTitleBanned: input.isTitleBanned,
-      });
+      const selectOpts = { asOf, buildAtMs: input.buildAtMs, generatedAt: input.generatedAt, isTitleBanned: input.isTitleBanned };
+      // 전체 상품: 추천 블록이 비어도(모두 미달·미확인) 낸다. SAFE_SEG 는 '.' 을 막으므로 {item}.all 은 품목 파일과 겹치지 않는다.
+      const all = selectFeedCatalog(cat, t.id, itemId, input.rows, selectOpts);
+      if (all !== null && all.rows.length > 0) {
+        for (const st of stages) {
+          const file = feedJsonFile(t.slug, `${itemId}.all`, st);
+          out.files.set(file, `${JSON.stringify(catalogJson(t.id, itemId, all, st === 'full', checkedOn))}\n`);
+          (st === 'full' ? full : noprice).push(file);
+        }
+      }
+      const s = selectFeedRows(cat, t.id, itemId, input.rows, selectOpts);
       if (s === null || s.rows.length === 0) continue;
       const per: Partial<Record<FeedLiveStage, PublicFeedBlock>> = {};
       for (const st of stages) {
