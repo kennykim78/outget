@@ -206,7 +206,9 @@ test('X1 데모 완주 — 홈 A → L1 → 홈 B → L3 → L2 → L4 → L5/L6
     await expect(L7.locator('.ws-badge')).toContainText('기준 충족');
     await expect(L7.locator('.ws-badge [data-ws-glyph="ok"]')).toHaveText('○');
     // 추천 이유·검수일·기준 링크는 「자세히 보기」 접힘 — 펼쳐서 본다.
-    await tap(page, L7.locator('details[data-ws-fold="detail"] > summary'));
+    // 케이지 호환에 확인 필요·미달이 있으면 펼친 채로 나온다 — 닫혀 있을 때만 연다.
+    const detail = L7.locator('details[data-ws-fold="detail"]');
+    if ((await detail.getAttribute('open')) === null) await tap(page, detail.locator('> summary'));
     await expect(L7.locator('[data-ws-part="reasons"] li').first()).toBeVisible();
     const noCommerce = async (label: string) => {
       const t = withoutPriceNotes(await L7.innerText());
