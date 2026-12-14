@@ -35,8 +35,8 @@ const aff = (await import(pathToFileURL(join(ROOT, 'scripts', 'lib', 'rules-affi
 
 const FIXTURE_PATH = join(DEFAULT_PRODUCT_FEED_DIR, FIXTURE_FEED_SUBDIR, 'aliexpress.json');
 const FIXTURE_TEXT = readFileSync(FIXTURE_PATH, 'utf8');
-const NOW_MS = Date.UTC(2026, 11, 10, 3, 0, 0);
-const AS_OF = '2026-12-10';
+const NOW_MS = Date.UTC(2026, 11, 14, 3, 0, 0);
+const AS_OF = '2026-12-14'; // cp-dw-101 확인일(2026-12-14) 이상
 
 const temps: string[] = [];
 afterAll(() => {
@@ -78,9 +78,9 @@ describe('픽스처 파일·파서', () => {
   });
   it('parseFixtureFeedText: 시각을 빌드 시각으로 옮기고 실제 피드 검사기를 통과', () => {
     const f = parseFixtureFeedText(FIXTURE_TEXT, NOW_MS);
-    expect(f.generatedAt).toBe('2026-12-10T03:00:00Z');
-    expect(f.terms.checkedAt).toBe('2026-12-10');
-    expect(f.rows.every((r) => r.fetchedAt === '2026-12-10T03:00:00Z' && r.price === null)).toBe(true);
+    expect(f.generatedAt).toBe('2026-12-14T03:00:00Z');
+    expect(f.terms.checkedAt).toBe('2026-12-14');
+    expect(f.rows.every((r) => r.fetchedAt === '2026-12-14T03:00:00Z' && r.price === null)).toBe(true);
   });
   it.each([
     ['source OFFICIAL_API', (o: Record<string, unknown>) => void (o.source = 'OFFICIAL_API'), 'source'],
@@ -107,7 +107,7 @@ describe('노출 경로(불변식 3)', () => {
   const cat = createCatalog(asSeedBundle(readSeedDirRaw(SEED_DIR).raw));
   const rows = feedRowsOf([parseFixtureFeedText(FIXTURE_TEXT, NOW_MS)]);
   const sel = (item: string) =>
-    selectFeedRows(cat, 'hamster-golden', item, rows, { asOf: AS_OF, buildAtMs: NOW_MS, generatedAt: '2026-12-10T03:00:00Z', isTitleBanned: (t) => lintText(t).length > 0 });
+    selectFeedRows(cat, 'hamster-golden', item, rows, { asOf: AS_OF, buildAtMs: NOW_MS, generatedAt: '2026-12-14T03:00:00Z', isTitleBanned: (t) => lintText(t).length > 0 });
   it('규칙 0개 품목(hideout·chew) = △ 규격 확인 필요 행, 가격 없음', () => {
     for (const item of ['hideout', 'chew']) {
       const s = sel(item);

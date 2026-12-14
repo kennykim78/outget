@@ -880,5 +880,49 @@
         "accessedAt": "2026-10-24"
       }
     ]
+  },
+  {
+    "id": "cp-dw-101",
+    "supplyItemId": "wheel",
+    "careProfileIds": [
+      "cp-hamster-dwarf"
+    ],
+    "title": "원목 스탠드 쳇바퀴 29cm (알리, ANNA IT IS AMAZING)",
+    "imageAsset": null,
+    "specValues": {
+      "diameterCm": 29,
+      "surface": "SOLID",
+      "mount": "STAND",
+      "silent": true
+    },
+    "targetSpecLabel": null,
+    "meetsMinSpec": true,
+    "specVerifiedBy": null,
+    "specVerifiedAt": null,
+    "status": "REVIEW",
+    "imageLicense": "NONE",
+    "curationReasons": [],
+    "note": "옵션 [원목 특대형] 29cm. 29cm는 옵션 표기값이며 달림면 안지름 실측 표기는 없음. 가격은 신규 회원 전용 혜택가(표시 원가 30,898원).",
+    "offers": [
+      {
+        "shop": "ALIEXPRESS",
+        "url": "https://ko.aliexpress.com/item/1005013572563987.html",
+        "priceKrw": 25449,
+        "priceCheckedAt": "2026-12-14"
+      }
+    ],
+    "reviewStatus": "DRAFT",
+    "reviewerType": "AI_DRAFT",
+    "verifiedBy": null,
+    "verifiedAt": null,
+    "reviewBasis": null,
+    "contentKind": "SPEC",
+    "source": [
+      {
+        "url": "https://ko.aliexpress.com/item/1005013572563987.html",
+        "title": "알리 상품 페이지 — 원목 햄스터 런휠",
+        "accessedAt": "2026-12-14"
+      }
+    ]
   }
 ]

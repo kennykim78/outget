@@ -7,7 +7,7 @@ import { tipTextProblems } from '../seed/validate-tips.js';
 import { textFieldsOf } from '../seed/lint.js';
 import { SEED_DIR } from './fixtures/prerender-seed.js';
 
-const NOW = '2026-11-30'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — S07 미래 날짜 방지. // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
+const NOW = '2026-12-14'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — S07 미래 날짜 방지. // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
 const REF = { title: '수납함으로 집 꾸민 기록', url: 'https://namu.wiki/w/test-1', siteName: '예시 블로그', checkedAt: '2026-11-20' };
 
 function tip(p: Record<string, unknown> = {}): Record<string, unknown> {
@@ -100,7 +100,7 @@ describe('V-TIP-0 형식·참조', () => {
   });
 
   it('참조 확인일 미래는 S07', () => {
-    expect(run([tip({ references: [{ ...REF, checkedAt: '2026-12-01' }] })]).errors.some((e) => e.rule === 'S07')).toBe(true);
+    expect(run([tip({ references: [{ ...REF, checkedAt: '2026-12-15' }] })]).errors.some((e) => e.rule === 'S07')).toBe(true);
   });
 
   it('가격·판매처·링크 키는 S08(허용목록)', () => {
@@ -271,7 +271,7 @@ describe('V-TIP-SC · W-TIP-SC — summaryCheck 형식', () => {
   });
 
   it('D3·D4: 미래·만료·참조일보다 이른 대조일은 ERROR 아닌 경고(숨김)', () => {
-    for (const checkedAt of ['2026-12-01', '2026-01-01', '2026-11-19']) {
+    for (const checkedAt of ['2026-12-15', '2026-01-01', '2026-11-19']) {
       const res = run([tip({ summaryCheck: { ...SC, checkedAt } })]);
       expect(sc(res), checkedAt).toEqual([]);
       expect(warnSc(res).length, checkedAt).toBeGreaterThanOrEqual(1);

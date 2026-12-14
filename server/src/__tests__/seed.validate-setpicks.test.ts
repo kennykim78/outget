@@ -19,7 +19,7 @@ const mjs = (await import(pathToFileURL(join(ROOT, 'scripts', 'lib', 'seed-expos
   offerUrlAllowed: (u: unknown) => boolean;
 };
 
-const NOW = '2026-12-10';
+const NOW = '2026-12-14'; // cp-dw-101 확인일(2026-12-14) 이상
 const base = readSeedDirRaw(SEED_DIR);
 
 function pick(p: Record<string, unknown> = {}): Record<string, unknown> {
@@ -155,7 +155,7 @@ describe('set-picks — 고른 사람·이유·수량(불변식 5·7)', () => {
   });
   it('pickedAt 형식·미래 → SP05', () => {
     expect(rules(run(data(pick({ pickedAt: '2026/12/01' }))), 'SP05')).toHaveLength(1);
-    expect(rules(run(data(pick({ pickedAt: '2026-12-11' }))), 'SP05')).toHaveLength(1);
+    expect(rules(run(data(pick({ pickedAt: '2026-12-15' }))), 'SP05')).toHaveLength(1);
   });
   it('qty 0·소수·21 → SP06', () => {
     for (const q of [0, 1.5, 21, '1']) expect(rules(run(data(pick({ qty: q }))), 'SP06'), String(q)).toHaveLength(1);
