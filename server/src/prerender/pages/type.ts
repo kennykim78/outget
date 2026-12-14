@@ -90,6 +90,12 @@ export function homeSetBundles<B extends { tier: string }>(bundles: readonly B[]
   return SET_TIERS.flatMap((tier) => bundles.filter((b) => b.tier === tier));
 }
 
+/** 세트에 담긴 상품이 있는 구성안만 hasItems 표지(홈 마크업·ws-data 공용). 없으면 같은 객체 → 바이트 불변. */
+function bundlesWithItems(m: Pick<SiteModel, 'sets'>, t: TypeModel): TypeModel['bundles'] {
+  const filled = new Set((m.sets?.get(t.id) ?? []).filter((s) => s.view.totals.filled > 0).map((s) => s.bundle.id));
+  return t.bundles.map((b) => (filled.has(b.id) ? { ...b, hasItems: true as const } : b));
+}
+
 /** 구성안 카드 — client home/BundleCard.tsx 의 빈 저장소 출력(개수 = bundle.itemCount)과 같은 마크업. S8: 카드 전체가 세트 상세 링크. */
 function bundleCard(t: TypeModel, b: TypeModel['bundles'][number]): string {
   return [
@@ -103,7 +109,7 @@ function bundleCard(t: TypeModel, b: TypeModel['bundles'][number]): string {
     b.estimatedRangeText
       ? `<p class="ws-range ws-t-meta ws-muted">${h(b.estimatedRangeText)}</p><p class="ws-range-note ws-t-meta ws-muted">${h(COPY.setup.priceNote)}</p>`
       : '',
-    `<p class="ws-bundle-unsigned ws-t-meta ws-muted">${h(COPY.set.unsigned)}</p>`,
+    b.hasItems ? '' : `<p class="ws-bundle-unsigned ws-t-meta ws-muted">${h(COPY.set.unsigned)}</p>`,
     '</a>',
     '</li>',
   ]
@@ -170,7 +176,7 @@ export function generalInfoNote(t: Pick<TypeModel, 'pub'>): string {
   return t.pub.generalInfo ? `<p class="ws-t-meta ws-muted ws-context-note" data-ws-notice="general-info">${h(COPY.generalInfo.notice)}</p>` : '';
 }
 
-function typeMain(ctx: PageContext, t: TypeModel): string {
+function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): string {
   const required = t.requirements.filter((r) => r.pub.priority === 'REQUIRED');
   const later = t.requirements.filter((r) => r.pub.priority === 'NOT_NOW');
   const itemHref = (r: RequirementModel): string => hrefOf(`${base(t)}/supplies/${r.item.id}`);
@@ -245,7 +251,7 @@ function typeMain(ctx: PageContext, t: TypeModel): string {
     : [];
   // 처음 준비한다면 — S8(05 §4.1, D-S2): 컨텍스트 헤더 바로 아래로 옮긴 세트 카드 레일. 노출 구성안 중 SET_TIERS(추천 → 가성비)만,
   //   카드 자체가 세트 상세 링크라 레일 아래 「구성안 자세히 보기」 링크는 없다(/setup 3안 비교 페이지는 그대로 생성 — routes.ts). 0 이면 섹션 없음.
-  const setBundles = homeSetBundles(t.bundles);
+  const setBundles = homeSetBundles(bundlesWithItems(m, t));
   const bundlesSection = setBundles.length
     ? railSection({
         id: 'bundles',
@@ -558,7 +564,7 @@ export function typeData(m: SiteModel, t: TypeModel): WsPageData['data'] {
     types: allTypes(m, t.id),
     requirements: t.requirements.map((r) => r.pub),
     products: t.products,
-    bundles: t.bundles,
+    bundles: bundlesWithItems(m, t),
     vets: typeVets(m, t.id),
     testimonials: specCheckTestimonials(m, t.id),
   };
@@ -607,7 +613,7 @@ export function renderTypePage(m: SiteModel, ctx: PageContext, t: TypeModel): Re
     head: renderHead(ctx, { title, description, crumbs, itemList: layer ? undefined : itemList }),
     body: [
       renderHeader(t.pub, navCurrent(ctx.route), data),
-      typeMain(ctx, t),
+      typeMain(m, ctx, t),
       aside ? `${SCRIM}\n${aside}` : '',
       // 362 N9: 피드 몰 링크가 그려진 변형도 고지 F(D-5). 피드 없는 기본 파일은 이전 판정 그대로.
       renderFooter(

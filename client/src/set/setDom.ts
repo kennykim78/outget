@@ -245,11 +245,13 @@ const SET_AFF_NOTE_ID = 'ws-aff-set';
 const NEW_WINDOW_HTML = `<span class="ws-visually-hidden">${esc(` ${COPY.a11y.newWindow}`)}</span>`;
 const shopName = (s: SetShop): string => COPY.set.shops[s];
 
-function groupHead(g: { shop: SetShop; itemIds: readonly string[]; subtotalKrw: number | null }, checkedOn: readonly string[] = []): string {
+function groupHead(g: { shop: SetShop; itemIds: readonly string[]; subtotalKrw: number | null; unknownCount: number }, checkedOn: readonly string[] = []): string {
   if (g.subtotalKrw === null) return formatCopy(COPY.buy.shopHeadNoPrice, { shop: shopName(g.shop), n: g.itemIds.length });
   // 서버 set.ts 와 같은 규칙: 묶음 안 가격 확인일 중 가장 오래된 날 1개(feedCheckedText 재사용).
   const op = [...checkedOn].sort().map((d) => feedCheckedParts(d)).find((x) => x !== null) ?? null;
-  return formatCopy(COPY.buy.shopHead, { shop: shopName(g.shop), n: g.itemIds.length, amount: feedPriceText(g.subtotalKrw) }) + (op ? ` · ${feedCheckedText(op.month, op.day)}` : '');
+  // 소계가 묶음 일부 합이면 합계 상자와 같은 「가격 확인 n/m」.
+  const partial = g.unknownCount > 0 ? ` · ${formatCopy(COPY.set.totalCount, { n: g.itemIds.length - g.unknownCount, total: g.itemIds.length })}` : '';
+  return formatCopy(COPY.buy.shopHead, { shop: shopName(g.shop), n: g.itemIds.length, amount: feedPriceText(g.subtotalKrw) }) + partial + (op ? ` · ${feedCheckedText(op.month, op.day)}` : '');
 }
 
 /** /{slug}/setup/{id}/buy — 보유 반영(묶음 머리·합계·N) + 클릭당 한 개씩 열기. 반환 = 해제. */
@@ -275,7 +277,7 @@ export function enhanceSetBuy(main: HTMLElement, o: EnhanceOptions = {}): () => 
     for (const sec of main.querySelectorAll<HTMLElement>('section.ws-buy-group[data-ws-shop]')) {
       const shop = sec.getAttribute('data-ws-shop');
       if (!isShop(shop)) continue;
-      const g = tt.shops.find((x) => x.shop === shop) ?? { shop, itemIds: [], subtotalKrw: null };
+      const g = tt.shops.find((x) => x.shop === shop) ?? { shop, itemIds: [], subtotalKrw: null, unknownCount: 0 };
       const h2 = sec.querySelector(':scope > h2');
       const days = [...sec.querySelectorAll('.ws-set-price[data-ws-price]:not([data-ws-stale])')].map((x) => x.getAttribute('data-ws-checked-on') ?? '');
       const text = groupHead(g, days);

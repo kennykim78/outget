@@ -176,6 +176,66 @@ describe('S7 세트 상세 렌더', () => {
   });
 });
 
+describe('표시 결함 3건(12/14) — 홈 세트 카드 · 구매 목록 판매처 머리 · /list 결제액 문장', () => {
+  const countOf = (s: string, x: string): number => s.split(x).length - 1;
+  const cardOf = (main: string, id: string): string => new RegExp(`data-ws-id="setupBundles#${id}"[\\s\\S]*?</li>`).exec(main)![0];
+
+  it('홈 세트 카드: 담긴 상품이 있는 안만 「채우는 중」 줄이 빠지고, ws-data 에 hasItems', () => {
+    const b = build(withOffer(), [pick('cage', 'cp-dw-001')]);
+    const dw = b.model.types.find((t) => t.id === DW)!;
+    const html = page(b, `/${dw.slug}`);
+    expect(cardOf(mainOf(html), 'sb-dwarf-balanced')).not.toContain(COPY.set.unsigned);
+    expect(cardOf(mainOf(html), 'sb-dwarf-budget')).toContain(COPY.set.unsigned);
+    expect(countOf(html, '"hasItems":true')).toBe(1);
+  });
+  it('홈 세트 카드: 담긴 상품 0 이면 모든 카드에 줄 유지, hasItems 키 없음', () => {
+    const b = build(realSeed());
+    const dw = b.model.types.find((t) => t.id === DW)!;
+    const html = page(b, `/${dw.slug}`);
+    for (const id of ['sb-dwarf-balanced', 'sb-dwarf-budget']) expect(cardOf(mainOf(html), id)).toContain(COPY.set.unsigned);
+    expect(html).not.toContain('hasItems');
+  });
+
+  const three = (stamps: Array<{ priceKrw: number | null; priceCheckedAt: string | null }>): SiteBuild => {
+    const seed = structuredClone(realSeed());
+    const base = build(realSeed()).model.types.find((t) => t.id === DW)!;
+    const itemIds = seed.setupBundles.find((x) => x.id === 'sb-dwarf-balanced')!.itemIds;
+    const chosen = itemIds
+      .flatMap((id) => {
+        const p = base.requirements.find((r) => r.item.id === id)?.products[0];
+        return p ? [{ item: id, product: p.id }] : [];
+      })
+      .slice(0, 3);
+    expect(chosen).toHaveLength(3);
+    chosen.forEach((c, i) => {
+      (seed.curatedProducts.find((x) => x.id === c.product) as CuratedProductRec).offers = [{ shop: 'COUPANG', url: OFFER_URL, ...stamps[i]! }];
+    });
+    return build(seed, chosen.map((c) => pick(c.item, c.product)));
+  };
+  const buyHead = (b: SiteBuild): string => {
+    const dw = b.model.types.find((t) => t.id === DW)!;
+    return /<section class="ws-buy-group" data-ws-shop="COUPANG">\s*<h2>([^<]*)<\/h2>/.exec(page(b, `/${dw.slug}/setup/sb-dwarf-balanced/buy`))![1]!;
+  };
+  const price = (n: number): { priceKrw: number; priceCheckedAt: string } => ({ priceKrw: n, priceCheckedAt: '2026-12-01' });
+
+  it('구매 목록 머리: 일부만 가격 확인이면 「가격 확인된 n/m개 합계」, 전부면 표기 없음, 0 이면 금액 없는 머리', () => {
+    const none = { priceKrw: null, priceCheckedAt: null };
+    expect(buyHead(three([price(20000), price(25000), none]))).toBe('쿠팡 · 3개 · 소계 45,000원 · 가격 확인된 2/3개 합계 · 12월 1일 확인');
+    expect(buyHead(three([price(20000), price(25000), price(1000)]))).toBe('쿠팡 · 3개 · 소계 46,000원 · 12월 1일 확인');
+    expect(buyHead(three([none, none, none]))).toBe('쿠팡 · 3개');
+  });
+
+  it('/list: 금액이 하나라도 보이면 「최종 결제액과 다를 수 있어요」 1회, 없으면(가격 없음·만료) 0', () => {
+    const shown = build(withOffer());
+    const dw = shown.model.types.find((t) => t.id === DW)!;
+    const path = `/${dw.slug}/list/cage`;
+    expect(countOf(mainOf(page(shown, path)), COPY.set.finalDiffers)).toBe(1);
+    const stale = withOffer();
+    (stale.curatedProducts.find((x) => x.id === 'cp-dw-001') as CuratedProductRec).offers = [{ shop: 'COUPANG', url: OFFER_URL, priceKrw: 987654, priceCheckedAt: '2026-10-01' }];
+    for (const b of [build(realSeed()), build(stale)]) expect(mainOf(page(b, path))).not.toContain(COPY.set.finalDiffers);
+  });
+});
+
 describe('S7 구매 목록', () => {
   const b = build(withOffer(), [pick('cage', 'cp-dw-001')]);
   const dw = b.model.types.find((t) => t.id === DW)!;

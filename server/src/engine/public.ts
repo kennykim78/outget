@@ -201,6 +201,8 @@ export interface PublicBundle {
   note: string | null;
   /** 세트 카드 사진 자리: itemIds 중 첫 사진 있는 품목의 PublicItem.photo(resolvePhoto use=item) 재사용. 없으면 키 없음(맨 뒤). */
   photo?: PublicPhoto;
+  /** 이 구성안의 세트에 담긴 상품이 1개 이상이면 true(홈 카드가 「채우는 중」 줄을 뺀다). 0 이면 키 없음. */
+  hasItems?: true;
 }
 
 export interface PublicVet {

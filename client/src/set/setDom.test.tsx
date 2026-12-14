@@ -357,6 +357,46 @@ describe('S9 런타임 강등(엔진 setPicksAt)', () => {
   });
 });
 
+describe('표시 결함(12/14) — 홈 세트 카드 · 구매 목록 판매처 머리', () => {
+  const countOf = (s: string, x: string): number => s.split(x).length - 1;
+
+  it('홈: 담긴 안은 「채우는 중」 줄 없음, 하이드레이션 후에도 서버와 같다', () => {
+    const p = pageOf(picked, `/${slug}`);
+    const main = load(p);
+    const check = (m: Element): void => {
+      expect(m.querySelector(`[data-ws-id="setupBundles#${BUNDLE}"] .ws-bundle-unsigned`)).toBeNull();
+      expect(countOf(m.innerHTML, COPY.set.unsigned)).toBe(m.querySelectorAll('li.ws-bundle').length - 1);
+    };
+    check(main);
+    act(() => {
+      root = boot(document, { pathname: p.route.path });
+    });
+    check(document.querySelector('main')!);
+  });
+
+  it('구매 목록 머리: 일부만 확인 = n/m 표기(서버·클라 같음), 보유로 남은 것이 모두 확인이면 표기 없음', () => {
+    const main = load(pageOf(mixed, buyPath()));
+    const head = (): string => main.querySelector('section.ws-buy-group[data-ws-shop="COUPANG"] > h2')!.textContent!;
+    const partial = (n: number, total: number): string =>
+      `${formatCopy(COPY.buy.shopHead, { shop: COPY.set.shops.COUPANG, n: total, amount: '20,000원' })} · ${formatCopy(COPY.set.totalCount, { n, total })} · 12월 1일 확인`;
+    expect(head()).toBe(partial(1, 3));
+    const s = store();
+    const off = enhanceSetBuy(main, { ...s, open: () => undefined });
+    expect(head()).toBe(partial(1, 3));
+    const own = (id: string): void => {
+      const box = main.querySelector<HTMLInputElement>(`input[data-ws-owned="${id}"]`)!;
+      act(() => {
+        box.click();
+      });
+    };
+    own(itemIds[1]!);
+    expect(head()).toBe(partial(1, 2));
+    own(itemIds[2]!);
+    expect(head()).toBe(`${formatCopy(COPY.buy.shopHead, { shop: COPY.set.shops.COUPANG, n: 1, amount: '20,000원' })} · 12월 1일 확인`);
+    off();
+  });
+});
+
 describe('K9 운영자 가격 표시 — 신선·만료·없음 혼합', () => {
   const rowOf = (main: HTMLElement, id: string): Element => main.querySelector(`li.ws-set-row[data-ws-set-item="${id}"]`)!;
   it('세트 상세: 신선 = 금액 + 확인일, 만료 = 「가격 확인 필요」(금액 없음), 없음 = 가격 칸 없음, 합계는 신선한 것만', () => {

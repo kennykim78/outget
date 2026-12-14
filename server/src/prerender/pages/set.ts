@@ -324,7 +324,10 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
       const op = oldest ? feedCheckedParts(oldest) : null;
       const head =
         g.subtotalKrw !== null
-          ? formatCopy(COPY.buy.shopHead, { shop: shopName(g.shop), n: g.itemIds.length, amount: feedPriceText(g.subtotalKrw) }) + (op ? ` · ${feedCheckedText(op.month, op.day)}` : '')
+          ? formatCopy(COPY.buy.shopHead, { shop: shopName(g.shop), n: g.itemIds.length, amount: feedPriceText(g.subtotalKrw) }) +
+            // 소계가 묶음 일부 합이면 머리에도 합계 상자와 같은 「가격 확인 n/m」(클라 setDom groupHead 와 같은 규칙).
+            (g.unknownCount > 0 ? ` · ${formatCopy(COPY.set.totalCount, { n: g.itemIds.length - g.unknownCount, total: g.itemIds.length })}` : '') +
+            (op ? ` · ${feedCheckedText(op.month, op.day)}` : '')
           : formatCopy(COPY.buy.shopHeadNoPrice, { shop: shopName(g.shop), n: g.itemIds.length });
       return [
         `<section class="ws-buy-group" data-ws-shop="${a(g.shop)}">`,
@@ -405,6 +408,8 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     rows.length
       ? `<ul class="ws-set-items">\n${rows.map((p) => `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="${a(r.item.id)}" data-ws-source="${p.source}">${productBody(t, r, p, `${t.id}/${r.item.id} 리스트`, true)}</li>`).join('\n')}\n</ul>`
       : `<p class="ws-list-empty">${h(COPY.list.empty)}</p>`,
+    // 금액이 하나라도 보이는 목록에만 한 번(가격 없음·만료·예시 행만이면 없음).
+    rows.some((p) => !p.fixture && p.price !== null && !p.price.stale) ? `<p class="ws-t-meta">${h(COPY.set.finalDiffers)}</p>` : '',
     `<p class="ws-list-more"><a href="${a(hrefOf(`${base(t)}/supplies/${r.item.id}`))}">${h(r.item.name)} ›</a></p>`,
     plainSearch(r),
     '</main>',
