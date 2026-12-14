@@ -415,9 +415,9 @@ describe('홈 A 설명 섹션(286 U3c·U3d·U3e)', () => {
     expect(habCard(parrot.id).querySelector('img')).toBeNull();
     expect(habCard(parrot.id).querySelector('span.ws-photo.ws-starter-photo[aria-hidden="true"]')).not.toBeNull();
     const start = (x: string) => document.querySelector(`[data-ws-section="starters"] a[data-ws-intent="${x}"]`) as HTMLElement;
-    // 생성 이미지 → 틀 + 표기 1(359d)
+    // 생성 이미지 → 틀(표기 0, Kenny 12/11)
     expect(start('CHECKLIST').querySelector('.ws-photo-frame.ws-starter-photo img')?.getAttribute('data-ws-photo')).toBe('ph-fx-start');
-    expect(start('CHECKLIST').querySelectorAll('.ws-photo-notice')).toHaveLength(1);
+    expect(start('CHECKLIST').querySelectorAll('.ws-photo-notice')).toHaveLength(0);
     for (const x of ['SPEC_CHECK', 'SETUP']) {
       expect(start(x).querySelector('img')).toBeNull();
       expect(start(x).querySelector('span.ws-photo.ws-starter-photo[aria-hidden="true"]')).not.toBeNull();

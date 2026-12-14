@@ -23,8 +23,15 @@ const CRED_FIELD = Object.freeze({
  *   제휴 호스트 리터럴 C10-AFF-HOST). 호출부가 rules = { linkRe, imageHosts } 로 주입한다. 주입이 없으면
  *   링크는 https 일반 형태만(로더가 정확 패턴을 다시 검사), 이미지는 전부 null.
  */
-function isPlainHttps(raw) {
-  if (typeof raw !== 'string' || raw.length > 512) return false;
+/** 일반 URL 한도(이미지 등 다른 필드). */
+const URL_MAX = 512;
+/**
+ * 상품 링크 한도(공급자별). 알리 실제 API 링크는 /a/<코드 약 1060자>(전체 약 1065자) — 이 경로에서만 1300(server/src/engine/providers.ts
+ *   FEED_ALI_URL_MAX 와 같은 값, 시험 대조). 이미지·다른 필드와 쿠팡 링크는 512 그대로(총괄 12/11 16:3x).
+ */
+export const LINK_URL_MAX = Object.freeze({ COUPANG: URL_MAX, ALIEXPRESS: 1300 });
+function isPlainHttps(raw, max = URL_MAX) {
+  if (typeof raw !== 'string' || raw.length > max) return false;
   try {
     const u = new URL(raw);
     return u.protocol === 'https:' && !u.username && !u.password && !u.port && raw.startsWith(`https://${u.hostname}/`);
@@ -100,7 +107,7 @@ export function normalizeItem(provider, item, displayFields, rules = {}) {
   if (!f || !item || typeof item !== 'object') return null;
   const title = cleanTitle(item[f.title]);
   const rawUrl = item[f.url];
-  const url = isPlainHttps(rawUrl) && (!(rules.linkRe instanceof RegExp) || rules.linkRe.test(rawUrl)) ? rawUrl : null;
+  const url = isPlainHttps(rawUrl, LINK_URL_MAX[provider] ?? URL_MAX) && (!(rules.linkRe instanceof RegExp) || rules.linkRe.test(rawUrl)) ? rawUrl : null;
   if (title === null || url === null) return null;
   return {
     title,

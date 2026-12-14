@@ -1,6 +1,6 @@
 // 페이지 공통 조각(계획 §6-2) — head·헤더·푸터·규격 문장. 모든 시드 텍스트는 escapeHtml/escapeAttr 를 거친다.
 import { PICK_PATH, naverMapSearchUrl, type PublicAnimalType, type PublicPhoto, type PublicVet, type WsPageData } from '../../engine/index.js';
-import { COPY, GLYPH, photoNoticeForAsset } from '../copy.js';
+import { COPY, GLYPH } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h, jsonForScript } from '../html.js';
 import type { SiteModel } from '../project.js';
 import type { RoutePlan } from '../routes.js';
@@ -36,8 +36,8 @@ export interface Crumb {
  * 사진 자리 하나(359 단계 4 · 359d 스펙 §2) — 8곳(시작 카드·설명 2·habitat 카드·now 카드·now-lead·규격 섹션·L4)의 단일 출처.
  *   없음(SLOT·사용 불가 — ws-data 에 키 없음): 지금 바이트 그대로 빈 블록 span.ws-photo[aria-hidden](data-ws-photo 없음).
  *   실사: img.ws-photo.{slot}(alt 빈 값 — 장식, lazy·async, data-ws-photo=photoId).
- *   생성(aiGenerated): img 는 자식을 못 가져 틀 span.ws-photo-frame.{slot} 로 감싸고 그 안에 표기 1개(aria-hidden — 링크 이름에 끼지 않게).
- *     틀엔 ws-photo 클래스를 붙이지 않는다(빈 자리 세는 시험과 분리). 문구는 COPY.photoNotice 단일 출처.
+ *   생성(aiGenerated): img 는 자식을 못 가져 틀 span.ws-photo-frame.{slot} 로 감싸고 그 안에 img 하나(표기 없음 — Kenny 12/11 지시로 AI 표기 제거, 틀 구조는 유지).
+ *     틀엔 ws-photo 클래스를 붙이지 않는다(빈 자리 세는 시험과 분리).
  *   client ui/PhotoTile.tsx 와 같은 마크업(다음 라운드 단계 5에서 맞춘다 — T14 패리티).
  */
 export function photoTile(photo: PublicPhoto | undefined, slotClass: string): string {
@@ -45,8 +45,7 @@ export function photoTile(photo: PublicPhoto | undefined, slotClass: string): st
   const img = (cls: string) =>
     `<img class="${a(cls)}" src="${a(photo.asset)}" alt="" loading="lazy" decoding="async" data-ws-photo="${a(photo.photoId)}">`;
   if (photo.aiGenerated !== true) return img(`ws-photo ${slotClass}`);
-  const notice = photoNoticeForAsset(photo.asset, slotClass);
-  return `<span class="ws-photo-frame ${a(slotClass)}">${img('ws-photo')}<span class="ws-photo-notice ws-t-meta" aria-hidden="true">${h(notice)}</span></span>`;
+  return `<span class="ws-photo-frame ${a(slotClass)}">${img('ws-photo')}</span>`;
 }
 
 export function emptyData(): WsPageData['data'] {
@@ -137,6 +136,9 @@ export function navCurrent(route: Pick<RoutePlan, 'kind'>): NavCurrent {
     case 'FAMILY':
     case 'TYPE':
     case 'SETUP':
+    case 'SET_DETAIL':
+    case 'SET_BUY':
+    case 'ITEM_LIST':
       return 'home';
     case 'SUPPLIES':
     case 'SUPPLY_ITEM':

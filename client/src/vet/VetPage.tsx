@@ -1,279 +1,162 @@
-// /vet · /vet/{region} React 페이지(스펙33 §5.8 · §6, 계획 F3-1, D13·D14·D15).
-//   데이터 = 같은 문서 ws-data 의 vets 뿐(런타임 /api/vets 0, D13). 순서는 ws-data 그대로(필터는 거르기만).
-//   필터(진료 동물·야간·응급)는 상태 + 쿼리, 저장 0. 지역은 URL(링크) — 위치 권한·현위치 조회 0(D14, 불변식 ⑧).
-//   지도: 키 있고 SDK 준비 → ≤1023 [목록][지도] 전환(기본 목록) · ≥1024 목록 + 지도 나란히(DR m-7). 키 없음·실패 → 목록 전용(지도 DOM·안내 0).
-//   방문 안내(visitNote)는 항상. 제보는 하단 접힘 섹션 → 접수 안내만(D15 — 제보 병원·"제보됨" 배지 0).
-//   R4-6(R4 시안 hospital_list·hospital_map): 제목(진료 동물이 정해지면 「{동물} 진료하는 병원」) → 바로 아래 방문 안내 한 줄 →
-//     「지역 선택」 → 「{동물} 진료」 필터 → 목록|지도 탭(밑줄) → 병원 0이면 「확인된 병원이 아직 없어요」(허구 병원·지도 예시 그림 0).
-//     프리렌더 renderVet(server/src/prerender/pages/misc.ts)과 같은 순서·마크업(제목의 동물은 쿼리를 읽는 클라이언트만).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { WsPageData } from '@ws/engine';
-import VetMap from '../map/VetMap';
-import { hasMapKey, useNaverMapLoader, type MapLoadStatus } from '../map/useNaverMapLoader';
-import { copyAt, copyFmt } from '../ui/copyText';
-import StateBlock from '../ui/StateBlock';
-import { useMediaQuery } from '../ui/useMediaQuery';
-import { applyVetFilter, isFiltered, NO_FILTER, parseVetFilter, queryTreats, treatChoices, vetFilterSearch, type VetFilter } from './filters';
-import { sortVets } from './order';
-import { chipsFromCaptured, chipsFromVets, type RegionChip } from './regionChips';
-import VetCard from './VetCard';
-import VetReportForm, { VET_REPORT_SECTION_ID } from './VetReportForm';
+// /vet · /vet/{region} — S15 「주변 병원·소동물 샵 찾기」(01_architect_plan S15).
+//   시·군·구 텍스트 입력 → 네이버 지도 웹 검색 딥링크(engine naverMapSearchUrl 단일 헬퍼, 새 창, 키 0).
+//   불변식 ⑧: 위치 권한·현재 위치 조회 0, 입력값 저장 0(상태로만 들고 있다 — localStorage·sessionStorage·쿼리 0).
+//   K6: 서버 /api/vet/search(네이버 지역검색 프록시)가 enabled:true 일 때만 입력 뒤 700ms 에 결과 목록을 딥링크 아래에 추가 표시.
+//   enabled:false·오류·이 모듈 첫 렌더에는 서버 호출 0, 마크업은 현행 그대로(프리렌더·하이드레이션 불변). 서버는 입력을 저장·기록하지 않는다.
+//   불변식 ⑤: 의료 판단 문구 0 — 안내는 「병원에 문의」(COPY.vet.visitNote)까지만.
+//   기존 병원 목록·지도·필터·제보(vets 데이터, VetMap, VetReportForm)는 화면에서 쓰지 않는다(데이터·모듈은 보존).
+//   /vet/{region} 은 그 지역 이름을 입력칸 처음 값으로만 채운다(URL 텍스트, 저장 아님).
+import { useEffect, useRef, useState } from 'react';
+import { naverMapSearchUrl, type WsPageData } from '@ws/engine';
+import { copyAt } from '../ui/copyText';
+import { VET_SEARCH_COPY as C } from './searchCopy';
 import '../styles/vet.css';
-
-export const MQ_VET_WIDE = '(min-width: 1024px)';
 
 export interface VetPageProps {
   page: WsPageData;
-  /** 같은 문서의 프리렌더 main(지역 칩 읽기용, /vet/{region}). */
+  /** 같은 문서의 프리렌더 main(S15 이후 사용 0 — 호출부 호환용). */
   capturedMain: string | null;
 }
 
-/** 키가 있고 그릴 병원이 있을 때만 SDK 를 요청한다(키 없음·병원 0 = 스크립트 주입 0). */
-function useMapStatus(enabled: boolean): MapLoadStatus {
-  const status = useNaverMapLoader(enabled);
-  return enabled && hasMapKey() ? status : 'no-key';
+/** 지역(앞뒤 공백 정리·연속 공백 1칸) + 검색어 → 네이버 지도 검색 URL. 지역이 비면 검색어만. */
+export function vetSearchUrl(region: string, query: string): string {
+  const r = region.trim().replace(/\s+/g, ' ');
+  return naverMapSearchUrl(r ? `${r} ${query}` : query);
 }
 
-function FilterChip({ pressed, label, onClick, className = 'ws-filter-chip' }: { pressed: boolean; label: string; onClick(): void; className?: string }) {
-  return (
-    // 선택 "✓" 접두는 CSS ::before(대체 텍스트 "") — 상태는 aria-pressed 가 말한다(DR M-4). 목록|지도 탭(ws-vet-mode)은 밑줄·굵기로.
-    <button type="button" className={className} aria-pressed={pressed} onClick={onClick}>
-      {label}
-    </button>
-  );
+/** 지역 입력칸 id — 프리렌더 renderVet 와 같은 고정 값(페이지당 1개, 하이드레이션 전후 마크업 동일). */
+export const VET_REGION_INPUT_ID = 'ws-vet-region';
+
+/** K6 지역검색 프록시 결과 한 건(사실 필드만). */
+export interface VetSearchResult {
+  name: string;
+  address: string;
+  roadAddress: string;
+  tel?: string;
+  link?: string;
+  mapUrl: string;
 }
 
-export default function VetPage({ page, capturedMain }: VetPageProps) {
+/** 시험 주입 지점(네트워크 모의). 기본 = 전역 fetch(같은 오리진 상대 경로). 응답은 저장·캐시하지 않는다(no-store). */
+export const vetSearchDeps = {
+  fetch: (path: string): Promise<Response> => fetch(path, { credentials: 'same-origin', cache: 'no-store' }),
+  debounceMs: 700,
+};
+
+const SEARCH_Q_RE = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 ]{2,30}$/;
+const safeHref = (u: string | undefined): string | null => (u && /^https?:\/\//i.test(u) ? u : null);
+
+type Found = { hospital: VetSearchResult[]; shop: VetSearchResult[] };
+
+/** enabled:true 일 때만 결과를 돌려준다. 비활성·오류·형식 불일치는 null(= 현행 딥링크만). */
+async function fetchOne(kind: 'hospital' | 'shop', q: string): Promise<VetSearchResult[] | null | 'off'> {
+  const res = await vetSearchDeps.fetch(`/api/vet/search?q=${encodeURIComponent(q)}&kind=${kind}`);
+  if (!res.ok) return null;
+  const body = (await res.json()) as { enabled?: unknown; results?: unknown };
+  if (body.enabled === false) return 'off';
+  if (body.enabled !== true || !Array.isArray(body.results)) return null;
+  return (body.results as VetSearchResult[]).filter((r) => r && typeof r.name === 'string' && typeof r.mapUrl === 'string').slice(0, 5);
+}
+
+export default function VetPage({ page }: VetPageProps) {
   const { kind, region } = page.route;
-  const vets = useMemo(() => sortVets(page.data.vets), [page.data.vets]); // 홈 B ④ 와 같은 순서(vet/order.ts 단일 출처)
-  const types = page.data.types;
-  const typeNames = useMemo(() => new Map(types.map((t) => [t.id, t.displayName])), [types]);
-  const choices = useMemo(() => treatChoices(types, vets), [types, vets]);
-
-  const [filter, setFilter] = useState<VetFilter>(() =>
-    parseVetFilter(
-      typeof window === 'undefined' ? '' : window.location.search,
-      choices.map((c) => c.id),
-    ),
-  );
-  const shown = useMemo(() => applyVetFilter(vets, filter), [vets, filter]);
-  // R4-6: 병원 0(필터 칩 없음)이면 홈에서 실어 온 ?treats= 노출 타입을 제목에만 쓴다(최초 진입 값, 거르기 0).
-  const [fromQuery] = useState(() =>
-    queryTreats(
-      typeof window === 'undefined' ? '' : window.location.search,
-      types.map((t) => t.id),
-    ),
-  );
-  const titleAnimal = typeNames.get(filter.treats ?? (vets.length === 0 ? fromQuery ?? '' : '')) ?? null;
-
-  // 필터 변경 안내(sr-only live): 필터를 건드린 뒤에만 채운다. 지역이 바뀌면(touchedRegion 불일치) 다시 비운다.
-  const [touchedRegion, setTouchedRegion] = useState<string | null>(null);
-  const changeFilter = (next: VetFilter | ((f: VetFilter) => VetFilter)) => {
-    setTouchedRegion(region ?? '');
-    setFilter(next);
+  const [text, setText] = useState(region ?? '');
+  // 결과는 화면 상태로만(저장 0). 서버가 enabled:false 를 주면 세션 동안 더 부르지 않는다(메모리 ref).
+  const [found, setFound] = useState<Found | null>(null);
+  const off = useRef(false);
+  const shown = useRef(false);
+  const put = (v: Found | null) => {
+    if (v === null && !shown.current) return;
+    shown.current = v !== null;
+    setFound(v);
   };
-  const liveText =
-    touchedRegion !== null && touchedRegion === (region ?? '') && vets.length > 0
-      ? copyAt(shown.length === 0 ? 'vet.filterNoResult' : 'vet.filterUpdated') ?? ''
-      : '';
 
-  // 필터 → 쿼리(replaceState, history.state 는 그대로 — 레이어 state 를 덮지 않는다).
-  const first = useRef(true);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
+    const q = text.trim().replace(/\s+/g, ' ');
+    if (off.current || !SEARCH_Q_RE.test(q)) {
+      put(null);
+      return undefined;
     }
-    const url = `${window.location.pathname}${vetFilterSearch(filter)}${window.location.hash}`;
-    window.history.replaceState(window.history.state, '', url);
-  }, [filter]);
+    let alive = true;
+    const timer = setTimeout(() => {
+      Promise.all([fetchOne('hospital', q), fetchOne('shop', q)])
+        .then(([hospital, shop]) => {
+          if (!alive) return;
+          if (hospital === 'off' || shop === 'off') off.current = true;
+          const h = Array.isArray(hospital) ? hospital : null;
+          const s = Array.isArray(shop) ? shop : null;
+          put(h === null && s === null ? null : { hospital: h ?? [], shop: s ?? [] });
+        })
+        .catch(() => {
+          if (alive) put(null);
+        });
+    }, vetSearchDeps.debounceMs);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [text]);
+  const newWindow = copyAt('a11y.newWindow');
+  const visitNote = copyAt('vet.visitNote');
 
-  const wide = useMediaQuery(MQ_VET_WIDE);
-  const status = useMapStatus(vets.length > 0);
-  const mapOn = vets.length > 0 && (status === 'ready' || status === 'loading' || status === 'idle');
-  const [mode, setMode] = useState<'list' | 'map'>('list');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [reportOpen, setReportOpen] = useState(false);
-
-  const selectFromMap = useCallback((id: string) => {
-    setSelectedId(id);
-    const key = `vetClinics#${id}`;
-    const el = Array.from(document.querySelectorAll<HTMLElement>('.ws-vet-page [data-ws-id]')).find((x) => x.getAttribute('data-ws-id') === key);
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
-  }, []);
-
-  const chips: RegionChip[] = useMemo(() => {
-    const all = copyAt('vet.all') ?? '';
-    if (kind === 'VET') return chipsFromVets(vets, all);
-    const fromHtml = chipsFromCaptured(capturedMain);
-    return fromHtml.length > 0 ? fromHtml : chipsFromVets(vets, all);
-  }, [kind, vets, capturedMain]);
-
-  // 지역 줄 "옆으로 넘겨 보세요" 힌트: 넘칠 때만(초기 false = 하이드레이션 일치).
-  const chipsRef = useRef<HTMLUListElement>(null);
-  const [moreHint, setMoreHint] = useState(false);
-  const updateMoreHint = useCallback(() => {
-    const el = chipsRef.current;
-    setMoreHint(el !== null && el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
-  }, []);
-  useLayoutEffect(() => {
-    const el = chipsRef.current;
-    if (!el) return;
-    if (el.scrollWidth > el.clientWidth) {
-      const cur = el.querySelector<HTMLElement>('a[aria-current="page"]');
-      if (cur) {
-        // scrollIntoView 는 Chrome 순차 포커스 시작점을 옮기므로(WCAG 2.4.3) 칩 줄 scrollLeft 만 직접 설정한다.
-        const max = Math.max(0, el.scrollWidth - el.clientWidth);
-        const target = cur.offsetLeft - (el.clientWidth - cur.offsetWidth) / 2;
-        el.scrollLeft = Math.min(max, Math.max(0, target));
-      }
-    }
-    updateMoreHint();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(updateMoreHint);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [chips, region, updateMoreHint]);
-
-  const title = titleAnimal
-    ? copyFmt('vet.animalTitle', { animal: titleAnimal })
-    : region
-      ? copyFmt('vet.regionTitle', { name: region })
-      : copyAt('vet.title');
-  const layout = mapOn ? 'map' : 'list';
-  const showMap = mapOn && (wide || mode === 'map');
-  const showList = !mapOn || wide || mode === 'list';
-
-  const openReport = () => {
-    setReportOpen(true);
-    const el = document.getElementById(VET_REPORT_SECTION_ID);
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start' });
-  };
-
-  const list =
-    vets.length === 0 ? (
-      <StateBlock kind="empty" mark={false} level={2} title={copyAt('vet.emptyTitle') ?? ''} body={copyAt(region ? 'vet.emptyRegion' : 'vet.emptyAll')}>
-        <p className="ws-vet-empty-links">
-          <a
-            href={`#${VET_REPORT_SECTION_ID}`}
-            onClick={(e) => {
-              e.preventDefault();
-              openReport();
-            }}
-          >
-            {copyAt('vet.reportLink')}
-          </a>
-          {region ? <a href="/vet">{copyAt('vet.nearbyLink')}</a> : null}
-        </p>
-      </StateBlock>
-    ) : shown.length === 0 ? (
-      <div className="ws-vet-empty">
-        <p>{copyAt('vet.filterNoResult')}</p>
-        <p>
-          <button type="button" className="ws-vet-clear" onClick={() => changeFilter(NO_FILTER)}>
-            {copyAt('vet.filterClear')}
-          </button>
-        </p>
-      </div>
-    ) : (
-      <ul className="ws-vets">
-        {shown.map((v) => (
-          <VetCard key={v.id} vet={v} typeNames={typeNames} selected={v.id === selectedId} level={2} onSelect={setSelectedId} />
-        ))}
-      </ul>
-    );
-
-  // ≤767 지도 모드: 마커로 고른 병원 카드 1장, 없으면 안내.
-  const selected = selectedId !== null ? shown.find((v) => v.id === selectedId) ?? null : null;
-  const mobileMapFooter =
-    !wide && mode === 'map' && mapOn ? (
-      selected ? (
-        <ul className="ws-vets">
-          <VetCard vet={selected} typeNames={typeNames} selected level={2} onSelect={setSelectedId} />
-        </ul>
-      ) : (
-        <p className="ws-vet-hint">{copyAt('vet.mapHint')}</p>
-      )
-    ) : null;
+  const link = (href: string, label: string, variant: 'fill' | 'outline') => (
+    <a className={`ws-btn ws-btn--${variant}`} href={href} target="_blank" rel="noopener noreferrer">
+      {label}
+      {newWindow ? <span className="ws-visually-hidden">{` ${newWindow}`}</span> : null}
+    </a>
+  );
 
   return (
-    <main id="main" className="ws-page ws-vet-page" data-ws-route={kind} data-ws-vet-layout={layout}>
-      <h1>{title}</h1>
-      <p className="ws-vet-note">{copyAt('vet.visitNote')}</p>
-      <div className="ws-visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-        {liveText}
-      </div>
-      {chips.length > 0 ? (
-        <div className="ws-vet-row ws-vet-row--regions">
-          <div className="ws-vet-row-head">
-            <p className="ws-vet-row-label" id="ws-vet-regions-label">
-              {copyAt('vet.regionsTitle')}
-            </p>
-            <p className="ws-vet-row-hint" aria-hidden="true" hidden={!moreHint}>
-              {copyAt('vet.regionsMore')}
-            </p>
-          </div>
-          <ul ref={chipsRef} className="ws-region-chips" aria-labelledby="ws-vet-regions-label" onScroll={updateMoreHint}>
-            {chips.map((c) => (
-              <li key={c.href}>
-                <a href={`${c.href}${vetFilterSearch(filter)}`} aria-current={(c.region ?? null) === (region ?? null) ? 'page' : undefined}>
-                  {c.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {vets.length > 0 ? (
-        <div className="ws-vet-row ws-vet-row--filters">
-          <div className="ws-vet-row-head">
-            <p className="ws-vet-row-label" id="ws-vet-filters-label">
-              {copyAt('vet.filtersTitle')}
-            </p>
-          </div>
-        <div className="ws-vet-filters" role="group" aria-labelledby="ws-vet-filters-label">
-          {choices.map((t) => (
-            <FilterChip
-              key={t.id}
-              label={copyFmt('vet.treatsChip', { name: t.displayName }) ?? t.displayName}
-              pressed={filter.treats === t.id}
-              onClick={() => changeFilter((f) => ({ ...f, treats: f.treats === t.id ? null : t.id }))}
-            />
-          ))}
-          {copyAt('vet.night') ? (
-            <FilterChip label={copyAt('vet.night') ?? ''} pressed={filter.night} onClick={() => changeFilter((f) => ({ ...f, night: !f.night }))} />
-          ) : null}
-          {copyAt('vet.emergency') ? (
-            <FilterChip
-              label={copyAt('vet.emergency') ?? ''}
-              pressed={filter.emergency}
-              onClick={() => changeFilter((f) => ({ ...f, emergency: !f.emergency }))}
-            />
-          ) : null}
-          {isFiltered(filter) && shown.length > 0 ? (
-            <button type="button" className="ws-vet-clear" onClick={() => changeFilter(NO_FILTER)}>
-              {copyAt('vet.filterClear')}
-            </button>
-          ) : null}
-        </div>
-        </div>
-      ) : null}
-      {mapOn && !wide ? (
-        <div className="ws-vet-modes" role="group">
-          <FilterChip className="ws-vet-mode" label={copyAt('vet.listTab') ?? ''} pressed={mode === 'list'} onClick={() => setMode('list')} />
-          <FilterChip className="ws-vet-mode" label={copyAt('vet.mapTab') ?? ''} pressed={mode === 'map'} onClick={() => setMode('map')} />
-        </div>
-      ) : null}
-      <div className={mapOn && wide ? 'ws-vet-grid' : 'ws-vet-single'}>
-        {showList ? <div className="ws-vet-list">{list}</div> : null}
-        {showMap ? (
-          <div className="ws-vet-mapcol">
-            <VetMap vets={shown} status={status} selectedId={selectedId} onSelect={selectFromMap} />
-            {mobileMapFooter}
+    <main id="main" className="ws-page ws-vet-page" data-ws-route={kind} data-ws-vet-layout="list">
+      <h1>{C.title}</h1>
+      <p className="ws-vet-note">{C.lead}</p>
+      <div className="ws-vet-search">
+        <p className="ws-vet-search-field">
+          <label htmlFor={VET_REGION_INPUT_ID}>{C.regionLabel}</label>
+          <input
+            id={VET_REGION_INPUT_ID}
+            type="text"
+            name="region"
+            value={text}
+            placeholder={C.regionPlaceholder}
+            autoComplete="off"
+            maxLength={40}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </p>
+        <p className="ws-vet-search-links">
+          {link(vetSearchUrl(text, C.vetQuery), C.vetLink, 'fill')}
+          {link(vetSearchUrl(text, C.shopQuery), C.shopLink, 'outline')}
+        </p>
+        {found ? (
+          <div className="ws-vet-results" data-ws-vet-results="">
+            {([[C.resultsVetTitle, found.hospital], [C.resultsShopTitle, found.shop]] as const).map(([title, list]) =>
+              list.length === 0 ? null : (
+                <section key={title}>
+                  <h2>{title}</h2>
+                  <ul>
+                    {list.map((r, i) => (
+                      <li key={`${r.name}-${i}`} className="ws-vet-result">
+                        <strong>{r.name}</strong>
+                        <span className="ws-vet-address"> {r.roadAddress || r.address}</span>
+                        {r.tel ? (
+                          <span className="ws-vet-phone"> <a href={`tel:${r.tel.replace(/[^0-9+]/g, '')}`}>{r.tel}</a></span>
+                        ) : null}
+                        {' '}
+                        {safeHref(r.mapUrl) ? link(safeHref(r.mapUrl) as string, C.resultMapLink, 'outline') : null}
+                        {safeHref(r.link) ? <> {link(safeHref(r.link) as string, C.resultSiteLink, 'outline')}</> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ),
+            )}
+            <p className="ws-vet-hint">{C.resultsNote}</p>
           </div>
         ) : null}
+        <p className="ws-vet-hint">{C.privacyNote}</p>
+        {visitNote ? <p className="ws-vet-hint">{visitNote}</p> : null}
       </div>
-      <VetReportForm types={types} open={reportOpen} onToggle={setReportOpen} />
     </main>
   );
 }

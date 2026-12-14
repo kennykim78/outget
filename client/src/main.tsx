@@ -20,6 +20,8 @@ import './styles/layers.css';
 // R4-2: 홈 B 가 NeedChip(checklist.css)·VetCard(vet.css)를 더는 진입 청크에서 import 하지 않는다 — /vet·L2 정적 화면이 쓰는 CSS 를 진입에 고정(check-perf-shape).
 import './checklist/checklist.css';
 import './styles/vet.css';
+// S9·S10: 세트 상세·구매 목록·리스트·검색 정적 본문(프리렌더 main 직접 겨냥) — 진입 CSS 에 고정.
+import './styles/set.css';
 import { boot } from './app/boot';
 
 boot(document, window.location);

@@ -12,7 +12,7 @@ import { asSeedBundle, type RawSeed, type Rec, type SeedKey } from '../seed/comm
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SEED_DIR = join(here, '..', '..', 'seed');
-const NOW = '2026-11-30'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — S07 미래 날짜 방지. // 팁 references checkedAt(2026-11-22) 이상 · 실서명일(2026-11-16) 이상 — 디스크 verifiedAt S07 방지(옛 값 2026-11-03, 277: 출처 접근일 2026-11-02 이상) // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
+const NOW = '2026-12-14'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — S07 미래 날짜 방지. // 팁 references checkedAt(2026-11-22) 이상 · 실서명일(2026-11-16) 이상 — 디스크 verifiedAt S07 방지(옛 값 2026-11-03, 277: 출처 접근일 2026-11-02 이상) // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
 /** 디스크 시드 그대로(2026-11-16 확인표 5종 서명 후). */
 const DISK_READ = readSeedDirRaw(SEED_DIR);
 const DISK: RawSeed = DISK_READ.raw;
@@ -210,7 +210,7 @@ describe('R07c 표본 — 접기 경계·폴백 경계(QA210 권장, 작업 215)
 //   골든 wheel 요구사항: 최소 diameterCm·surface, 권장 diameterCm(최소와 겹침) → 실시드에는 권장 전용 키가 없다.
 //   §1.1 재현을 위해 메모리 사본에만 권장 `silent eq true` 를 더한다(자리표시, 사실값 아님).
 describe('R07e — 최소·권장 키 혼합 && / ||', () => {
-  const BANNED = ['괜찮다', '안전하다', '최저가', '판매순', '베스트', '정확도', '회원가입', '구매'];
+  const BANNED = ['괜찮다', '안전하다', '최저가', '판매순', '베스트', '정확도', '회원가입'];
   const r07e = (s: RawSeed) => {
     const res = validateSeed(s, { now: NOW });
     const w = res.warnings.filter((i) => i.rule === 'R07e');

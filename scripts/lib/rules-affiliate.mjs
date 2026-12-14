@@ -20,7 +20,8 @@
 //                    앞, describedby)·고지 B(같은 L4/L7 aside 직속, 검색 블록 앞)·원문 바이트 일치·숨김 0(인라인·조상·일반 CSS 선택자)·
 //                    상인 버튼과 속성·자식 구조 동등(href·rel 의 sponsored·describedby 만 다름), 개발 빌드 제휴 0, ws-data v3 aff 형식,
 //                    카탈로그·sitemap 등 제휴 0. 전체 HTML 검사는 부모별 색인으로 선형.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, posix } from 'node:path';
 import { CODE_EXT, isDir, lexJs, lineIndex, relPosix, stripBom, walk } from './files.mjs';
@@ -61,9 +62,9 @@ export const AFF_PATHS = Object.freeze({
 // ── 362 N12: 피드 상수 — 원본은 server/src/engine/providers.ts FEED_LINK_RE·FEED_IMAGE_HOSTS(시험이 원문 대조).
 export const FEED_LINK_RES = Object.freeze({
   COUPANG: /^https:\/\/link\.coupang\.com\/a\/[A-Za-z0-9]{4,32}$/,
-  ALIEXPRESS: /^https:\/\/s\.click\.aliexpress\.com\/e\/_[A-Za-z0-9_-]{4,64}$/,
+  ALIEXPRESS: /^(?=[\s\S]{1,1300}$)https:\/\/s\.click\.aliexpress\.com\/(?:a\/[A-Za-z0-9_-]{4,1200}|s\/[A-Za-z0-9_-]{4,1200}|e\/_[A-Za-z0-9_-]{4,1200})$/,
 });
-export const FEED_IMG_HOSTS = Object.freeze({ COUPANG: Object.freeze([]), ALIEXPRESS: Object.freeze(['ae01.alicdn.com']) });
+export const FEED_IMG_HOSTS = Object.freeze({ COUPANG: Object.freeze([]), ALIEXPRESS: Object.freeze(['ae01.alicdn.com', 'ae-pic-a1.aliexpress-media.com']) });
 export const FEED_FILES = Object.freeze({ 'coupang.json': 'COUPANG', 'aliexpress.json': 'ALIEXPRESS' });
 // 380 S3: 「많이 찾는 상품」을 쓸 수 있는 인기순 확인 sort — 원본 server/src/engine/feed-types.ts FEED_POPULAR_SORTS(시험 대조). 지금 비어 있다.
 export const FEED_POPULAR_SORTS = Object.freeze({ COUPANG: Object.freeze([]), ALIEXPRESS: Object.freeze([]) });
@@ -1343,6 +1344,7 @@ function checkMapFiles(root, add) {
     const rel = relPosix(root, abs);
     const name = rel.slice(AFF_PATHS.mapDir.length + 1);
     if (name === '.gitkeep' || name === 'README.md') continue;
+    if (rel === SHOPS_FILE) continue; // 제휴처 설정 파일은 C10-AFF-SHOPS 가 따로 검사(맵 검사 제외)
     const bad = (msg) => add('C10-AFF-FIELD', 'FAIL', rel, null, `제휴 맵 ${msg}`);
     if (name.includes('/') || !/^[a-z]+\.json$/.test(name)) {
       bad('디렉터리에는 <provider 소문자>.json 만(하위 폴더·CSV·기타 파일 금지 — 수수료·가격 자료가 들어올 자리 0)');
@@ -1371,6 +1373,36 @@ export function feedImageOk(provider, url) {
   return u.protocol === 'https:' && u.port === '' && u.username === '' && (FEED_IMG_HOSTS[provider] ?? []).includes(u.hostname);
 }
 
+/** 01 plan D6: 데모 픽스처 피드(피드 디렉터리 상대). 서버 product-feed.ts FIXTURE_FEED_SUBDIR/aliexpress.json 과 같은 경로. */
+export const FIXTURE_FEED_NAME = '__fixture__/aliexpress.json';
+/** 픽스처 형식(독립 구현): 최상위 키는 실제 피드와 같고 provider ALIEXPRESS·source FIXTURE·terms.checkedAt null, 행마다 price null·imageUrl null·제목 「예시」·링크 형태. */
+export function checkFixtureFeedFile(rel, abs, add, bw) {
+  const bad = (msg) => add('C10-FIXTURE', 'FAIL', rel, null, msg);
+  let doc;
+  try {
+    doc = JSON.parse(stripBom(readFileSync(abs, 'utf8')));
+  } catch {
+    return bad(`픽스처 JSON 파싱 실패(${jsonErrorWhere(readFileSync(abs, 'utf8'))})`);
+  }
+  walkKeys(doc, '', (k) => {
+    if (FORBIDDEN_JSON_KEYS.has(k)) bad(`금지 키 ${L(k)}`);
+    if (feeName(k) || /수수료|affiliate|^sub[_-]?id$/i.test(k)) bad(`픽스처에 제휴·수수료 키 ${L(k)}`);
+  });
+  if (!exactKeySet(doc, FEED_TOP_KEYS)) return bad(`최상위 키는 ${FEED_TOP_KEYS.join('·')} 만`);
+  if (doc.provider !== 'ALIEXPRESS') bad('provider 는 ALIEXPRESS');
+  if (doc.source !== 'FIXTURE') bad('source 는 FIXTURE 만(실제 피드 OFFICIAL_API 와 구분)');
+  if (!isObj(doc.terms) || doc.terms.checkedAt !== null) bad('terms.checkedAt 은 null(픽스처는 약관 확인 기록이 아니다)');
+  if (!Array.isArray(doc.rows)) return bad('rows 배열 아님');
+  doc.rows.forEach((r, i) => {
+    const at = `rows[${i}]`;
+    if (!exactKeySet(r, FEED_ROW_KEYS)) return bad(`${at} 키는 ${FEED_ROW_KEYS.join('·')} 만`);
+    if (r.price !== null) bad(`${at}.price 는 null 만(픽스처 가격 0)`);
+    if (r.imageUrl !== null) bad(`${at}.imageUrl 은 null 만(픽스처 외부 이미지 0)`);
+    if (typeof r.title !== 'string' || !r.title.includes('예시')) bad(`${at}.title 에 「예시」 필수`);
+    else if (bw) for (const h of lintText(r.title, bw)) bad(`${at}.title 금지어 ${L(h.term)}`);
+    if (typeof r.url !== 'string' || !FEED_LINK_RES.ALIEXPRESS.test(r.url)) bad(`${at}.url 이 ALIEXPRESS 상품 링크 형태가 아니다`);
+  });
+}
 function checkFeedFiles(root, add, bw) {
   const dir = join(root, ...AFF_PATHS.feedDir.split('/'));
   if (!isDir(dir)) return;
@@ -1378,6 +1410,11 @@ function checkFeedFiles(root, add, bw) {
     const rel = relPosix(root, abs);
     const name = rel.slice(AFF_PATHS.feedDir.length + 1);
     const fail = (line, msg) => add('C11-FEED', 'FAIL', rel, line, msg);
+    // 01 plan D6(S4): 데모 픽스처 한 파일만 하위 폴더 허용 — 실제 피드 규칙 대신 픽스처 규칙(C10-FIXTURE)으로 잠근다.
+    if (name === FIXTURE_FEED_NAME) {
+      checkFixtureFeedFile(rel, abs, add, bw);
+      continue;
+    }
     if (!Object.hasOwn(FEED_FILES, name)) {
       fail(null, `피드 디렉터리에는 ${Object.keys(FEED_FILES).join('·')} 만(하위 폴더·다른 파일 0)`);
       continue;
@@ -1424,12 +1461,203 @@ function checkFeedFiles(root, add, bw) {
   }
 }
 
+// ── C10-AFF-SHOPS — 제휴처 설정(server/affiliate/affiliate-shops.json) 독립 검증(TS 검증기 import 0) ──────
+export const SHOPS_FILE = 'server/affiliate/affiliate-shops.json';
+const SHOPS_ANCHOR = 'server/src/shops/shops-schema.ts';
+// 실제 저장소에만 있는 파일 — 어느 하나라도 있으면 운영 트리(OR). 축소 픽스처가 만드는 엔진·서버 진입점·Dockerfile(C7 시험)은 앵커로 쓰지 않는다. Codex 12/12 발견 1.
+const SHOPS_REPO_ANCHORS = ['scripts/prerender.mjs', '.github/workflows/ci.yml'];
+/** 승인된 대응(몰 존재·feed 존재/linkForm/file·offer·feedImage 호스트 정렬 문자열)의 sha256. 변경은 총괄 승인 후 사람이 손으로만 갱신한다(자동 갱신 코드 없음).
+ *  2026-12-12 총괄 14:2x 결정: 몰별 strictOffer 줄(없음=false) 추가로 입력 형식 변경, TEMU strictOffer=true — 사람이 손으로 새 값 교체.
+ *  상수 갱신 근거: 형식 확장(Codex 발견 1). 2026-12-12 테무(TEMU, www.temu.com, offer 꺼짐·피드 없음) 몰 추가 — 총괄 지시로 사람이 손으로 갱신. */
+export const APPROVED_SHOP_HOST_DIGEST = '1b89223052494cbe6fae409ab83559beadb8abcbc18147dbe9ab768117f23fe2';
+const SHOP_FILE_RE = /^[a-z0-9][a-z0-9._-]*\.json$/;
+const SHOP_ID_RE = /^[A-Z0-9_]{2,20}$/;
+const SHOP_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const SHOP_TLD_RE = /^[a-z]{2,24}$/;
+/** strictOffer 면제(기존 승인 설계) 3몰. 이 밖의 몰은 strictOffer=true 필수(명시 false·누락 모두 거부) — 총괄 12/12 14:2x 「새로 붙는 몰」. */
+const LEGACY_SHOP_IDS = ['COUPANG', 'NAVER', 'ALIEXPRESS'];
+const SHOP_LINK_FORMS = ['COUPANG_A', 'ALIEXPRESS_SELECT'];
+export function isShopHost(h) {
+  if (typeof h !== 'string' || h.length === 0 || h.length > 253) return false;
+  const labels = h.split('.');
+  return labels.length >= 2 && labels.every((x) => SHOP_LABEL_RE.test(x)) && SHOP_TLD_RE.test(labels[labels.length - 1]);
+}
+function shopFileProblem(f) {
+  if (typeof f !== 'string' || f.length === 0) return '문자열이어야 함';
+  if (/[/\\]/.test(f)) return '경로 구분자 금지';
+  if (f.includes('..')) return '".." 금지';
+  if (/^[A-Za-z]:/.test(f)) return '드라이브 경로 금지';
+  if (f.startsWith('.') || /[\s\0:]/.test(f)) return '허용되지 않는 문자';
+  if (!SHOP_FILE_RE.test(f)) return '소문자 ASCII 파일명(a-z0-9._-, .json)만';
+  return null;
+}
+const nonEmpty = (v) => typeof v === 'string' && v.trim().length > 0;
+/** TS isRealDate 와 같은 판정 — 연도 2000~2100, UTC 라운드트립(Date.UTC 의 0~99년 보정에 걸리지 않는 범위). */
+function realDate(s) {
+  const m = typeof s === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(s) : null;
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (y < 2000 || y > 2100) return false;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
+/** TS hostBindingDigestInput 과 바이트 동일한 정규 문자열(검증을 통과한 문서 대상). */
+export function shopsDigestInput(doc) {
+  const lines = [];
+  for (const s of doc.shops) {
+    lines.push(`${s.shopId}|shop`);
+    lines.push(`${s.shopId}|strictOffer|${s.strictOffer === true}`);
+    lines.push(s.feed ? `${s.shopId}|feed|${s.feed.linkForm}|${s.feed.file}` : `${s.shopId}|feed|null`);
+    for (const h of s.offer.hosts) lines.push(`${s.shopId}|offer|${h}`);
+    if (s.feed) for (const h of s.feed.imageHosts) lines.push(`${s.shopId}|feedImage|${h}`);
+  }
+  lines.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return lines.join('\n');
+}
+export const shopsDigest = (doc) => createHash('sha256').update(shopsDigestInput(doc), 'utf8').digest('hex');
+const exactKeys = (o, keys, where, bad, optional = []) => {
+  for (const k of Object.keys(o)) if (!keys.includes(k) && !optional.includes(k)) bad.push(`${where}: 알 수 없는 키 ${L(k)}`);
+  for (const k of keys) if (!Object.hasOwn(o, k)) bad.push(`${where}: 키 ${k} 없음`);
+};
+/** 설정 원문 검사 — 문제 목록(빈 배열 = 통과). 해시 비교 포함. */
+export function shopsProblems(rawText, approvedDigest = APPROVED_SHOP_HOST_DIGEST) {
+  const raw = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  let doc;
+  try {
+    doc = JSON.parse(raw);
+  } catch {
+    return [`JSON 파싱 실패(${jsonErrorWhere(raw)}) — 검사 불가(fail-closed)`];
+  }
+  const bad = [];
+  if (!isObj(doc)) return ['최상위는 객체여야 함'];
+  const dups = jsonDuplicateKeys(raw);
+  if (dups.length) return [`원문 중복 키 ${[...new Set(dups)].map(L).join(', ')} — JSON.parse 가 앞 값을 숨긴다(fail-closed)`];
+  exactKeys(doc, ['version', 'shops'], '최상위', bad);
+  if (doc.version !== 1) bad.push('version 은 1 이어야 함');
+  if (!Array.isArray(doc.shops)) {
+    bad.push('shops 는 배열이어야 함');
+    return bad;
+  }
+  const ids = new Set();
+  const files = new Set();
+  const hostOwner = new Map();
+  doc.shops.forEach((s, i) => {
+    const w = `shops[${i}]`;
+    if (!isObj(s)) return bad.push(`${w}: 객체여야 함`);
+    exactKeys(s, ['shopId', 'displayNameKo', 'buttonLabelKo', 'offer', 'feed', 'disclosure', 'firstOn'], w, bad, ['strictOffer']);
+    if (Object.hasOwn(s, 'strictOffer') && typeof s.strictOffer !== 'boolean') bad.push(`${w}.strictOffer: boolean`);
+    if (typeof s.shopId !== 'string' || !SHOP_ID_RE.test(s.shopId)) bad.push(`${w}.shopId: 대문자 A-Z0-9_ 2~20자`);
+    else if (ids.has(s.shopId)) bad.push(`${w}.shopId: 중복 ${L(s.shopId)}`);
+    else ids.add(s.shopId);
+    if (!nonEmpty(s.displayNameKo)) bad.push(`${w}.displayNameKo: 비어 있음`);
+    if (!nonEmpty(s.buttonLabelKo)) bad.push(`${w}.buttonLabelKo: 비어 있음`);
+    const claim = (h, use, where) => {
+      if (hostOwner.has(h)) bad.push(`${where}: 호스트 중복 ${L(h)}`);
+      else hostOwner.set(h, `${s.shopId}:${use}`);
+    };
+    const hostList = (v, where, use) => {
+      if (!Array.isArray(v)) return bad.push(`${where}: 배열이어야 함`);
+      for (const h of v) {
+        if (!isShopHost(h)) bad.push(`${where}: 정확한 소문자 FQDN 이 아님(와일드카드·스킴·포트·경로·공백·IP·대문자 거부) ${L(JSON.stringify(h))}`);
+        else claim(h, use, where);
+      }
+    };
+    if (!isObj(s.offer)) bad.push(`${w}.offer: 객체여야 함`);
+    else {
+      exactKeys(s.offer, ['enabled', 'hosts', 'requirePath'], `${w}.offer`, bad);
+      if (typeof s.offer.enabled !== 'boolean') bad.push(`${w}.offer.enabled: boolean`);
+      if (s.offer.requirePath !== true) bad.push(`${w}.offer.requirePath: true 로 고정`);
+      hostList(s.offer.hosts, `${w}.offer.hosts`, 'offer');
+    }
+    let feedOn = false;
+    if (s.feed !== null) {
+      if (!isObj(s.feed)) bad.push(`${w}.feed: 객체 또는 null`);
+      else {
+        const f = s.feed;
+        exactKeys(f, ['enabled', 'file', 'linkForm', 'imageHosts', 'imageRehost'], `${w}.feed`, bad);
+        if (typeof f.enabled !== 'boolean') bad.push(`${w}.feed.enabled: boolean`);
+        else feedOn = f.enabled;
+        const fe = shopFileProblem(f.file);
+        if (fe) bad.push(`${w}.feed.file: ${fe}`);
+        else if (files.has(f.file.toLowerCase())) bad.push(`${w}.feed.file: 중복 ${L(f.file)}`);
+        else files.add(f.file.toLowerCase());
+        if (typeof f.linkForm !== 'string' || !SHOP_LINK_FORMS.includes(f.linkForm)) bad.push(`${w}.feed.linkForm: ${SHOP_LINK_FORMS.join('|')} 만`);
+        if (f.imageRehost !== false) bad.push(`${w}.feed.imageRehost: false 로 고정`);
+        hostList(f.imageHosts, `${w}.feed.imageHosts`, 'feedImage');
+      }
+    }
+    let discOk = false;
+    if (s.disclosure !== null) {
+      const d = s.disclosure;
+      if (!isObj(d)) bad.push(`${w}.disclosure: 객체 또는 null`);
+      else {
+        exactKeys(d, ['ko', 'source', 'checkedAt', 'approvedBy', 'approvedAt'], `${w}.disclosure`, bad);
+        if (!nonEmpty(d.ko)) bad.push(`${w}.disclosure.ko: 비어 있음`);
+        if (!nonEmpty(d.source)) bad.push(`${w}.disclosure.source: 비어 있음`);
+        if (typeof d.checkedAt !== 'string' || (d.checkedAt !== '' && !realDate(d.checkedAt))) bad.push(`${w}.disclosure.checkedAt: YYYY-MM-DD 또는 빈 문자열`);
+        if (typeof d.approvedBy !== 'string') bad.push(`${w}.disclosure.approvedBy: 문자열`);
+        if (typeof d.approvedAt !== 'string' || (d.approvedAt !== '' && !realDate(d.approvedAt))) bad.push(`${w}.disclosure.approvedAt: YYYY-MM-DD 또는 빈 문자열`);
+        discOk = nonEmpty(d.ko) && nonEmpty(d.source) && realDate(d.checkedAt) && nonEmpty(d.approvedBy) && realDate(d.approvedAt);
+      }
+    }
+    let firstOk = false;
+    if (s.firstOn !== null) {
+      const f = s.firstOn;
+      if (!isObj(f)) bad.push(`${w}.firstOn: 객체 또는 null`);
+      else {
+        exactKeys(f, ['approvedBy', 'approvedAt'], `${w}.firstOn`, bad);
+        if (!nonEmpty(f.approvedBy)) bad.push(`${w}.firstOn.approvedBy: 비어 있음`);
+        if (!realDate(f.approvedAt)) bad.push(`${w}.firstOn.approvedAt: YYYY-MM-DD`);
+        firstOk = nonEmpty(f.approvedBy) && realDate(f.approvedAt);
+      }
+    }
+    if (typeof s.shopId === 'string' && !LEGACY_SHOP_IDS.includes(s.shopId) && s.strictOffer !== true) bad.push(`${w}: 신규 몰(${L(s.shopId)})은 strictOffer=true 필수(기존 COUPANG·NAVER·ALIEXPRESS 만 예외)`);
+    if (s.strictOffer === true && isObj(s.offer) && s.offer.enabled === true) {
+      if (!discOk) bad.push(`${w}: strictOffer 몰은 offer.enabled 이면 disclosure 승인 필드(checkedAt·approvedBy·approvedAt 포함)가 모두 있어야 함`);
+      if (!firstOk) bad.push(`${w}: strictOffer 몰은 offer.enabled 이면 firstOn(몰별 첫 ON 승인)이 있어야 함`);
+    }
+    if (feedOn) {
+      if (!discOk) bad.push(`${w}: feed.enabled 이면 disclosure 승인 필드 전부 필요`);
+      if (!firstOk) bad.push(`${w}: feed.enabled 이면 firstOn(몰별 첫 ON 승인) 필요 — 문구 승인만으로 통과 불가`);
+    }
+  });
+  if (bad.length === 0) {
+    const got = shopsDigest(doc);
+    if (got !== approvedDigest) bad.push(`호스트 대응 해시 불일치(현재 ${got.slice(0, 12)}…) — 승인 해시 갱신은 총괄 승인 필요(호스트·몰 ID·용도 변경은 승인 사안)`);
+  }
+  return bad;
+}
+function checkShopsConfig(root, add) {
+  const abs = join(root, ...SHOPS_FILE.split('/'));
+  // 저장소 앵커(엔진 또는 서버 진입점)가 있으면 운영 트리 — 구현·설정 둘 다 필수. 앵커 없는 축소 픽스처 트리는 생략.
+  const on = SHOPS_REPO_ANCHORS.some((a) => existsSync(join(root, ...a.split('/'))));
+  if (on) {
+    if (!existsSync(join(root, ...SHOPS_ANCHOR.split('/')))) add('C10-AFF-SHOPS', 'FAIL', SHOPS_ANCHOR, null, '제휴처 설정 검증기 파일이 없다(fail-closed)');
+    if (!existsSync(abs)) add('C10-AFF-SHOPS', 'FAIL', SHOPS_FILE, null, '제휴처 설정 파일이 없다(fail-closed)');
+  }
+  if (!existsSync(abs)) return;
+  for (const msg of shopsProblems(readFileSync(abs, 'utf8'))) add('C10-AFF-SHOPS', 'FAIL', SHOPS_FILE, null, `제휴처 설정 ${msg}`);
+}
+/** server/affiliate 직계 항목 전용 열거 — walk 가 못 보는 하위 폴더·심볼릭 링크(빈 폴더·dist 포함)를 거부한다. */
+function checkAffiliateDirEntries(root, add) {
+  const dirAbs = join(root, ...AFF_PATHS.mapDir.split('/'));
+  if (!isDir(dirAbs)) return;
+  for (const ent of readdirSync(dirAbs, { withFileTypes: true })) {
+    if (ent.isSymbolicLink()) add('C10-AFF-FIELD', 'FAIL', `${AFF_PATHS.mapDir}/${ent.name}`, null, '제휴 맵 디렉터리에 심볼릭 링크 금지');
+    else if (ent.isDirectory()) add('C10-AFF-FIELD', 'FAIL', `${AFF_PATHS.mapDir}/${ent.name}`, null, '제휴 맵 디렉터리에 하위 폴더 금지(수수료·가격 자료가 들어올 자리 0)');
+  }
+}
+
 /** 소스 쪽 C10-AFF 전체(+ 362 N12 C11-FEED). bw(금지어 표)는 피드 제목 린트용 — 없으면 제목 린트만 건너뛴다. */
 export function scanAffiliateSources(root, add, bw = null) {
   checkImportIsolation(root, add);
   checkSourceText(root, add);
   checkSeedFields(root, add);
   checkMapFiles(root, add);
+  checkAffiliateDirEntries(root, add);
+  checkShopsConfig(root, add);
   checkFeedFiles(root, add, bw);
 }
 
@@ -2422,7 +2650,7 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     const photo = either(
       node('span', 'ws-photo ws-feed-photo', '', { 'aria-hidden': 'true' }),
       localImg('ws-photo ws-feed-photo'),
-      node('span', 'ws-photo-frame ws-feed-photo', [localImg('ws-photo'), node('span', 'ws-photo-notice ws-t-meta', 'AI 생성 이미지', { 'aria-hidden': 'true' })]),
+      node('span', 'ws-photo-frame ws-feed-photo', [localImg('ws-photo')]),
       node('img', 'ws-feed-thumb', [], { src: /^https:\/\/.+$/, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }),
     );
     const listed = node('span', 'ws-t-label ws-feed-badge ws-feed-badge--listed', '표기 규격 통과');

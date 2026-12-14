@@ -38,7 +38,7 @@ const mjs = (await import(pathToFileURL(join(ROOT, 'scripts', 'lib', 'seed-expos
 const BASE_SEED = readSeedDirRaw(join(ROOT, 'server', 'seed')).raw;
 // SLOT·빈 칸 감소 시험의 공개 전 조건을 메모리에서 보존한다.
 BASE_SEED.photos = photosBeforeRelease(BASE_SEED.photos ?? []);
-const NOW = '2026-11-30';
+const NOW = '2026-12-14';
 
 const AI = {
   id: 'ph-01', slot: 'intro-1', status: 'READY', license: 'AI_GENERATED', source: 'CODEX', sourceUrl: null, licenseUrl: null,
@@ -106,7 +106,7 @@ describe('AI_GENERATED 사진 기록 — engine ↔ mjs ↔ validate 패리티',
   });
 
   it('미래 생성일·확인일은 validate S07(엔진은 날짜 형식만 본다 — 시계 없음)', () => {
-    expect(validatePasses({ ...AI, generatedAt: '2026-12-01', speciesCheck: { checkedBy: 'Kenny', checkedAt: '2026-12-01' } })).toBe(false);
+    expect(validatePasses({ ...AI, generatedAt: '2026-12-15', speciesCheck: { checkedBy: 'Kenny', checkedAt: '2026-12-15' } })).toBe(false);
   });
 
   it('비 AI 행의 asset 도 경로 형식(세 구현 같음)', () => {

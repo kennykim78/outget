@@ -47,7 +47,7 @@ describe('planSeedWrites — real seed', () => {
       supplyRequirement: 98, // 356: 6종 GENERAL_INFO 요구사항 +39(로보·앵무 소형·중형) · R7-B: 드워프 15(서명 11 + 모래 2(v0.3) + 사료·저울 DRAFT) · 기니피그 S9 +16(DRAFT) · 저빌 126 +14(DRAFT)
       compatibilityRule: 4, // R7-B: cr-dwarf-wheel-cage-bedding·cr-dwarf-tubes-cage, BE92: 공용 2·골든 튜브 삭제 + cr-syrian-wheel-cage-bedding, 저빌 126: cr-gerbil-wheel-cage-bedding
       setupBundle: 6, // R7-B: sb-dwarf-budget·balanced·reuse(v0.3)
-      curatedProduct: 17, // R7-B: cp-dw-001~017(v0.3, SLOT 아님)
+      curatedProduct: 18, // R7-B: cp-dw-001~017(v0.3, SLOT 아님)
       vetClinic: 0,
       testimonial: 0,
     });

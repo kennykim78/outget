@@ -91,7 +91,7 @@ describe('B5 상품 17행 — 엔진 재계산 = 시드 meetsMinSpec = v0.3 5장
   EXPECTED['cp-dw-009'] = 'CHECK'; // carefresh: 무향 근거 소멸(scented 제거) → meetsMinSpec=false, 추천 영역 제외
   EXPECTED['cp-dw-016'] = 'CHECK'; // 무규격 → meetsMinSpec=false, 추천 영역 제외
   EXPECTED['cp-dw-017'] = 'CHECK'; // 무규격 → meetsMinSpec=false, 추천 영역 제외
-  const rows = dwarfRows(seed.curatedProducts, 'cp-dw-');
+  const rows = dwarfRows(seed.curatedProducts, 'cp-dw-0');
   it('17행, 판정·meetsMinSpec 일치', () => {
     expect(rows.map((p) => p.id)).toEqual(Object.keys(EXPECTED));
     for (const p of rows) {
@@ -132,7 +132,7 @@ describe('R7-B 검수 메타 — 디스크는 2026-11-16 Kenny 확인표 5종 �
       //   GENERAL_INFO 행의 정확한 집합(6종 체인 55행)은 seed.signatures 가 단언한다.
       else expect([key, ['DRAFT', 'GENERAL_INFO'].includes(r.reviewStatus), r.reviewerType, r.verifiedBy, r.verifiedAt, r.reviewBasis]).toEqual([key, true, 'AI_DRAFT', null, null, null]);
     }
-    const dw = seed.curatedProducts.filter((p) => p.id.startsWith('cp-dw-'));
+    const dw = seed.curatedProducts.filter((p) => p.id.startsWith('cp-dw-0'));
     expect(dw).toHaveLength(17);
     expect(seed.curatedProducts.filter((p) => p.specVerifiedBy !== null || p.specVerifiedAt !== null).map((p) => p.id)).toEqual(dw.map((p) => p.id));
     for (const p of dw) expect([p.id, p.specVerifiedBy, p.specVerifiedAt]).toEqual([p.id, 'kenny', REAL_SIGNED_AT]);
@@ -153,7 +153,7 @@ describe('R7-B 검수 메타 — 디스크는 2026-11-16 Kenny 확인표 5종 �
       expect([r.id, r.reviewerType, r.verifiedBy, r.verifiedAt]).toEqual([r.id, type, 'kenny', '2026-10-24']);
     }
     expect(v.filter((r) => r.reviewBasis === 'ROW_CHECKED').map((r) => r.id).sort()).toEqual(
-      ['req-dwarf-bedding', 'req-dwarf-cage', 'req-dwarf-food', 'req-dwarf-hideout', 'req-dwarf-sand-bath', 'req-dwarf-sand-bath-box', 'req-dwarf-saucer', 'req-dwarf-tubes', 'req-dwarf-wheel', ...signed.curatedProducts.filter((p) => p.id.startsWith('cp-dw-')).map((p) => p.id)].sort(),
+      ['req-dwarf-bedding', 'req-dwarf-cage', 'req-dwarf-food', 'req-dwarf-hideout', 'req-dwarf-sand-bath', 'req-dwarf-sand-bath-box', 'req-dwarf-saucer', 'req-dwarf-tubes', 'req-dwarf-wheel', ...signed.curatedProducts.filter((p) => p.id.startsWith('cp-dw-0')).map((p) => p.id)].sort(),
     );
     expect(v.filter((r) => r.reviewBasis === 'AI_RESEARCH_BULK')).toHaveLength(26);
     expect(manifest).toHaveLength(52);

@@ -5,7 +5,7 @@ import type { Rec } from '../seed/common.js';
 import { validateSeed } from '../seed/validate.js';
 
 const base = readSeedDirRaw(fileURLToPath(new URL('../../seed/', import.meta.url))).raw;
-const now = '2026-12-01';
+const now = '2026-12-14';
 
 function withOverride(key: string) {
   const raw = structuredClone(base);

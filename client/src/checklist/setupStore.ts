@@ -361,6 +361,32 @@ export function applyReached100(prev: SetupV3, now: string): SetupV3 {
   return prev.reached100At ? prev : { ...prev, reached100At: now };
 }
 
+/**
+ * S9 세트 화면 「이미 있어요」(05 D-S7): 켜면 OWNED ✓(이미 ✓ 면 그대로), 끄면 해제(키 삭제 + tombstone). L2 와 같은 checks 한 곳.
+ *   훅 밖(정적 본문 향상)에서 부른다 — 쓰기 뒤 같은 탭 구독자(useSetup)에게 알린다.
+ */
+export function applyOwnedCheck(prev: SetupV3 | null, itemId: string, on: boolean, now: string): SetupV3 | null {
+  if (on) {
+    if (prev?.checks[itemId]) return prev;
+    const base = prev ?? fresh(now);
+    return tidySetup(
+      { ...base, checks: { ...base.checks, [itemId]: { source: 'OWNED', at: now } }, uncheckedAt: withoutTomb(base.uncheckedAt, itemId), updatedAt: now },
+      now,
+    );
+  }
+  if (!prev?.checks[itemId]) return prev;
+  return applyToggle(prev, itemId, now);
+}
+
+export function setOwnedCheck(typeId: string, itemId: string, on: boolean, storage: WsStorage = wsStorage): void {
+  if (!isWsId(typeId) || !isCheckId(itemId)) return;
+  const prev = readSetup(storage, typeId);
+  const next = applyOwnedCheck(prev, itemId, on, new Date().toISOString());
+  if (next === null || next === prev) return;
+  writeSetup(storage, typeId, next);
+  emit(setupKey(typeId));
+}
+
 // ── 같은 탭 구독(같은 typeId 를 보는 훅끼리 동기 + 조각 전체 구독) + 다른 탭(storage 이벤트) ──
 const listeners = new Map<string, Set<() => void>>();
 const anyListeners = new Set<() => void>();
