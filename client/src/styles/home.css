@@ -1353,6 +1353,10 @@ ul.ws-feed-chips > li {
   margin-top: var(--ws-space-4);
 }
 
+.ws-home-feed .ws-home-feed-below {
+  margin-top: var(--ws-space-3);
+}
+
 @media (min-width: 768px) {
   .ws-home-feed .ws-catalog-grid {
     grid-template-columns: repeat(4, minmax(0, 200px));
