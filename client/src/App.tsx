@@ -39,6 +39,9 @@ export interface AppProps {
   storedTypeId?: string | null;
 }
 
+/** 프리렌더 escapeHtml 되돌리기(고지 문안 한 줄). */
+const unescapeText = (s: string): string => new DOMParser().parseFromString(s, 'text/html').documentElement.textContent ?? '';
+
 export default function App({ page, captured, storedTypeId }: AppProps) {
   // 377 S1: 피드를 보여 주는 화면(홈 B·푸터·레이어)은 지금 시각 기준 page 를 받는다.
   const livePage = useLivePage(page);
@@ -71,6 +74,9 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   //   부팅·측정(무입력) 구간에는 아무것도 받지 않는다 — 진입 청크·TBT 에 영향 0. 트리거별 매핑 없이 한 곳(단순).
   useEffect(() => installLayerWarmup(document), []);
 
+  // 알리 제휴 고지(푸터): 정적 화면은 프리렌더 main 에 링크 옆 고지가 있을 때, 상품 상세(L7)는 열린 상품의 offer 가 제휴일 때.
+  const mainAliNote = useMemo(() => /<p[^>]*data-ws-shop-note="ALIEXPRESS"[^>]*>([^<]*)</.exec(captured.main ?? '')?.[1], [captured.main]);
+  const openOffer = open?.kind === 'L7' ? livePage.data.products.find((p) => p.id === open.props.productId)?.offer : undefined;
   const openL1 = () => layer.open('L1');
   const openL2 = () => layer.open('L2');
   const openL8 = () => layer.open('L8', {}, { url: '/save' });
@@ -106,7 +112,10 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
         onSpecCheckIntent={() => startIntent('SPEC_CHECK')}
       />
       {view}
-      <Footer affNote={layerAffiliateOn(page, open) || feedFooterOn(livePage, open)} />
+      <Footer
+        affNote={layerAffiliateOn(page, open) || feedFooterOn(livePage, open)}
+        aliNote={openOffer?.note ?? (rv.view === 'static' && mainAliNote ? unescapeText(mainAliNote) : undefined)}
+      />
       <LayerPageProvider page={livePage}>
         <LayerHost registry={layerRegistry} wsIdFor={(k, p) => layerWsId(page, k, p)} />
       </LayerPageProvider>

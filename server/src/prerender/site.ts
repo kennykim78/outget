@@ -1,7 +1,7 @@
 // 사이트 빌드(메모리) — 시드 묶음 + client/dist/index.html 템플릿 → 파일 목록. 디스크 쓰기는 F3 cli.ts.
 //   결정론: 같은 입력이면 같은 바이트(빌드 시각·난수 없음, D19). seedDigest 는 호출부가 계산해 넘긴다(lane E 계약).
 import { createHash } from 'node:crypto';
-import {
+import { ALI_AFFILIATE_GATE,
   encodeWsPage,
   feedVariantFile,
   isWsFeedData,
@@ -31,7 +31,8 @@ import { COLOR_SCHEME_META, type PageContext, type RenderedPage } from './pages/
 import { renderCredits, renderFamily, renderHome, renderNotFound, renderPick, renderPrivacy, renderSave, renderSupplies, renderSupplyItem, renderVet } from './pages/misc.js';
 import { renderSetupPage, renderTipsPage, renderTypePage } from './pages/type.js';
 import { renderItemList, renderSearch, renderSetBuy, renderSetDetail } from './pages/set.js';
-import { projectSets } from './sets.js';
+import { ALI_NOTE_MARK, aliNoteLine } from './pages/offer.js';
+import { attachProductOffers, projectSets } from './sets.js';
 
 export interface BuildSiteOptions {
   /** client/dist/index.html 원문(마커 2개). */
@@ -261,6 +262,8 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
     }
     model.shopNotes = notes;
   }
+  const aliNote = model.shopNotes?.[ALI_AFFILIATE_GATE];
+  attachProductOffers(seed, model.types, opts.asOf, enabledShops, aliNote);
   model.sets = ss.sets;
   model.lists = ss.lists;
   const policy = opts.privacyPolicy ?? PRIVACY_POLICY;
@@ -283,7 +286,8 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
     const json = jsonForScript(opts.wsDataWire === 1 ? toWsPageV1(p.data) : encodeWsPage(p.data));
     const html = injectTemplate(opts.template, {
       head: templateHasColorScheme ? p.head.replace(`${COLOR_SCHEME_META}\n`, '') : p.head,
-      body: p.body,
+      // 알리 제휴 링크가 실린 화면(링크 옆 고지가 나온 화면)만 푸터에도 고지(© 바로 앞, 고지 F 자리). 그 밖은 body 그대로.
+      body: aliNote && p.body.includes(ALI_NOTE_MARK) ? p.body.replace('<p class="ws-footer-copy">', () => `${aliNoteLine(aliNote)}\n<p class="ws-footer-copy">`) : p.body,
       rootAttrs: privacyPage ? { 'data-ws-prerendered': '1' } : { 'data-ws-prerendered': '1', [PRIVACY_OFF_ATTR]: PRIVACY_OFF_VALUE },
       afterRoot: `<script id="ws-data" type="application/json">${json}</script>`,
     });

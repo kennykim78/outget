@@ -60,6 +60,26 @@ export function offerShopShown(shop: OfferShop, enabled: readonly string[] | und
 }
 
 /**
+ * 알리 제휴 링크 형태 — providers.ts FEED_LINK_RE.ALIEXPRESS 와 같은 정규식(이 파일은 providers.ts 를 import 하지 않는다, 시험으로 원문 대조).
+ */
+export const ALI_AFFILIATE_LINK_RE =
+  /^(?=[\s\S]{1,1300}$)https:\/\/s\.click\.aliexpress\.com\/(?:a\/[A-Za-z0-9_-]{4,1200}|s\/[A-Za-z0-9_-]{4,1200}|e\/_[A-Za-z0-9_-]{4,1200})$/;
+
+/** 알리 제휴 링크 승인 토큰(enabledOfferShops 원소) — ALIEXPRESS offer 자체는 늘 보이고, s.click 링크만 이 토큰이 있어야 보인다. */
+export const ALI_AFFILIATE_GATE = 'ALIEXPRESS_AFFILIATE';
+
+export const isAliAffiliateOffer = (shop: unknown, url: unknown): boolean => shop === 'ALIEXPRESS' && typeof url === 'string' && ALI_AFFILIATE_LINK_RE.test(url);
+
+/** 이 offer 를 지금 보여도 되는가: s.click 은 승인 토큰, 그 밖은 판매처 게이트(offerShopShown). */
+export function offerShown(o: { shop: OfferShop; url: string }, enabled: readonly string[] | undefined): boolean {
+  if (isAliAffiliateOffer(o.shop, o.url)) return Array.isArray(enabled) && enabled.includes(ALI_AFFILIATE_GATE);
+  return offerShopShown(o.shop, enabled);
+}
+
+/** 알리 일반 상품 주소에 붙으면 고지 없는 제휴 링크가 되는 추적 쿼리(aff_* 외). */
+const ALI_TRACKING_KEYS = ['sk', 'tracking_id', 'trackingid', 'terminal_id', 'afsmartredirect'];
+
+/**
  *   상품 페이지 호스트만 — 제휴 리디렉터·단축 링크·검색 결과는 받지 않는다(제휴 링크는 PROVIDERS 경로, C10-AFF-HOST).
  *   검색 결과·리디렉터·단축 URL 외 호스트는 받지 않는다.
  */
@@ -94,6 +114,7 @@ export const OFFER_KEYS = Object.freeze(['shop', 'url', 'priceKrw', 'priceChecke
 export function offerUrlProblem(shop: unknown, url: unknown): string | null {
   if (typeof shop !== 'string' || !(OFFER_SHOPS as readonly string[]).includes(shop)) return `shop 은 ${OFFER_SHOPS.join('·')} 중 하나`;
   if (typeof url !== 'string') return 'url 은 문자열';
+  if (isAliAffiliateOffer(shop, url)) return null; // 형식만 통과 — 노출은 offerShown(승인 게이트)
   let u: URL;
   try {
     u = new URL(url);
@@ -106,5 +127,9 @@ export function offerUrlProblem(shop: unknown, url: unknown): string | null {
   const hosts = OFFER_HOSTS[shop as OfferShop];
   if (!hosts.includes(u.hostname) || !url.startsWith(`https://${u.hostname}/`)) return `${shop} 허용 호스트(${hosts.join('·')}) 밖`;
   if (u.pathname === '/' || u.pathname === '') return '상품 경로 없음(호스트만)';
+  if (shop === 'ALIEXPRESS') {
+    const bad = [...u.searchParams.keys()].find((k) => k.toLowerCase().startsWith('aff') || ALI_TRACKING_KEYS.includes(k.toLowerCase()));
+    if (bad !== undefined) return '제휴 추적 꼬리표(aff_ 등)가 붙은 상품 주소 금지 — 제휴 링크는 https://s.click.aliexpress.com 형식만';
+  }
   return null;
 }

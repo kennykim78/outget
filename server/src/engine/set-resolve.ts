@@ -15,7 +15,7 @@ import {
   OFFER_PRICE_MAX_KRW,
   SET_PICK_FEED_PRODUCT_ID_RE,
   SET_PICK_QTY_MAX,
-  offerShopShown,
+  isAliAffiliateOffer, offerShown,
   offerUrlProblem,
   type CuratedOffer,
   type OfferShop,
@@ -221,12 +221,12 @@ export interface ResolveSetPicksInput {
 const firstOffer = (offers: readonly CuratedOffer[] | undefined, enabled?: readonly string[]): CuratedOffer | null => {
   if (!Array.isArray(offers)) return null;
   for (const o of offers) {
-    if (o && offerUrlProblem(o.shop, o.url) === null && offerShopShown(o.shop, enabled)) return o;
+    if (o && offerUrlProblem(o.shop, o.url) === null && offerShown(o, enabled)) return o;
   }
   return null;
 };
 
-const linkOf = (o: CuratedOffer | null): SetLinkView | null => (o ? { shop: o.shop, url: o.url, affiliate: false } : null);
+const linkOf = (o: CuratedOffer | null): SetLinkView | null => (o ? { shop: o.shop, url: o.url, affiliate: isAliAffiliateOffer(o.shop, o.url) } : null);
 
 /**
  * 링크와 같은 offer 의 가격. 가격·확인일이 둘 다 형식에 맞을 때만(validate O01 과 같은 판정, fail-closed) — 아니면 null(가격 칸 없음).

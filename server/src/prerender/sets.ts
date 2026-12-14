@@ -31,6 +31,32 @@ export interface SiteSets {
 export const listKey = (typeId: string, itemId: string): string => `${typeId}|${itemId}`;
 
 /**
+ * 상품 상세(L7) 판매처 — 세트와 같은 curatedProductView 로 고른 offer 를 노출 상품(PublicProduct)에 붙인다(상품 객체는 타입·요구사항이 공유).
+ *   대상은 이미 노출·최소 규격을 통과한 t.products 뿐. 보일 링크가 없으면 키를 만들지 않는다(출력 바이트 불변).
+ */
+export function attachProductOffers(seed: SeedBundle, types: SiteModel['types'], asOf: string, enabledOfferShops: readonly string[], aliNote: string | undefined): void {
+  const recOf = new Map<string, CuratedProductRec>(seed.curatedProducts.map((p) => [p.id, p]));
+  for (const t of types) {
+    for (const p of t.products) {
+      delete p.offer;
+      const rec = recOf.get(p.id);
+      if (!rec) continue;
+      const { link, price } = curatedProductView(rec, p.verdict, asOf, enabledOfferShops);
+      if (!link || (link.affiliate && !aliNote)) continue;
+      p.offer = {
+        shop: link.shop,
+        url: link.url,
+        affiliate: link.affiliate,
+        priceKrw: price?.amountKrw ?? null,
+        checkedOn: price?.checkedOn ?? null,
+        stale: price?.stale ?? false,
+        ...(link.affiliate ? { note: aliNote! } : {}),
+      };
+    }
+  }
+}
+
+/**
  * 타입마다 SET_TIERS 순(추천 → 가성비, D-S3) 노출 구성안의 상세 모델 + 요구사항마다 공용 리스트 CURATED 행.
  *   picks 는 validate(SP00~SP08) 통과분(cli.ts setPicksOf). 엔진이 형식·AI_DRAFT·중복을 다시 본다(fail-closed).
  */

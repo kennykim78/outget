@@ -144,9 +144,13 @@ export const OFFER_HOSTS = Object.freeze({
   ALIEXPRESS: Object.freeze(['ko.aliexpress.com', 'www.aliexpress.com']),
   TEMU: Object.freeze(['www.temu.com']),
 });
+/** 알리 제휴 링크 형태 — engine set-picks.ts ALI_AFFILIATE_LINK_RE 와 같다(시험). */
+const ALI_AFFILIATE_LINK_RE = /^(?=[\s\S]{1,1300}$)https:\/\/s\.click\.aliexpress\.com\/(?:a\/[A-Za-z0-9_-]{4,1200}|s\/[A-Za-z0-9_-]{4,1200}|e\/_[A-Za-z0-9_-]{4,1200})$/;
+const ALI_TRACKING_KEYS = ['sk', 'tracking_id', 'trackingid', 'terminal_id', 'afsmartredirect'];
 /** 판매처 링크 허용(독립 구현): https ∧ userinfo·포트 없음 ∧ 어느 판매처 허용 호스트 정확 일치 ∧ 경로 있음. */
 export function offerUrlAllowed(url) {
   if (typeof url !== 'string') return false;
+  if (ALI_AFFILIATE_LINK_RE.test(url)) return true;
   let u;
   try {
     u = new URL(url);
@@ -154,6 +158,7 @@ export function offerUrlAllowed(url) {
     return false;
   }
   if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || u.port !== '') return false;
+  if (OFFER_HOSTS.ALIEXPRESS.includes(u.hostname) && [...u.searchParams.keys()].some((k) => k.toLowerCase().startsWith('aff') || ALI_TRACKING_KEYS.includes(k.toLowerCase()))) return false;
   if (!Object.values(OFFER_HOSTS).some((hs) => hs.includes(u.hostname))) return false;
   return url.startsWith(`https://${u.hostname}/`) && u.pathname !== '/';
 }

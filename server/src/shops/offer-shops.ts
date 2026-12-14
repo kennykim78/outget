@@ -2,11 +2,12 @@
 //   엔진(순수)은 파일을 읽지 않는다. 여기(엔진 밖)가 설정을 읽고 검증해 결과(shops·disclosures)만 resolveSetPicks 인자로 넘긴다.
 //   fail-closed: 읽기 실패·JSON 오류·validateShopsConfig 실패 → 빈 집합(모든 게이트 몰 숨김). 네트워크 0.
 //   켜짐 조건(몰마다 전부): offer.enabled=true ∧ offer.hosts == OFFER_HOSTS[몰] ∧ disclosure(ko·source·checkedAt·approvedBy·approvedAt) 모두 비어 있지 않음 ∧ firstOn(approvedBy·approvedAt).
+//   ALIEXPRESS 는 같은 조건을 채우면 제휴 링크(s.click) 토큰 ALI_AFFILIATE_GATE 를 켠다(일반 상품 주소는 게이트 없음).
 //   원문 중복 키는 여기서 거부(독립 구현). 승인 해시(scripts/lib/rules-affiliate.mjs shopsProblems)는 빌드 경계상 부르지 않는다 — compliance-scan C10-AFF-SHOPS 가 CI 에서 본다.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GATED_OFFER_SHOPS, OFFER_HOSTS } from '../engine/index.js';
+import { ALI_AFFILIATE_GATE, GATED_OFFER_SHOPS, OFFER_HOSTS } from '../engine/index.js';
 import { lintText } from '../seed/lint.js';
 import { validateShopsConfig } from './shops-schema.js';
 
@@ -31,7 +32,9 @@ export function enabledOfferShopsFrom(input: unknown): EnabledOfferShops {
   const shops: string[] = [];
   const disclosures: Record<string, string> = {};
   for (const s of v.shops) {
-    if (!(GATED_OFFER_SHOPS as readonly string[]).includes(s.shopId)) continue;
+    // ALIEXPRESS 는 몰 자체가 아니라 제휴 링크(s.click)만 게이트한다 — 켜지면 토큰(ALI_AFFILIATE_GATE)을 싣는다.
+    const id = s.shopId === 'ALIEXPRESS' ? ALI_AFFILIATE_GATE : s.shopId;
+    if (id === s.shopId && !(GATED_OFFER_SHOPS as readonly string[]).includes(s.shopId)) continue;
     if (!s.offer.enabled) continue;
     const want = (OFFER_HOSTS as Record<string, readonly string[]>)[s.shopId] ?? [];
     const got = [...s.offer.hosts].sort();
@@ -41,8 +44,8 @@ export function enabledOfferShopsFrom(input: unknown): EnabledOfferShops {
     const f = s.firstOn;
     if (!f || !filled(f.approvedBy) || !filled(f.approvedAt)) continue;
     if (lintText(d.ko).length > 0) continue; // 고지 문안도 콘텐츠 린트 금지어(불변식 5) — 위반이면 그 몰만 숨김
-    shops.push(s.shopId);
-    disclosures[s.shopId] = d.ko;
+    shops.push(id);
+    disclosures[id] = d.ko;
   }
   return { shops, disclosures, problem: null };
 }

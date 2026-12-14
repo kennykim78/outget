@@ -1,6 +1,6 @@
 // seed:validate — set-picks.json SP00~SP07 + CuratedProduct.offers O01(01 plan D1·D3). 시험 행은 메모리 사본(디스크 시드 무변경).
 import { describe, expect, it } from 'vitest';
-import { OFFER_HOSTS, SET_PICK_FEED_PROVIDERS, offerUrlProblem } from '../engine/index.js';
+import { OFFER_HOSTS, SET_PICK_FEED_PROVIDERS, offerShown, offerUrlProblem } from '../engine/index.js';
 import { FEED_PROVIDERS } from '../engine/feed-types.js';
 import type { RawSeed } from '../seed/common.js';
 import { planSeedWrites, planSetPickWrites } from '../seed/plan.js';
@@ -224,9 +224,13 @@ describe('CuratedProduct.offers — O01(불변식 1)', () => {
       expect(mjs.offerUrlAllowed(url), url).toBe(engineOk);
     }
   });
-  it('제휴 리디렉터·단축 링크(link.coupang·s.click.aliexpress)는 offers 에서 거부(C10-AFF-HOST — 제휴 링크는 PROVIDERS 경로)', () => {
+  it('제휴 리디렉터: link.coupang 은 offers 에서 거부, s.click 은 형식만 통과하고 승인 토큰 없이는 숨김', () => {
     expect(offerUrlProblem('COUPANG', 'https://link.coupang.com/a/abc')).not.toBeNull();
-    expect(offerUrlProblem('ALIEXPRESS', 'https://s.click.aliexpress.com/e/_abcd')).not.toBeNull();
+    const aff = { shop: 'ALIEXPRESS' as const, url: 'https://s.click.aliexpress.com/e/_abcd' };
+    expect(offerUrlProblem(aff.shop, aff.url)).toBeNull();
+    expect(offerShown(aff, undefined)).toBe(false);
+    expect(offerShown(aff, [])).toBe(false);
+    expect(offerUrlProblem('COUPANG', aff.url)).not.toBeNull();
     expect(offerUrlProblem('ALIEXPRESS', 'https://ko.aliexpress.com/item/1005001234567890.html')).toBeNull();
   });
   it('offerUrlProblem 호스트 표 = 판매처별 정확 일치', () => {

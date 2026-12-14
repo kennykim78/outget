@@ -1,7 +1,7 @@
 // 타입 홈 B(R4 시안 home_selected 톤 + PRD US-003 섹션 — 컨텍스트 헤더 + 지금·나중·처음 준비·규격·준비물·병원·저장) · 구성안(/setup)
 //   · 레이어 L4/L5/L7(부모 페이지 + 레이어 본문, UX §2.2).
 //   D18: ① 은 L3 이전 상태 — 숫자 없이 "필수 준비를 먼저 확인해요" + REQUIRED 항목 카드(neutral).
-import { PICK_PATH, SET_TIERS, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type WsPageData } from '../../engine/index.js';
+import { PICK_PATH, SET_TIERS, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type SetProductView, type WsPageData } from '../../engine/index.js';
 import { affiliateDisclosureOn, renderableSearchLinks } from '../affiliate.js';
 import { COPY, formatCopy, objectParticle } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
@@ -35,6 +35,7 @@ import {
   type RenderedPage,
 } from './common.js';
 import { familyName } from './family.js';
+import { goLink, priceLine } from './offer.js';
 import { feedBlockL4, feedLinksOn, feedRailCard, feedRailLead, type PageFeed } from './feed.js';
 
 const LINK_TEXT = { COUPANG: COPY.supplyLayer.findCoupang, NAVER: COPY.supplyLayer.findNaver } as const;
@@ -508,9 +509,29 @@ function layerL5(t: TypeModel, r: RequirementModel): string {
   ].join('\n');
 }
 
+/** L7 판매처 — 세트 상세와 같은 부품(offer.ts): 가격+확인일 → 버튼(제휴면 고지 한 줄 먼저) → 「최종 결제액과 다를 수 있어요」. offers 없으면 []. */
+function offerLines(p: PublicProduct, where: string): string[] {
+  const o = p.offer;
+  if (!o) return [];
+  const view: SetProductView = {
+    source: 'CURATED',
+    productId: p.id,
+    provider: null,
+    verdict: p.verdict,
+    title: p.title,
+    imageUrl: null,
+    specValues: p.specValues,
+    badge: 'MEETS_MIN',
+    link: { shop: o.shop, url: o.url, affiliate: o.affiliate },
+    price: o.priceKrw !== null && o.checkedOn !== null ? { amountKrw: o.priceKrw, checkedOn: o.checkedOn, stale: o.stale } : null,
+    fixture: false,
+  };
+  return [priceLine(view, false), goLink(view, where, o.note, 'l7'), view.price && !view.price.stale ? `<p class="ws-t-meta">${h(COPY.set.finalDiffers)}</p>` : ''];
+}
+
 /**
  * L7 상품 상세 — R4-9(client ProductLayer 와 같은 순서, L4 시안의 규격 → 검수 → 상인 링크 짜임): 제목(상품명) → (고지 B) → 「{동물} · {용품}」
- *   → 이미지 → ○ 기준 충족 → 규격 한 줄 → 마지막 검수 → 추천 이유(자동 조립) → 용품 기준 링크 → [이 조건으로 찾기]. 가격·판매처 없음.
+ *   → 이미지 → ○ 기준 충족 → 규격 한 줄 → 마지막 검수 → 추천 이유(자동 조립) → 용품 기준 링크 → [이 조건으로 찾기]. 가격·판매처는 운영자 offers 가 있을 때만(offerLines).
  */
 function layerL7(t: TypeModel, p: PublicProduct): string {
   const r = t.requirements.find((x) => x.item.id === p.supplyItemId) as RequirementModel;
@@ -532,6 +553,7 @@ function layerL7(t: TypeModel, p: PublicProduct): string {
     `<p>${meetsBadge()}</p>`,
     spec ? `<p class="ws-spec">${h(spec)}</p>` : '',
     lm ? `<p class="ws-verified">${h(COPY.supplyLayer.lastVerified)} ${h(lm)}</p>` : '',
+    ...offerLines(p, `${t.id}/${p.supplyItemId} 상품 상세`),
     `<h3>${h(COPY.product.reasonsTitle)}</h3>`,
     `<ul class="ws-reasons">${reasons.map((x) => `<li>${glyphSpan('ok')}${h(x)}</li>`).join('')}</ul>`,
     `<p><a href="${a(hrefOf(`${base(t)}/supplies/${r.item.id}`))}">${h(formatCopy(COPY.product.supplyBasisLink, { name: r.item.name }))}</a></p>`,

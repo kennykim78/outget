@@ -17,6 +17,7 @@ import LikeToggle from '../reaction/LikeToggle';
 import { reactionCounts } from '../reaction/reactionStore';
 import AffNote from '../supply/AffNote';
 import SearchBlock from '../supply/SearchBlock';
+import ProductOffer from './ProductOffer';
 import { affiliateDisclosureOn } from '../supply/searchLinks';
 import { yearMonth } from '../supply/SupplyLayer';
 import { useProductCageCompat, type CageCompat } from '../supply/useCageCompat';
@@ -130,6 +131,7 @@ export default function ProductLayer({ props, close }: LayerContentProps) {
           </div>
           {spec ? <p className="ws-t-body ws-product-detail-spec">{spec}</p> : null}
           {lm ? <p className="ws-t-meta ws-product-detail-verified">{`${COPY.supplyLayer.lastVerified} ${lm}`}</p> : null}
+          {p.offer ? <ProductOffer offer={p.offer} /> : null}
           <section className="ws-supply-part" data-ws-part="reasons">
             <h3 className="ws-t-label ws-supply-head">{COPY.product.reasonsTitle}</h3>
             <ul className="ws-reasons">

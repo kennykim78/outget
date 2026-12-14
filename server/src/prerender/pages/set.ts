@@ -4,7 +4,7 @@
 //   구매 목록은 판매처 묶음 + 「다음 상품 열기 1/N」 한 개씩(타이머 0 — 동작은 클라 S9, 여기서는 data-* 훅만).
 //   결제·장바구니·담기 0(불변식 4). 위치 0(불변식 8): 주변 찾기는 지역 없는 네이버 지도 검색 링크만.
 //   ws-data 키는 6개 고정(C3-OUT-ID) — 세트 모델은 ws-data 에 싣지 않고 마크업 data-* 로만 둔다.
-import { buildSearchLinks, feedCheckedParts, feedPriceText, figureValueText, minSpecFigure, specLine, type ResolvedSetView, type SetItemView, type SetProductView, type SetShop } from '../../engine/index.js';
+import { ALI_AFFILIATE_GATE, buildSearchLinks, feedCheckedParts, feedPriceText, figureValueText, minSpecFigure, specLine, type ResolvedSetView, type SetItemView, type SetProductView } from '../../engine/index.js';
 import { COPY, feedCheckedText, formatCopy } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
 import type { RequirementModel, SiteModel, TypeModel } from '../project.js';
@@ -14,7 +14,6 @@ import {
   allTypes,
   externalLink,
   emptyData,
-  glyphSpan,
   hrefOf,
   imageTile,
   mainOpen,
@@ -29,15 +28,10 @@ import {
   type PageContext,
   type RenderedPage,
 } from './common.js';
-import { FEED_REL, badge as feedBadge, coupangOnly } from './feed.js';
+import { badge as feedBadge } from './feed.js';
+import { NEW_WINDOW, SET_AFF_NOTE_ID, goLink, openerLink, priceLine, shopName } from './offer.js';
 import { vetSearchUrl } from './misc.js';
 import { base, crumbsOf, generalInfoNote, tipListSection, tipsEntry, typeData } from './type.js';
-
-/** 세트 화면 제휴 고지 id(페이지당 1개). 피드 제휴 링크가 aria-describedby 로 잇는다. */
-const SET_AFF_NOTE_ID = 'ws-aff-set';
-const NEW_WINDOW = `<span class="ws-visually-hidden">${h(` ${COPY.a11y.newWindow}`)}</span>`;
-
-const shopName = (s: SetShop): string => COPY.set.shops[s];
 
 function typeOf(m: SiteModel, ctx: PageContext): TypeModel {
   const t = m.types.find((x) => x.id === ctx.route.typeId);
@@ -57,39 +51,8 @@ function reqOf(t: TypeModel, itemId: string): RequirementModel {
   return r;
 }
 
-/** 몰 링크 하나(피드 제휴 = FEED_REL + 고지 연결, 운영자 offers = 일반). 알리 피드 행은 K4 전 빌드 오류(feed.ts coupangOnly). */
-function goLink(p: SetProductView, where: string, extra = ''): string {
-  if (!p.link || p.fixture) return '';
-  if (p.source === 'FEED') coupangOnly(p.provider ?? 'UNKNOWN', where);
-  const rel = p.link.affiliate ? FEED_REL : 'noopener noreferrer';
-  const desc = p.link.affiliate ? ` aria-describedby="${SET_AFF_NOTE_ID}"` : '';
-  return `<a class="ws-btn ws-btn--outline ws-set-go" href="${a(p.link.url)}" target="_blank" rel="${rel}"${desc} data-ws-shop="${a(p.link.shop)}"${extra}>${h(formatCopy(COPY.set.goShop, { shop: shopName(p.link.shop) }))}${NEW_WINDOW}</a>`;
-}
-
-/** 「다음 상품 열기 1/N」 — 첫 품목 링크(클라 S9 가 href·번호를 넘긴다). openOrder 품목은 링크가 늘 있다(엔진 계약). */
-function openerLink(p: SetProductView, where: string, label: string): string {
-  if (!p.link || p.fixture) throw new Error(`pages/set: ${where} — 여는 순서 품목에 판매처 링크 없음`);
-  if (p.source === 'FEED') coupangOnly(p.provider ?? 'UNKNOWN', where);
-  const rel = p.link.affiliate ? FEED_REL : 'noopener noreferrer';
-  const desc = p.link.affiliate ? ` aria-describedby="${SET_AFF_NOTE_ID}"` : '';
-  return `<a class="ws-btn ws-btn--fill ws-buy-open" href="${a(p.link.url)}" target="_blank" rel="${rel}"${desc} data-ws-shop="${a(p.link.shop)}" data-ws-open-index="0">${h(label)}${NEW_WINDOW}</a>`;
-}
-
-function priceLine(p: SetProductView, listPage: boolean): string {
-  // K9: 가격이 없는 행·FEED 행·예시 행은 가격 칸 자체를 그리지 않는다(「없음」 대체 문구 0).
-  if (p.fixture) return '';
-  // 상품 목록(/list) 한정: 가격 없는 행은 옛 「가격 확인 필요」 줄 유지(실시드 프리렌더 바이트 불변, PM 결정 (b)). 세트 상세·구매 목록은 칸 없음.
-  if (p.price === null) return listPage ? `<p class="ws-t-meta ws-set-price ws-set-price--unknown">${glyphSpan('check')}${h(COPY.set.priceNeeded)}</p>` : '';
-  const parts = feedCheckedParts(p.price.checkedOn);
-  const checked = parts ? ` · ${feedCheckedText(parts.month, parts.day)}` : '';
-  const attrs = `data-ws-price="${p.price.amountKrw}" data-ws-checked-on="${a(p.price.checkedOn)}"`;
-  // 확인일이 신선도 기준(엔진 OFFER_PRICE_FRESH_DAYS)을 넘으면 금액 없이 「가격 확인 필요」 + 확인일.
-  if (p.price.stale) return `<p class="ws-t-meta ws-set-price ws-set-price--unknown" ${attrs} data-ws-stale="1">${glyphSpan('check')}${h(`${COPY.set.priceNeeded}${checked}`)}</p>`;
-  return `<p class="ws-set-price" ${attrs}>${h(`${feedPriceText(p.price.amountKrw)}${checked}`)}</p>`;
-}
-
 /** 상품 한 칸(세트 행·후보·리스트 공용). CURATED 제목은 L7 이 있을 때만 링크. */
-function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where: string, listPage = false): string {
+function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where: string, aliNote: string | undefined, listPage = false): string {
   const pub = p.productId ? t.products.find((x) => x.id === p.productId) : undefined;
   const img =
     p.source === 'FEED'
@@ -110,7 +73,7 @@ function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where
     specText ? `<p class="ws-t-meta ws-spec">${h(specText)}</p>` : '',
     `<p class="ws-set-badge">${p.badge === 'MEETS_MIN' ? meetsBadge() : feedBadge('LISTED_PASS')}</p>`,
     priceLine(p, listPage),
-    goLink(p, where),
+    goLink(p, where, aliNote, p.productId ?? ''),
   ]
     .filter((x) => x !== '')
     .join('');
@@ -143,7 +106,7 @@ function feedFreshAttr(v: ResolvedSetView): Record<string, string> {
   return v.feedFreshMs !== null ? { 'data-ws-feed-fresh': String(v.feedFreshMs) } : {};
 }
 
-function setRow(t: TypeModel, it: SetItemView): string {
+function setRow(t: TypeModel, it: SetItemView, aliNote: string | undefined): string {
   const r = reqOf(t, it.supplyItemId);
   const head = `<h2 class="ws-set-row-item"><span class="ws-set-glyph" aria-hidden="true">${h(it.glyph)}</span>${h(it.itemName)}${it.qty > 1 ? ` × ${it.qty}` : ''}</h2>`;
   const listHref = hrefOf(`${base(t)}/list/${it.supplyItemId}`);
@@ -166,7 +129,7 @@ function setRow(t: TypeModel, it: SetItemView): string {
           `<details class="ws-set-cands"${candAttrs(it)}>`,
           `<summary>${h(formatCopy(COPY.set.candidates, { n: it.candidateTotal }))}</summary>`,
           `<ul class="ws-set-cand-list">${it.candidates
-            .map((c) => `<li class="ws-set-cand" data-ws-source="${c.source}">${productBody(t, r, c, `${t.id}/${it.supplyItemId} 후보`)}</li>`)
+            .map((c) => `<li class="ws-set-cand" data-ws-source="${c.source}">${productBody(t, r, c, `${t.id}/${it.supplyItemId} 후보`, aliNote)}</li>`)
             .join('')}</ul>`,
           `<p class="ws-set-all"><a href="${a(listHref)}">${h(formatCopy(COPY.set.candidatesAll, { item: it.itemName }))}</a></p>`,
           '</details>',
@@ -175,7 +138,7 @@ function setRow(t: TypeModel, it: SetItemView): string {
   return [
     `<li class="ws-set-row ws-set-row--picked" ${rowAttrs(it, null)}>`,
     head,
-    `<div class="ws-set-product">${productBody(t, r, it.picked, `${t.id}/${it.supplyItemId}`)}</div>`,
+    `<div class="ws-set-product">${productBody(t, r, it.picked, `${t.id}/${it.supplyItemId}`, aliNote)}</div>`,
     it.reason ? `<p class="ws-set-reason"><span class="ws-t-label">${h(COPY.set.reasonLabel)}</span> ${h(it.reason)}</p>` : '',
     ownedLine(it),
     cands,
@@ -214,7 +177,8 @@ function shopNoteLines(m: SiteModel, products: ReadonlyArray<SetProductView | nu
 }
 
 function anyAffiliate(v: ResolvedSetView): boolean {
-  return v.items.some((it) => [it.picked, ...it.candidates].some((p) => p !== null && !p.fixture && p.link?.affiliate === true));
+  // 쿠팡 고지 A·F 대상 = 피드 제휴 링크만. 운영자 offers 의 알리 제휴는 링크 옆 고지(offer.ts)가 따로 있다.
+  return v.items.some((it) => [it.picked, ...it.candidates].some((p) => p !== null && !p.fixture && p.source === 'FEED' && p.link?.affiliate === true));
 }
 
 function nearbyFind(): string {
@@ -259,7 +223,7 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
     totalsBlock(v, true),
     aff ? affNote('a', SET_AFF_NOTE_ID) : '',
     ...shopNoteLines(m, v.items.flatMap((it) => (it.picked ? [it.picked, ...it.candidates] : []))), // 빈자리 행은 후보를 그리지 않는다 — 실제 렌더되는 행만
-    `<ol class="ws-set-items">\n${v.items.map((it) => setRow(t, it)).join('\n')}\n</ol>`,
+    `<ol class="ws-set-items">\n${v.items.map((it) => setRow(t, it, m.shopNotes?.[ALI_AFFILIATE_GATE])).join('\n')}\n</ol>`,
     s.hasPicks ? `<p class="ws-set-cta"><a class="ws-btn ws-btn--fill" href="${a(buyHref)}" data-ws-set-buy>${h(COPY.set.toBuy)}</a></p>` : '',
     b.note ? `<p class="ws-bundle-note">${h(b.note)}</p>` : '',
     // S14(05 §4.2 · §3.7): 참고 글 목록 = 이 세트 품목의 노출 팁(도메인 ≥ 2, ≤ 3). 목록에 올릴 팁이 없으면 이전 진입 줄 그대로(팁 0 이면 그것도 0).
@@ -291,7 +255,7 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
   };
   const back = `<p class="ws-buy-back"><a href="${a(hrefOf(`${base(t)}/setup/${b.id}`))}">${h(formatCopy(COPY.buy.back, { name: b.name }))}</a></p>`;
   const n = tt.openOrder.length;
-  const aff = tt.openOrder.some((id) => at(id).picked?.link?.affiliate === true);
+  const aff = tt.openOrder.some((id) => at(id).picked?.source === 'FEED' && at(id).picked?.link?.affiliate === true);
   const nameList = (ids: readonly string[], cls: string, title: string): string =>
     ids.length === 0
       ? ''
@@ -310,7 +274,7 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
     const index = new Map(tt.openOrder.map((id, i) => [id, i]));
     const opener = [
       '<div class="ws-buy-opener" data-ws-buy-opener>',
-      openerLink(fp, `${t.id}/${first.supplyItemId} 구매 목록`, formatCopy(COPY.buy.openNext, { n: 1, total: n })),
+      openerLink(fp, `${t.id}/${first.supplyItemId} 구매 목록`, formatCopy(COPY.buy.openNext, { n: 1, total: n }), m.shopNotes?.[ALI_AFFILIATE_GATE]),
       `<p class="ws-t-meta ws-buy-next" data-ws-buy-next>${h(formatCopy(COPY.buy.nextIs, { shop: shopName(fp.link!.shop), item: first.itemName }))}</p>`,
       '</div>',
     ].join('\n');
@@ -336,7 +300,7 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
           .map((id) => {
             const it = at(id);
             const r = reqOf(t, id);
-            return `<li class="ws-set-row ws-set-row--picked" ${rowAttrs(it, index.get(id) ?? null)}><p class="ws-set-row-item">${h(it.itemName)}${it.qty > 1 ? ` × ${it.qty}` : ''}</p>${productBody(t, r, it.picked!, `${t.id}/${id} 구매 목록`)}${ownedLine(it)}</li>`;
+            return `<li class="ws-set-row ws-set-row--picked" ${rowAttrs(it, index.get(id) ?? null)}><p class="ws-set-row-item">${h(it.itemName)}${it.qty > 1 ? ` × ${it.qty}` : ''}</p>${productBody(t, r, it.picked!, `${t.id}/${id} 구매 목록`, m.shopNotes?.[ALI_AFFILIATE_GATE])}${ownedLine(it)}</li>`;
           })
           .join('\n')}\n</ul>`,
         '</section>',
@@ -406,7 +370,7 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     `<h2>${h(COPY.list.curatedHead)}</h2>`,
     ...shopNoteLines(m, rows),
     rows.length
-      ? `<ul class="ws-set-items">\n${rows.map((p) => `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="${a(r.item.id)}" data-ws-source="${p.source}">${productBody(t, r, p, `${t.id}/${r.item.id} 리스트`, true)}</li>`).join('\n')}\n</ul>`
+      ? `<ul class="ws-set-items">\n${rows.map((p) => `<li class="ws-set-row ws-set-row--picked" data-ws-set-item="${a(r.item.id)}" data-ws-source="${p.source}">${productBody(t, r, p, `${t.id}/${r.item.id} 리스트`, m.shopNotes?.[ALI_AFFILIATE_GATE], true)}</li>`).join('\n')}\n</ul>`
       : `<p class="ws-list-empty">${h(COPY.list.empty)}</p>`,
     // 금액이 하나라도 보이는 목록에만 한 번(가격 없음·만료·예시 행만이면 없음).
     rows.some((p) => !p.fixture && p.price !== null && !p.price.stale) ? `<p class="ws-t-meta">${h(COPY.set.finalDiffers)}</p>` : '',
@@ -414,7 +378,7 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     plainSearch(r),
     '</main>',
   ].filter((x) => x !== '');
-  return typePage(m, ctx, t, { title: `${title}${COPY.site.titleSuffix}`, description: r.pub.why, crumbName: r.item.name, main, aff: rows.some((p) => p.link?.affiliate === true) });
+  return typePage(m, ctx, t, { title: `${title}${COPY.site.titleSuffix}`, description: r.pub.why, crumbName: r.item.name, main, aff: false }); // 리스트 행은 운영자 offers 만 — 쿠팡 제휴 고지 대상 0
 }
 
 /** /search — 준비물 찾기(05 §4.4). 정적 파일 하나: 폼(GET /search?q=) + 타입별 준비물 → 공용 리스트 링크. 결과 거르기는 클라(S9). */

@@ -4,6 +4,7 @@
 //   출처 접근일(source[].accessedAt): ws-data(PublicRequirement.source = {url,title})에는 없고, 공개 카탈로그(PublicCatalog —
 //   createCatalog 입력 형태, project.ts publicMeta 키 허용목록 url·title·accessedAt)에는 있다(보안 79 L-5).
 //   타입·상수만 있는 순수 모듈(값 계산은 server/src/prerender/project.ts).
+import type { SetShop } from './set-resolve.js';
 import type {
   AnimalGroup,
   BundleTier,
@@ -189,6 +190,20 @@ export interface PublicProduct {
   verdict: 'OK' | 'BELOW_RECOMMENDED';
   reasonCodes: Array<'SPEC_MET' | 'PROFILE_MATCH'>;
   specVerifiedAt: string | null;
+  /** 상품 상세(L7) 판매처 — 운영자 offers 중 지금 보일 링크가 있을 때만(site.ts attachProductOffers). 없으면 키 자체가 없다. */
+  offer?: PublicOffer;
+}
+
+/** 키 이름 price·amount·currency 는 쓰지 않는다(compliance C2-PRICE — 피드 밖 가격 키). */
+export interface PublicOffer {
+  shop: SetShop;
+  url: string;
+  affiliate: boolean;
+  priceKrw: number | null;
+  checkedOn: string | null;
+  stale: boolean;
+  /** 알리 제휴 고지 문안(affiliate 일 때만). */
+  note?: string;
 }
 
 export interface PublicBundle {

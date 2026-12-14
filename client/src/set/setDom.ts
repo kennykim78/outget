@@ -242,6 +242,8 @@ function writeProgress(session: WsStorage, setId: string, ids: readonly string[]
 /** 프리렌더 FEED_REL·SET_AFF_NOTE_ID 와 같은 값(pages/feed.ts·set.ts). */
 const FEED_REL = 'sponsored nofollow noopener noreferrer';
 const SET_AFF_NOTE_ID = 'ws-aff-set';
+/** pages/offer.ts openerLink 의 알리 고지 id. */
+const ALI_OPEN_NOTE_ID = 'ws-aff-ali-open';
 const NEW_WINDOW_HTML = `<span class="ws-visually-hidden">${esc(` ${COPY.a11y.newWindow}`)}</span>`;
 const shopName = (s: SetShop): string => COPY.set.shops[s];
 
@@ -265,6 +267,7 @@ export function enhanceSetBuy(main: HTMLElement, o: EnhanceOptions = {}): () => 
   const demoted = applyDemotion(main, (o.nowMs ?? Date.now)());
   const opener = main.querySelector<HTMLElement>('[data-ws-buy-opener]');
   const initialOpener = opener?.innerHTML ?? null;
+  const aliText = main.querySelector('[data-ws-shop-note="ALIEXPRESS"]')?.textContent ?? null;
   let order: string[] = [];
   let next: string | null = null;
 
@@ -315,12 +318,15 @@ export function enhanceSetBuy(main: HTMLElement, o: EnhanceOptions = {}): () => 
     const item = items.find((x) => x.supplyItemId === next);
     const link = item?.picked?.link;
     if (!item || !link) return;
+    // 알리 제휴 링크 = 링크 옆 고지(문안은 같은 화면의 프리렌더 고지에서) — 문안이 없으면 버튼을 바꾸지 않는다(fail-closed).
+    const ali = link.affiliate && item.picked?.source === 'CURATED';
+    if (ali && !aliText) return;
     const a = document.createElement('a');
     a.className = 'ws-btn ws-btn--fill ws-buy-open';
     a.href = link.url;
     a.target = '_blank';
     a.rel = link.affiliate ? FEED_REL : 'noopener noreferrer';
-    if (link.affiliate) a.setAttribute('aria-describedby', SET_AFF_NOTE_ID);
+    if (link.affiliate) a.setAttribute('aria-describedby', ali ? ALI_OPEN_NOTE_ID : SET_AFF_NOTE_ID);
     a.setAttribute('data-ws-shop', link.shop);
     a.setAttribute('data-ws-open-index', String(done));
     a.innerHTML = `${esc(formatCopy(COPY.buy.openNext, { n: done + 1, total: order.length }))}${NEW_WINDOW_HTML}`;
@@ -328,7 +334,17 @@ export function enhanceSetBuy(main: HTMLElement, o: EnhanceOptions = {}): () => 
     meta.className = 'ws-t-meta ws-buy-next';
     meta.setAttribute('data-ws-buy-next', '');
     meta.textContent = formatCopy(COPY.buy.nextIs, { shop: shopName(link.shop), item: item.itemName });
-    opener.replaceChildren(a, document.createTextNode('\n'), meta);
+    const before: Node[] = [];
+    if (ali) {
+      const note = document.createElement('p');
+      note.className = 'ws-t-meta ws-aff-note';
+      note.id = ALI_OPEN_NOTE_ID;
+      note.setAttribute('data-ws-aff', 'note-shop');
+      note.setAttribute('data-ws-shop-note', 'ALIEXPRESS');
+      note.textContent = aliText;
+      before.push(note, document.createTextNode('\n'));
+    }
+    opener.replaceChildren(...before, a, document.createTextNode('\n'), meta);
   };
   render();
 
