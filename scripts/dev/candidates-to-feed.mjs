@@ -7,7 +7,7 @@
 //   terms.checkedAt 은 --terms-checked-at 으로만 받는다. 없으면 null 로 두며, 그 파일은 로더가 거부한다(약관 확인 전 노출 금지).
 //   title 개작 0. 링크·추적 ID 는 산출 파일에만 있고 로그에는 쓰지 않는다.
 //   사용: node scripts/dev/candidates-to-feed.mjs --fetched-at ISO [--input FILE] [--out-dir DIR] [--seed-dir DIR] [--as-of YYYY-MM-DD] [--terms-checked-at YYYY-MM-DD]
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildFeedFile, collectTargets, outDirProblem, seoulIsoOf } from './gen-product-feed.mjs';
@@ -24,6 +24,18 @@ const bump = (o, k, n = 1) => {
 };
 
 /**
+ * 행의 가격 확인 시각 — 후보의 priceCheckedAt(날짜)을 보존한다. 수집일과 같으면 fetchedAt, 더 이르면 그 날 00:00(KST),
+ * 없음·형식 밖·더 뒤면 null(가격을 싣지 않는다 — 확인일을 지어내지 않는다).
+ */
+function priceCheckedOf(c, fetchedAt) {
+  const d = c.priceCheckedAt;
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  const day = seoulIsoOf(Date.parse(fetchedAt)).slice(0, 10);
+  if (d === day) return fetchedAt;
+  return d < day ? `${d}T00:00:00+09:00` : null;
+}
+
+/**
  * 후보 → 피드 파일. srv = { engine, lintText, fileRowCap }.
  * @returns {{ file: object, stats: { rows:number, fit:Record<string,number>, excluded:Record<string,number>, pairs:Record<string,Record<string,number>> } }}
  */
@@ -32,14 +44,20 @@ export function convertCandidates({ candidates, seed, srv, asOf, fetchedAt, term
   const cat = engine.createCatalog(seed);
   const targets = new Map(collectTargets(seed, engine, asOf).map((t) => [`${t.animalTypeId}/${t.supplyItemId}`, t]));
   const groups = new Map();
+  const excluded = {};
   for (const c of [...candidates].sort((a, b) => a.n - b.n)) {
+    // 설명은 산출에 싣지 않지만, 연락처·URL 이 있으면 행째 버린다(불변식 3 개정 12/14).
+    const contact = typeof c.description === 'string' && engine.feedTitleHasContact(c.description);
     for (const animalTypeId of c.animalTypeIds) {
+      if (contact) {
+        bump(excluded, 'CONTACT');
+        continue;
+      }
       const key = `${animalTypeId}/${c.supplyItemId}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(c);
     }
   }
-  const excluded = {};
   const fit = Object.fromEntries(FITS.map((f) => [f, 0]));
   const pairs = {};
   const rows = [];
@@ -47,7 +65,9 @@ export function convertCandidates({ candidates, seed, srv, asOf, fetchedAt, term
   for (const [key, list] of groups) {
     const [animalTypeId, supplyItemId] = key.split('/');
     const target = targets.get(key);
-    const input = list.map((c, i) => ({
+    const input = list.map((c, i) => {
+      const checked = priceCheckedOf(c, fetchedAt);
+      return {
       provider: 'ALIEXPRESS',
       animalTypeId,
       supplyItemId,
@@ -56,9 +76,10 @@ export function convertCandidates({ candidates, seed, srv, asOf, fetchedAt, term
       title: c.title,
       url: c.url,
       imageUrl: c.imageUrl ?? null,
-      price: Number.isSafeInteger(c.priceKrw) && c.priceKrw > 0 ? { amount: c.priceKrw, currency: 'KRW' } : null,
-      fetchedAt,
-    }));
+      price: checked && Number.isSafeInteger(c.priceKrw) && c.priceKrw > 0 ? { amount: c.priceKrw, currency: 'KRW' } : null,
+      fetchedAt: checked ?? fetchedAt,
+      };
+    });
     const got = target
       ? engine.selectFeedCatalog(cat, animalTypeId, supplyItemId, input, { asOf, buildAtMs, generatedAt: fetchedAt, isTitleBanned: (t) => lintText(t).length > 0 })
       : null;
@@ -141,6 +162,9 @@ export async function main(argv = process.argv.slice(2), io = { stdout: (l) => p
   const again = outDirProblem(args.outDir); // 만든 뒤 실제 경로로 한 번 더
   if (again) return stop(5, again);
   const out = join(args.outDir, 'aliexpress.json');
+  // 대상 파일이 링크면 운영 피드 폴더로 새어 나갈 수 있다 — 심볼릭·하드 링크는 쓰지 않는다.
+  const st = lstatSync(out, { throwIfNoEntry: false });
+  if (st && (!st.isFile() || st.nlink > 1)) return stop(5, '출력 파일이 링크이거나 일반 파일이 아니다');
   writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`);
   for (const [key, v] of Object.entries(stats.pairs)) say(`${key} 행 ${FITS.reduce((s, f) => s + v[f], 0)} (${FITS.map((f) => `${f} ${v[f]}`).join(' · ')})`);
   say(`합계 ${stats.rows}행 (${FITS.map((f) => `${f} ${stats.fit[f]}`).join(' · ')})`);

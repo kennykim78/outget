@@ -1,7 +1,7 @@
 // 1214 단계 3 — 후보 파일 → 시험 피드 변환. server/dist 필요(npm run build -w server). 네트워크 0.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -74,4 +74,21 @@ test('server/product-feed 출력은 exit 5, --fetched-at 없으면 exit 2', asyn
 test('api 상수는 transport 와 같다', () => {
   assert.deepEqual(FEED_API, { method: AE_METHOD, sort: AE_SORT_LABEL });
   assert.equal(DISPLAY_FIELDS.length, 4);
+});
+
+test("설명 연락처 행 제외 · 가격 확인일 보존(이르면 그 날, 없거나 뒤면 가격 없음) · 링크 대상은 exit 5", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ws-c2f-"));
+  const input = join(dir, "candidates.json");
+  const w = (n, extra) => ({ ...cand(n, "wheel", ["hamster-golden"], "햄스터 쳇바퀴 " + (20 + n) + "cm 통면"), ...extra });
+  writeFileSync(input, JSON.stringify([w(1, { priceCheckedAt: "2026-12-13" }), w(2, { priceCheckedAt: undefined }), w(3, { priceCheckedAt: "2026-12-15" }), w(4, { description: "카톡 문의" })]));
+  const argv = ["--input", input, "--out-dir", join(dir, "out"), "--fetched-at", AT, "--terms-checked-at", "2026-12-14"];
+  const io = { stdout: () => {}, stderr: () => {} };
+  assert.equal(await main(argv, io), 0);
+  const out = join(dir, "out", "aliexpress.json");
+  const rows = JSON.parse(readFileSync(out, "utf8")).rows;
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((r) => [r.fetchedAt, r.price?.amount ?? null]), [["2026-12-13T00:00:00+09:00", 1001], [AT, null], [AT, null]]);
+  linkSync(out, join(dir, "other.json"));
+  assert.equal(await main(argv, io), 5);
+  rmSync(dir, { recursive: true, force: true });
 });

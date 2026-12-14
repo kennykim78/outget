@@ -298,12 +298,14 @@ function hitsNotInWord(r: ResolvedRequirement, title: string, ruleSets: readonly
  *   치수(100x50x50cm)·소수(1.5kg)는 걸리지 않는다. 메신저 이름은 공백을 지운 문자열에서도 본다(「카 톡」).
  */
 const FEED_CONTACT_RE =
-  /https?\s*:|\/\/[a-z0-9]|www\s*\.|@[a-z0-9-]+\.[a-z]{2,}|(?<![a-z0-9-])[a-z0-9-]+\.(?:com|net|org|kr|cn|shop|store|io|me|ru|ly|co)(?![a-z0-9])|(?<![\d.])01[016789][\s.()-]{0,3}\d{3,4}[\s.-]{0,3}\d{4}(?!\d)|(?<![\d.])0(?:2|[3-6][1-5]|70|50\d)\s?[.)-]\s?\d{3,4}\s?[.-]\s?\d{4}(?!\d)|\+\s?\d{1,3}(?:[\s.()-]{0,2}\d){7,}/i;
+  /https?\s*:|\/\/[a-z0-9]|www\s*\.|@[a-z0-9-]+\.[a-z]{2,}|(?<![a-z0-9-])[a-z0-9-]+\.(?:com|net|org|kr|cn|shop|store|io|me|ru|ly|co|dev|app|xyz|top|info|biz|tv|site|online|asia|link|club|vip|live|pro)(?![a-z0-9])|(?<![\d.])01[016789][\s.()-]{0,3}\d{3,4}[\s.-]{0,3}\d{4}(?!\d)|(?<![\d.])0(?:2|[3-6][1-5]|70|50\d)\s?[.)-]?\s?\d{3,4}\s?[.-]?\s?\d{4}(?!\d)|\+\s?\d{1,3}(?:[\s.()-]{0,2}\d){7,}/i;
+/** 한글 등 국제화 도메인 이메일(a@예시.한국). */
+const FEED_EMAIL_RE = /[a-z0-9._%+-]@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/iu;
 const FEED_MESSENGER_RE = /whats\.?app|kakaotalk|telegram|wechat|왓츠앱|왓츠업|왓챕|카톡|카카오톡|텔레그램|위챗/i;
 
 export function feedTitleHasContact(title: string): boolean {
   const { spaced, stripped } = feedNorm(title);
-  return FEED_CONTACT_RE.test(spaced) || FEED_MESSENGER_RE.test(stripped);
+  return FEED_CONTACT_RE.test(spaced) || FEED_EMAIL_RE.test(spaced) || FEED_MESSENGER_RE.test(stripped);
 }
 
 /**
