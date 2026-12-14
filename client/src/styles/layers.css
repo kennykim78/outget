@@ -332,3 +332,35 @@ aside.ws-layer .ws-feed {
     padding: 0 var(--ws-space-6);
   }
 }
+
+/* ── 「전체 상품」 격자(시안 1단계) — 모든 폭 2열(레이어 안), 열은 minmax(0,1fr) 로 320px 에서도 넘침 0. */
+.ws-catalog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+}
+
+.ws-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ws-space-4) var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws-catalog-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  color: var(--ws-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.ws-catalog-small {
+  color: var(--ws-status-check);
+}

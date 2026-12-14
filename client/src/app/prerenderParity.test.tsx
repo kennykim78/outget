@@ -298,8 +298,8 @@ interface Allowed {
 const ALLOWED: readonly Allowed[] = [
   {
     kinds: ['TYPE'],
-    re: /^main>section\.ws-home-sec\.ws-now\[\d+\]>ul\.ws-now-grid\[\d+\]>li\.ws-now-lead\[\d+\]>a\.ws-btn\.ws-btn--fill\.ws-now-cta\[\d+\] \.tag: static="a" react="button"$/,
-    why: '홈B ① 요약 카드 주 버튼(R4-2): 정적 a(첫 필수 항목 L4 문서) → React button(L2) — 같은 클래스·data-ws-action, 이전 ⑤ 저장 CTA a→button 허용과 같은 근거(decisions 2026-10-13 레인 A)',
+    re: /^main>section\.ws-home-sec\.ws-now\[\d+\]>div\.ws-now-foot\[\d+\]>a\.ws-home-link\.ws-now-cta\[\d+\] \.tag: static="a" react="button"$/,
+    why: '홈B ① 지금 필요한 것 텍스트 링크(R4-2, 12/14 칩 줄): 정적 a(첫 필수 항목 L4 문서) → React button(L2) — 같은 클래스·data-ws-action, 이전 ⑤ 저장 CTA a→button 허용과 같은 근거(decisions 2026-10-13 레인 A)',
   },
   {
     kinds: ['TYPE'],
@@ -865,7 +865,8 @@ describe('362 N10 피드 변형 — 프리렌더 ↔ 하이드레이션', () => 
   const stubFeedFetch = (s: FeedSiteLite) =>
     vi.stubGlobal('fetch', (input: string) => {
       const key = String(input).replace(/^\//, '');
-      const body = s.files.get(key);
+      // 12/14: 「전체 상품」 파일이 있으면 L4 는 추천 블록 대신 목록을 그린다(supply/FeedCatalog.test). 여기는 블록 골격 비교라 .all 만 404.
+      const body = /\.all(\.noprice)?\.json$/.test(key) ? undefined : s.files.get(key);
       return Promise.resolve(body === undefined ? new Response('', { status: 404 }) : new Response(body, { status: 200 }));
     });
 
@@ -1077,7 +1078,7 @@ describe('362 N10 피드 변형 — 프리렌더 ↔ 하이드레이션', () => 
       resetFeedCacheForTest();
       const pending: Array<(res: Response) => void> = [];
       vi.stubGlobal('fetch', (input: string) =>
-        String(input).includes('/feed/') ? new Promise<Response>((res) => pending.push(res)) : Promise.resolve(new Response('', { status: 404 })),
+        String(input).includes('/feed/') && !String(input).includes('.all.') ? new Promise<Response>((res) => pending.push(res)) : Promise.resolve(new Response('', { status: 404 })),
       );
       const p = variant(pop, file);
       loadStatic(p);

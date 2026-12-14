@@ -180,19 +180,18 @@ describe('표시 결함 3건(12/14) — 홈 세트 카드 · 구매 목록 판�
   const countOf = (s: string, x: string): number => s.split(x).length - 1;
   const cardOf = (main: string, id: string): string => new RegExp(`data-ws-id="setupBundles#${id}"[\\s\\S]*?</li>`).exec(main)![0];
 
-  it('홈 세트 카드: 담긴 상품이 있는 안만 「채우는 중」 줄이 빠지고, ws-data 에 hasItems', () => {
+  it('홈 세트 카드(12/14 시안): 「채우는 중」 문장 없음 — 담긴 상품이 있는 안만 ws-data 에 hasItems', () => {
     const b = build(withOffer(), [pick('cage', 'cp-dw-001')]);
     const dw = b.model.types.find((t) => t.id === DW)!;
     const html = page(b, `/${dw.slug}`);
-    expect(cardOf(mainOf(html), 'sb-dwarf-balanced')).not.toContain(COPY.set.unsigned);
-    expect(cardOf(mainOf(html), 'sb-dwarf-budget')).toContain(COPY.set.unsigned);
+    for (const id of ['sb-dwarf-balanced', 'sb-dwarf-budget']) expect(cardOf(mainOf(html), id)).not.toContain(COPY.set.unsigned);
     expect(countOf(html, '"hasItems":true')).toBe(1);
   });
-  it('홈 세트 카드: 담긴 상품 0 이면 모든 카드에 줄 유지, hasItems 키 없음', () => {
+  it('홈 세트 카드: 담긴 상품 0 이어도 「채우는 중」 없음, hasItems 키 없음', () => {
     const b = build(realSeed());
     const dw = b.model.types.find((t) => t.id === DW)!;
     const html = page(b, `/${dw.slug}`);
-    for (const id of ['sb-dwarf-balanced', 'sb-dwarf-budget']) expect(cardOf(mainOf(html), id)).toContain(COPY.set.unsigned);
+    for (const id of ['sb-dwarf-balanced', 'sb-dwarf-budget']) expect(cardOf(mainOf(html), id)).not.toContain(COPY.set.unsigned);
     expect(html).not.toContain('hasItems');
   });
 

@@ -125,10 +125,11 @@ describe('홈 B 마크업 = React HomeB(빈 저장소)', () => {
   const page = html(b, '/hamster/golden');
   const main = mainOf(page);
 
-  it('main.ws-home-b · 컨텍스트 헤더(눈썹 · h1#ws-context-title · change-animal a[href=/pick] 「바꾸기」) — 마스코트 없음(R4 시안)', () => {
+  it('main.ws-home-b · 컨텍스트 헤더(h1#ws-context-title · change-animal a[href=/pick] 「바꾸기」) — 마스코트 없음(R4 시안)', () => {
     expect(main).toMatch(/^<main id="main" class="ws-page ws-home-b" data-ws-route="TYPE" data-ws-type="hamster-golden">/);
     expect(main).toContain('<section class="ws-context" data-ws-id="animalTypes#hamster-golden" aria-labelledby="ws-context-title">');
-    expect(main).toContain(`<div class="ws-context-text"><p class="ws-t-meta ws-muted ws-context-eyebrow">${COPY.homeB.contextEyebrow}</p><h1 id="ws-context-title" class="ws-t-display">`);
+    expect(main).toContain('<div class="ws-context-text"><h1 id="ws-context-title" class="ws-t-display">');
+    expect(main).not.toContain(COPY.homeB.contextEyebrow);
     expect(main).toContain(`<a class="ws-context-change" data-ws-action="change-animal" href="/pick" aria-label="${COPY.nav.changeFriend}">${COPY.homeB.change}</a>`);
     // R4-2: 컨텍스트 헤더 마스코트 제거 → LCP 우선 이미지 0(h1 글자가 LCP). U2b(D1·R4 시안): 헤더 칩도 이름만 — 문서에 마스코트 img 0.
     expect(main).not.toContain('ws-avatar--lg');
@@ -136,27 +137,27 @@ describe('홈 B 마크업 = React HomeB(빈 저장소)', () => {
     expect(page).not.toContain('/mascots/hamster-golden.svg');
   });
 
-  it('섹션 = 컨텍스트(+ 준비물 찾기 폼) → bundles(S8 맨 위) → now → later? → spec → products → vet → save, ① 요약 카드 + neutral 항목 카드 + 항목 링크 줄, 정적 주 버튼 = a', () => {
-    const order = ['bundles', 'now', 'spec', 'products', 'vet', 'save'].map((s) => main.indexOf(`data-ws-section="${s}"`));
+  it('섹션 = 컨텍스트(+ 준비물 찾기 폼) → now → products → empty-items → bundles(간략 카드) → later? → spec → vet → save, ① neutral 항목 칩 한 줄 + 텍스트 링크(정적 a), 접힘 = details', () => {
+    const order = ['now', 'products', 'empty-items', 'bundles', 'spec', 'vet', 'save'].map((s) => main.indexOf(`data-ws-section="${s}"`));
     expect(order.every((x) => x > 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(main).toContain('<section class="ws-home-sec ws-now" data-ws-section="now" data-ws-answered="0" aria-labelledby="ws-sec-now-title">');
-    expect(main).toContain(`<p class="ws-t-body ws-muted ws-home-sec-lead">${COPY.homeB.nowLead}</p>`);
-    expect(main).toContain(`<p class="ws-t-body ws-muted ws-now-count">${COPY.homeB.nowBeforeSetup}</p>`);
+    expect(main).not.toContain(COPY.homeB.nowLead);
+    expect(main).toContain(`<p class="ws-t-meta ws-muted ws-now-count">${COPY.homeB.nowBeforeSetup}</p>`);
     expect(main).toMatch(
-      new RegExp(`<a class="ws-btn ws-btn--fill ws-now-cta" data-ws-action="open-checklist" href="/hamster/golden/supplies/[a-z-]+">${COPY.homeB.nowCtaStart}</a>`),
+      new RegExp(`<a class="ws-home-link ws-now-cta" data-ws-action="open-checklist" href="/hamster/golden/supplies/[a-z-]+">${COPY.homeB.nowCtaStart}<span aria-hidden="true"> →</span></a>`),
     );
-    expect(main).toMatch(
-      /<li class="ws-now-item" data-ws-item="cage" data-ws-id="supplyRequirements#req-syrian-cage"><a class="ws-now-card" href="\/hamster\/golden\/supplies\/cage" data-ws-state="neutral"><span class="ws-photo ws-now-photo" aria-hidden="true"><\/span><span class="ws-t-title ws-now-name">케이지<\/span><span class="ws-t-body ws-muted ws-now-reason">[^<]+\.<\/span><\/a><\/li>/,
-    );
-    // qa MED-1: ≤767 항목 줄 = 이름마다 L4 링크(비링크 이름 줄 0)
     expect(main).toContain(
       '<div class="ws-now-lines"><div class="ws-t-body ws-now-line" data-ws-line="all"><ul class="ws-now-links" role="list"><li data-ws-now-link="cage"><a class="ws-now-link" href="/hamster/golden/supplies/cage" data-ws-state="neutral"><span class="ws-now-link-name">케이지</span></a></li>',
     );
+    // 접힘 섹션: JS 없이 열리는 details — 닫힘이 기본, 내용은 HTML 에 있다.
+    for (const id of ['spec', 'vet']) expect(main).toMatch(new RegExp(`data-ws-section="${id}"[^>]*>\\s*<details class="ws-fold">\\s*<summary>\\s*<h2 `));
+    expect(main).not.toContain('<details class="ws-fold" open');
+    expect(main).toContain(`<p class="ws-t-meta ws-muted">${COPY.find.note}</p>`);
     expect(main).toContain(`<a class="ws-home-link ws-save-link" href="/save">${COPY.homeB.saveLink}<span aria-hidden="true"> →</span></a>`);
     expect(main).toContain(`<a class="ws-home-link" href="/vet">${COPY.homeB.vetLink}<span aria-hidden="true"> →</span></a>`);
-    // 채운 CTA 1개 · 버튼 = 준비물 찾기 폼 제출(아웃라인) 1개뿐(S8 — JS 없이 GET /search)
-    expect(main.match(/ws-btn--fill/g)).toHaveLength(1);
+    // 채운 CTA 0 · 버튼 = 준비물 찾기 폼 제출(아웃라인) 1개뿐(S8 — JS 없이 GET /search)
+    expect(main).not.toContain('ws-btn--fill');
     expect(main.match(/<button/g)).toHaveLength(1);
     expect(main).toContain(
       `<form class="ws-home-search" role="search" action="/search" method="get"><label class="ws-visually-hidden" for="ws-home-search-q">${COPY.search.label}</label><input id="ws-home-search-q" class="ws-home-search-input" type="search" name="q" placeholder="${COPY.search.placeholder}" maxlength="40" autocomplete="off"><button type="submit" class="ws-btn ws-btn--outline">${COPY.search.submit}</button></form>\n</section>`,

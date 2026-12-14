@@ -160,6 +160,8 @@ export * from './public.js';
 export { FEED_PAGE_VARIANT, FEED_SCREEN_ROWS, feedCheckedParts, feedDataAt, feedNextChangeMs, feedJsonFile, feedJsonPath, feedPriceText, feedStage, feedVariantFile } from './feed-types.js';
 export type { FeedLiveStage, FeedStage } from './feed-types.js';
 export { isFeedImageUrl, isFeedLink, isWsFeedData } from './feed-wire.js';
+// 시안 1단계: 「전체 상품」 카드의 짧은 제목(원문에 있는 낱말만).
+export { shortFeedTitle } from './title-spec.js';
 export { WS_WIRE_VERSION, WS_WIRE_VERSION_AFF, decodeWsPage, encodeWsPage, toWsPageV1 } from './ws-wire.js';
 export type { WsPageWire, WsWireAff, WsWireRequirement, WsWireSource } from './ws-wire.js';
 /** K1(51 레인 A): 친구 선택 정적 URL — 홈 A 부모 + L1 정적 본문(noindex·sitemap 제외). client shell/pickLink.ts PICK_PATH 와 같은 값. */

@@ -360,12 +360,12 @@ describe('S9 런타임 강등(엔진 setPicksAt)', () => {
 describe('표시 결함(12/14) — 홈 세트 카드 · 구매 목록 판매처 머리', () => {
   const countOf = (s: string, x: string): number => s.split(x).length - 1;
 
-  it('홈: 담긴 안은 「채우는 중」 줄 없음, 하이드레이션 후에도 서버와 같다', () => {
+  it('홈(12/14 시안): 어느 안에도 「채우는 중」 줄 없음, 하이드레이션 후에도 서버와 같다', () => {
     const p = pageOf(picked, `/${slug}`);
     const main = load(p);
     const check = (m: Element): void => {
       expect(m.querySelector(`[data-ws-id="setupBundles#${BUNDLE}"] .ws-bundle-unsigned`)).toBeNull();
-      expect(countOf(m.innerHTML, COPY.set.unsigned)).toBe(m.querySelectorAll('li.ws-bundle').length - 1);
+      expect(countOf(m.innerHTML, COPY.set.unsigned)).toBe(0);
     };
     check(main);
     act(() => {

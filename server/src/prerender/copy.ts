@@ -131,6 +131,8 @@ export const COPY = deepFreeze({
     nowCtaStart: '지금 필요한 것 보기',
     /** 모바일 줄 — 아직 준비 중인 필수 항목 이름 앞 라벨(준비완료 줄은 ✓ 글리프 + 숨김 라벨). */
     nowPendingLabel: '아직 준비 중',
+    /** 시안 1단계: 상품 격자에 카드가 없는 항목 접힘의 제목. */
+    emptyItems: '아직 비어 있는 품목 {n}개',
     nowEmpty: sent('검수를 마친 준비 목록을 정리하고 있어요'),
     laterTitle: '나중에 필요한 것',
     /** 홈 B 구성안 레일 제목 · 구성안 페이지(/setup) 제목(R4-2b — PRD US-003 ③ 복원). */
@@ -228,6 +230,8 @@ export const COPY = deepFreeze({
     avoid: '피할 것',
     alternatives: '대안',
     checkSpec: '규격 확인',
+    /** 「전체 상품」 목록이 있을 때 접힌 설명 묶음의 제목. */
+    foldWhy: '왜 필요한지·주의할 점',
     findWithCondition: '이 조건으로 찾기',
     findCoupang: '이 조건으로 쿠팡에서 찾기',
     findNaver: '이 조건으로 네이버에서 찾기',
@@ -429,6 +433,13 @@ export const COPY = deepFreeze({
     errorTitle: sent('상품 목록을 불러오지 못했어요'),
     errorBody: sent('아래 「이 조건으로 찾기」로 몰에서 바로 찾아볼 수 있어요.'),
     retry: '다시 시도하기',
+    /** 「전체 상품」 목록(불변식 3·7 개정 12/14) — 판정 배지가 아니라 표기 값 분류. */
+    allTitle: '전체 상품',
+    allCount: '{n}개',
+    more: '더 보기',
+    fitUnknown: '미확인',
+    /** 치수 사유 미달이 확실할 때만. */
+    tooSmall: '이 동물엔 작아요',
   },
   /** UX §4 L8 — /save 는 SPA 셸. PRD US-025 고정 문구 3개 + R5 상태 문구(스펙33 §7). */
   save: {

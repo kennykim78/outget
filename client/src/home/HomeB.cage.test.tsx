@@ -85,7 +85,7 @@ const ANSWERED: SetupV2 = {
   updatedAt: AT,
 };
 
-const card = (id: string) => document.querySelector(`[data-ws-section="now"] li[data-ws-item="${id}"] a.ws-now-card`) as HTMLElement | null;
+const card = (id: string) => document.querySelector(`[data-ws-section="now"] li[data-ws-now-link="${id}"] a.ws-now-link`) as HTMLElement | null;
 const line = (k: string) => document.querySelector(`[data-ws-section="now"] [data-ws-line="${k}"]`) as HTMLElement | null;
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -106,20 +106,17 @@ afterEach(() => {
 });
 
 describe('홈 B 지금 필요한 것 — 케이지 호환 △(R4-2)', () => {
-  it('L3 후 케이지 없음 → 카탈로그 요청 0 · 준비완료(케이지·쳇바퀴)는 ✓ 줄, 카드 = 남은 필수(모래 목욕통)만', async () => {
+  it('L3 후 케이지 없음 → 카탈로그 요청 0 · 케이지·쳇바퀴 칩 ✓, 모래 목욕통 !', async () => {
     writeSetup(wsStorage, golden.id, ANSWERED);
     render(<App page={PAGE} captured={NO_CAPTURE} />);
-    expect(card('wheel')).toBeNull();
-    expect(card('cage')).toBeNull();
-    expect(card('bath')).toHaveAttribute('data-ws-state', 'first');
-    expect(Array.from(line('ready')?.querySelectorAll('a.ws-now-link') ?? []).map((a) => a.textContent)).toEqual(['케이지', '쳇바퀴']);
+    expect(['cage', 'wheel', 'bath'].map((id) => card(id)?.getAttribute('data-ws-state'))).toEqual(['ready', 'ready', 'first']);
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('L3 전(neutral): 카드 = 필수 전부, 글리프 없음', () => {
+  it('L3 전(neutral): 칩 = 필수 전부, 글리프 없음', () => {
     render(<App page={PAGE} captured={NO_CAPTURE} />);
     for (const id of ['cage', 'wheel', 'bath']) {
       expect(card(id)).toHaveAttribute('data-ws-state', 'neutral');
@@ -127,7 +124,7 @@ describe('홈 B 지금 필요한 것 — 케이지 호환 △(R4-2)', () => {
     }
   });
 
-  it('낮은 케이지(높이 35cm) 저장 → 쳇바퀴 카드·모바일 링크 △ + 보이는 단어 「확인 필요」(호환 CHECK), 카탈로그는 동일 출처 정적 파일 1회 · 카드 순서 = 입력 순서', async () => {
+  it('낮은 케이지(높이 35cm) 저장 → 쳇바퀴 칩 △ + 보이는 단어 「확인 필요」(호환 CHECK), 카탈로그는 동일 출처 정적 파일 1회 · 칩 순서 = 입력 순서', async () => {
     writeSetup(wsStorage, golden.id, ANSWERED);
     localStorage.setItem(
       cageKey(golden.id),
@@ -139,13 +136,10 @@ describe('홈 B 지금 필요한 것 — 케이지 호환 △(R4-2)', () => {
     await waitFor(() => expect(card('wheel')).toHaveAttribute('data-ws-state', 'check'), { timeout: 10000 });
     expect(card('wheel')?.querySelector('[data-ws-glyph="check"]')).not.toBeNull();
     expect(card('wheel')?.querySelector('.ws-now-state')).toHaveTextContent('△확인 필요');
-    // qa MED-1: ≤767 에서 보이는 항목 링크 줄도 같은 △ + 단어 + L4 링크
-    const mobile = document.querySelector('[data-ws-section="now"] [data-ws-line="pending"] li[data-ws-now-link="wheel"] a.ws-now-link') as HTMLElement;
-    expect(mobile).toHaveAttribute('data-ws-state', 'check');
-    expect(mobile).toHaveAttribute('href', '/hamster/golden/supplies/wheel');
-    expect(mobile.querySelector('.ws-now-state')).toHaveTextContent('△확인 필요');
-    expect(card('cage')).toBeNull(); // 케이지 자체는 최소 충족 → ✓
-    expect(Array.from(document.querySelectorAll('[data-ws-section="now"] li.ws-now-item')).map((li) => li.getAttribute('data-ws-item'))).toEqual(['wheel', 'bath']);
+    expect(card('wheel')).toHaveAttribute('href', '/hamster/golden/supplies/wheel');
+    expect(card('cage')).toHaveAttribute('data-ws-state', 'ready'); // 케이지 자체는 최소 충족 → ✓
+    expect(line('pending')).not.toBeNull();
+    expect(Array.from(document.querySelectorAll('[data-ws-section="now"] li[data-ws-now-link]')).map((li) => li.getAttribute('data-ws-now-link'))).toEqual(['cage', 'wheel', 'bath']);
     expect(document.querySelector('.ws-now-count')).toHaveTextContent('필수 3가지 중 2가지가 남았어요.');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toBe(PAGE.catalogUrl);

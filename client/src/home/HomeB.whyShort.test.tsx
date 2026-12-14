@@ -1,5 +1,5 @@
 // D9 ② — 이유 한 줄 = whyShort ?? firstSentence(why)(engine reasonLine, 프리렌더 type.ts 와 같은 함수).
-//   홈 B 지금 필요한 것 카드 · 나중에 필요한 것(NOT_NOW: notNowReason 우선) · L2 체크리스트 행(호환 이유 > notNowReason > whyShort > 첫 문장).
+//   홈 B 나중에 필요한 것(NOT_NOW: notNowReason 우선) · L2 체크리스트 행(호환 이유 > notNowReason > whyShort > 첫 문장).
 //   whyShort 값은 합성 fixture 에만(실시드 아님).
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { COPY } from '@ws/copy';
@@ -45,13 +45,12 @@ describe('reasonLine 재노출(client)', () => {
 });
 
 describe('홈 B — 이유 줄', () => {
-  it('지금 필요한 것 카드: whyShort 행은 whyShort, 없는 행은 why 첫 문장', () => {
+  it('지금 필요한 것 칩: 이름만 — 이유 문장 0(이유는 L2·L4)', () => {
     render(<App page={PAGE} captured={NO_CAPTURE} />);
     const now = document.querySelector('[data-ws-section="now"]') as HTMLElement;
-    const reasonOf = (item: string) => now.querySelector(`li[data-ws-item="${item}"] .ws-now-reason`)?.textContent;
-    expect(reasonOf('cage')).toBe('합성 짧은 이유예요.');
-    expect(reasonOf('wheel')).toBe('바퀴 첫 문장이에요.');
-    expect(now).not.toHaveTextContent('합성 첫 문장이에요.');
+    expect(Array.from(now.querySelectorAll('a.ws-now-link')).map((a) => a.textContent)).toEqual(['합성케이지', '합성바퀴']);
+    expect(now).not.toHaveTextContent('합성 짧은 이유예요.');
+    expect(now).not.toHaveTextContent('바퀴 첫 문장이에요.');
   });
 
   it('나중에 필요한 것: notNowReason 우선 그대로, 없으면 whyShort', () => {

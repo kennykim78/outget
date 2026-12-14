@@ -16,13 +16,11 @@ test.skip(() => process.env.E2E_SEED_MODE !== 'demo', '데모 시드 전용');
 
 const layer = (page: Page, kind: string): Locator => page.locator(`[data-ws-layer="${kind}"][role="dialog"]`);
 /**
- * 홈 B 「지금 필요한 것」에서 지금 화면에 보이는 항목 링크(qa MED-1): ≥768 은 항목 카드(a.ws-now-card), ≤767 은 항목 링크 줄(a.ws-now-link).
+ * 홈 B 「지금 필요한 것」의 항목 칩(a.ws-now-link, 모든 폭 공통).
  *   숨겨진 DOM 이 아니라 보이는 요소만 — 상태는 data-ws-state + 보이는 글리프·단어(.ws-now-state)로 확인한다.
  */
 const nowItem = (page: Page, itemId: string): Locator =>
-  page.locator(
-    `section[data-ws-section="now"] li[data-ws-item="${itemId}"] a.ws-now-card:visible, section[data-ws-section="now"] li[data-ws-now-link="${itemId}"] a.ws-now-link:visible`,
-  );
+  page.locator(`section[data-ws-section="now"] li[data-ws-now-link="${itemId}"] a.ws-now-link`);
 async function expectNowCheck(page: Page, itemId: string): Promise<void> {
   const el = nowItem(page, itemId);
   await expect(el).toHaveCount(1);
@@ -90,7 +88,7 @@ test('X1 데모 완주 — 홈 A → L1 → 홈 B → L3 → L2 → L4 → L5/L6
   });
 
   await test.step('L3 2질문 → L2 체크리스트 체크', async () => {
-    await tap(page, page.locator('section[data-ws-section="now"] button.ws-now-cta')); // R4-2: 채운 주 버튼 = ① 요약 카드
+    await tap(page, page.locator('section[data-ws-section="now"] button.ws-now-cta')); // 12/14: ① 칩 줄 아래 텍스트 링크
     const L2 = layer(page, 'L2');
     await expect(L2.locator('[data-ws-step="L3"]')).toBeVisible();
     await assertScreen(page, 'L3');
