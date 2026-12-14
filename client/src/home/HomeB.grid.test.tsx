@@ -77,6 +77,9 @@ describe('동물 홈 상품 격자', () => {
     expect(line()).toHaveTextContent(COPY.feed.homeBelow.replace('{n}', '1'));
     fireEvent.click(grid().querySelector('button.ws-catalog-more') as HTMLElement);
     expect(titles()).toHaveLength(10);
+    expect(document.activeElement).toBe(grid().querySelectorAll('.ws-catalog-card a')[8]);
+    // 칩으로 거르면 개수 변화를 화면낭독기에 알린다.
+    expect(grid().querySelector('.ws-catalog-count')).toHaveAttribute('role', 'status');
     fireEvent.click(grid().querySelectorAll('button.ws-feed-chip')[1]);
     expect(titles()).toEqual(['cage-1', 'cage-2', 'cage-3']);
     expect(grid().querySelector('button.ws-catalog-more')).toBeNull();

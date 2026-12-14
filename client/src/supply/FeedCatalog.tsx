@@ -1,7 +1,8 @@
 // L4 「전체 상품」 격자(불변식 3·7 개정 12/14) — 파일 순서 그대로(충족 > 일부 > 미확인 > 미달), 재정렬·재판정 없음.
 //   운영자 확인 표식(○ · .ws-badge · li.ws-product · ♥) 0. 카드 전체가 몰 링크 하나. 가격은 단계 full 에서만, 확인일 병기.
 //   긴 목록은 PAGE 개씩 「더 보기」.
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { COPY } from '@ws/copy';
 import { feedPriceText, shortFeedTitle, type PublicFeedCatalog, type PublicFeedCatalogRow, type PublicRequirement } from '@ws/engine';
 import { FeedNote, FeedThumb, feedCheckedLine, feedNoteId } from '../home/FeedCard';
@@ -16,6 +17,14 @@ function FitLine({ fit, tooSmall }: { fit: PublicFeedCatalogRow['fit']; tooSmall
   // 판정 사유는 서버가 정한다(크기 하한 미달일 때만 tooSmall) — 클라 재판정 0.
   if (fit === 'BELOW' && tooSmall) return <span className="ws-t-meta ws-catalog-small">{COPY.feed.tooSmall}</span>;
   return null;
+}
+
+/** 「더 보기」 — 버튼 바로 앞 목록에서 새로 보인 첫 카드로 초점을 옮긴다(버튼이 사라져도 키보드 위치 유지). */
+export function showMore(e: MouseEvent<HTMLButtonElement>, grow: () => void): void {
+  const list = e.currentTarget.previousElementSibling;
+  const at = list?.children.length ?? 0;
+  flushSync(grow);
+  list?.children[at]?.querySelector('a')?.focus();
 }
 
 export const catalogNoteId = (base: string, provider: FeedProvider): string => (provider === 'COUPANG' ? base : `${base}-ali`);
@@ -106,7 +115,7 @@ export default function FeedCatalog({
             ))}
           </ul>
           {catalog.rows.length > limit ? (
-            <button type="button" className="ws-btn ws-btn--outline ws-catalog-more" onClick={() => setLimit((n) => n + CATALOG_PAGE)}>
+            <button type="button" className="ws-btn ws-btn--outline ws-catalog-more" onClick={(e) => showMore(e, () => setLimit((n) => n + CATALOG_PAGE))}>
               {COPY.feed.more}
             </button>
           ) : null}

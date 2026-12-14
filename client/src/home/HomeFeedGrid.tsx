@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { COPY } from '@ws/copy';
 import type { PublicFeedCatalog, PublicFeedCatalogRow, PublicRequirement } from '@ws/engine';
-import { CatalogCard, CATALOG_PAGE, catalogNoteId } from '../supply/FeedCatalog';
+import { CatalogCard, CATALOG_PAGE, catalogNoteId, showMore } from '../supply/FeedCatalog';
 import { FeedNote, feedCheckedLine } from './FeedCard';
 
 export const HOME_GRID_NOTE_ID = 'ws-aff-feed-grid';
@@ -104,7 +104,7 @@ export default function HomeFeedGrid({
         <h2 id="ws-home-feed-title" className="ws-t-section">
           {COPY.feed.allTitle}
         </h2>
-        <span className="ws-t-meta ws-muted ws-catalog-count">{COPY.feed.allCount.replace('{n}', String(entries.length))}</span>
+        <span role="status" className="ws-t-meta ws-muted ws-catalog-count">{COPY.feed.allCount.replace('{n}', String(entries.length))}</span>
       </div>
       {providers.map((p) => (
         <FeedNote key={p} id={catalogNoteId(HOME_GRID_NOTE_ID, p)} provider={p} />
@@ -123,7 +123,7 @@ export default function HomeFeedGrid({
         ))}
       </ul>
       {entries.length > limit ? (
-        <button type="button" className="ws-btn ws-btn--outline ws-catalog-more" onClick={() => setLimit((n) => n + CATALOG_PAGE)}>
+        <button type="button" className="ws-btn ws-btn--outline ws-catalog-more" onClick={(e) => showMore(e, () => setLimit((n) => n + CATALOG_PAGE))}>
           {COPY.feed.more}
         </button>
       ) : null}

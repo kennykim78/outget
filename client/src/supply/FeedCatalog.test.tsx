@@ -189,6 +189,8 @@ describe('L4 「전체 상품」 화면', () => {
     fireEvent.click(d.querySelector('button.ws-catalog-more') as HTMLElement);
     expect(cards(d)).toHaveLength(CATALOG_PAGE + 2);
     expect(d.querySelector('button.ws-catalog-more')).toBeNull();
+    // 버튼이 사라져도 키보드 초점은 새로 보인 첫 카드로 간다.
+    expect(document.activeElement).toBe(cards(d)[CATALOG_PAGE].querySelector('a'));
   });
 
   it('파일 형식 오류 → 목록을 버리고 추천 블록 자리로 돌아간다', async () => {
