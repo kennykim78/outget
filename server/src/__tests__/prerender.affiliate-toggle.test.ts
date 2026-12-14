@@ -7,7 +7,7 @@
 //             (위치·개수·라벨·class·target·그 밖 속성이 바이트 비교에 남는다), ws-data 는 parse → aff 삭제·v3→v2 → 재직렬화.
 //         (3) 라우트 동일 + 페이지별 requirements·products·types·bundles id 순서 동일. 빈 맵은 정규화 없이 바이트 동일.
 //   T-③b: 홈을 그리는 /·/pick·/save ws-data 의 homeVetListed 만 제거한 off 빌드 sha256 = 보존된 off-baseline.sha256.json(기준선 덮어쓰기 없음).
-//         388 D3에서 42파일은 25cafa6+overlay(제휴 코드 포함 리비전)로 갱신했고, 갱신 전과의 연속성은 prerender.baseline-continuity-388.test.ts가 본다.
+//         388 D3에서 42파일은 25cafa6+overlay(제휴 코드 포함 리비전)로 갱신했고, 갱신 전과의 연속성 시험(baseline-continuity-388)은 S8 홈 세트·검색·병원 구획 변경으로 42파일이 바뀌어, 시험 주석 지침대로 증거(old/new 비교: 차이 = 홈 검색 폼·세트 카드·병원 구획뿐)를 남기고 지웠다.
 //   T-③b-v1(273 Codex·QA D8): wsDataWire:1 off 빌드 ws-data JSON sha256 = off-baseline-v1.sha256.json(HEAD c03f3d2 코드로 생성) + ws-data 밖 HTML = v2 빌드.
 //   + 고지 위치·문구 원문·rel, 고지 없는 화면, ws-data 크기.
 //
@@ -283,7 +283,7 @@ describe.each(PAIRS)('T-③a on/off 동일성 — $name · $variant 맵', ({ off
 
 describe('273 T-③a 정규화·상인 비교가 상인 a 결함을 가리지 않는다(Codex)', () => {
   const p = FULL.find((x) => x.name === 'promotedTwo') as Pair;
-  const file = [...p.on.files.keys()].find((f) => /<a href="https:\/\/link\.coupang\.com\/a\//.test(p.on.files.get(f) as string)) ?? 'index.html';
+  const file = [...p.on.files.keys()].find((f) => /<a href="https:\/\/link\.coupang\.com\/a\//.test(p.on.files.get(f) as string) && (p.on.files.get(f) as string).includes('<aside class="ws-layer"')) ?? 'index.html';
   // 제휴 a 가 하나도 없으면(변이) 아래 '전제' 가 빨강 — 수집 단계에서 던지지 않는다.
   const onHtml = p.on.files.get(file) as string;
   const offHtml = p.off.files.get(file) as string;
@@ -427,6 +427,11 @@ describe('on 빌드 — 고지 A·B 위치·문구·rel', () => {
         expect(block).toMatch(new RegExp(`</span></p>\\n<p class="ws-t-meta ws-aff-note" id="${describedBy}" data-ws-aff="note-a">[^<]*</p>\\n<a href="https://link\\.coupang\\.com/a/`));
         // 네이버는 제휴 아님 — 기존 rel 그대로.
         expect(block).toContain('rel="noopener noreferrer nofollow">이 조건으로 네이버에서 찾기');
+        // 세트 화면(/setup/{id}, /setup/{id}/buy)은 레이어 aside 가 없다 — 고지는 행마다 note-a + 푸터 note-f(note-b 없음).
+        if (p.route.kind === 'SET_DETAIL' || p.route.kind === 'SET_BUY') {
+          expect(html, p.route.path).not.toContain('data-ws-aff="note-b"');
+          continue;
+        }
         const aside = /<aside class="ws-layer"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? '';
         expect(aside.split('data-ws-aff="note-b"').length - 1, p.route.path).toBe(1);
         const layer = /data-ws-layer="(L\d)"/.exec(aside)?.[1];
@@ -460,11 +465,11 @@ describe('on 빌드 — 고지 A·B 위치·문구·rel', () => {
     expect(withAff).toBeGreaterThan(5);
   });
 
-  it('고지·제휴 링크 없는 화면: 레이어 없는 페이지·L5·홈·/setup·/vet·/supplies 목록 — data-ws-aff·link.coupang 0', () => {
+  it('고지·제휴 링크 없는 화면: 레이어 없는 페이지·L5·홈·/setup 목록·/vet·/supplies 목록 — data-ws-aff·link.coupang 0', () => {
     for (const p of pages) {
       const html = p.html.replace(WS_RE, '');
       const layer = p.route.layer?.kind;
-      if (layer === 'L4' || layer === 'L7' || p.route.kind === 'SUPPLY_ITEM_TYPE') continue;
+      if (layer === 'L4' || layer === 'L7' || p.route.kind === 'SUPPLY_ITEM_TYPE' || p.route.kind === 'SET_DETAIL' || p.route.kind === 'SET_BUY') continue;
       expect(html, p.route.path).not.toContain('data-ws-aff');
       expect(html, p.route.path).not.toContain('link.coupang');
       expect(html, p.route.path).not.toContain('sponsored');

@@ -144,6 +144,7 @@ model SupplyItem {
 
   requirements SupplyRequirement[]
   bundleItems  SetupBundleItem[]
+  setPicks     SetPick[]
   products     CuratedProduct[]
 
   @@index([reviewStatus])
@@ -217,6 +218,7 @@ model SetupBundle {
 
   careProfile CareProfile       @relation(fields: [careProfileId], references: [id], onDelete: Restrict)
   items       SetupBundleItem[]
+  picks       SetPick[]
 
   @@unique([careProfileId, tier])
   @@index([reviewStatus])
@@ -236,9 +238,31 @@ model SetupBundleItem {
   @@unique([bundleId, supplyItemId])
 }
 
+// 세트 고르기(01 plan D1, server/seed/set-picks.json). 서명된 SetupBundle 행과 분리 — 세트·품목 자리당 운영자가 고른 상품 1개.
+//   refKind CURATED → curatedProductId, FEED → feedProvider + feedProductId. pickedBy 는 사람(AI_DRAFT 금지, validate SP05).
+//   노출 판정은 이 행이 아니라 S6 resolveSetPicks(exposure 경로) — 못 넘으면 빈자리(검색 링크).
+model SetPick {
+  id               String  @id
+  bundleId         String
+  supplyItemId     String
+  refKind          String // CURATED | FEED
+  curatedProductId String?
+  feedProvider     String?
+  feedProductId    String?
+  qty              Int     @default(1)
+  reason           String
+  pickedBy         String
+  pickedAt         String
+
+  bundle     SetupBundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  supplyItem SupplyItem  @relation(fields: [supplyItemId], references: [id], onDelete: Restrict)
+
+  @@unique([bundleId, supplyItemId])
+}
+
 // 큐레이션 제품(Phase 1 채움, 모델만 지금). 노출 순서: 규격 → 검수 → 선호.
 //   meetsMinSpec 은 specCheck 재계산값, false 면 추천 영역 노출 불가.
-//   판매처·링크·금액 컬럼은 Phase 1 마이그레이션에서 추가(D-5).
+//   판매처 링크(offers, 금액은 운영자 확인값·선택)는 01 plan D3 마이그레이션 20261210000000_set_picks_offers 에서 추가.
 model CuratedProduct {
   id             String  @id
   supplyItemId   String
@@ -254,6 +278,7 @@ model CuratedProduct {
   status         String  @default("REVIEW") // ProductStatus
   sponsored      Boolean @default(false)
   disclosure     Boolean @default(false)
+  offers         String  @default("[]") // JSON CuratedOffer[] — 운영자 직접 입력 판매처 링크(01 plan D3, validate O01)
   // 공통 검수 필드(부록 B)
   reviewStatus   String  @default("DRAFT")
   reviewerType   String

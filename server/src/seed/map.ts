@@ -14,6 +14,7 @@ import type {
   TestimonialRec,
   VetClinicSeedRec,
 } from '../engine/types.js';
+import type { SetPickRec } from '../engine/set-picks.js';
 
 export type RowData = Record<string, string | number | boolean | null>;
 
@@ -174,7 +175,27 @@ export function mapCuratedProduct(r: CuratedProductRec, meetsMinSpec: boolean): 
     status: r.status,
     sponsored: false,
     disclosure: false,
+    // 01 plan D3: 운영자 직접 입력 판매처 링크(validate O01 통과분). 정렬·노출 판정 입력 아님.
+    offers: json(r.offers ?? []),
     ...metaRow(r),
+  };
+}
+
+/** 01 plan D1: set-picks.json 행 → SetPick 행. productRef 는 종류별 열로 편다(다른 종류 열은 null). */
+export function mapSetPick(r: SetPickRec): RowData {
+  const ref = r.productRef;
+  return {
+    id: r.id,
+    bundleId: r.bundleId,
+    supplyItemId: r.supplyItemId,
+    refKind: ref.kind,
+    curatedProductId: ref.kind === 'CURATED' ? ref.id : null,
+    feedProvider: ref.kind === 'FEED' ? ref.provider : null,
+    feedProductId: ref.kind === 'FEED' ? ref.productId : null,
+    qty: r.qty,
+    reason: r.reason,
+    pickedBy: r.pickedBy,
+    pickedAt: r.pickedAt,
   };
 }
 

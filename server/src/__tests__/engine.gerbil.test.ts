@@ -298,7 +298,8 @@ describe('기존 상품 27쌍 판정 변화 0(불변식 ③ — 저빌 라운드
     'cp-dw-014|cp-hamster-dwarf|true|OK', 'cp-dw-015|cp-hamster-dwarf|true|OK', 'cp-dw-016|cp-hamster-dwarf|false|CHECK', 'cp-dw-017|cp-hamster-dwarf|false|CHECK',
   ];
   it('27쌍 그대로 · 저빌 프로필 대상 상품 0', () => {
-    const now = seed.curatedProducts.flatMap((p) =>
+    // cp-dw-1xx = 알리 DRAFT 신규 등록분(2026-12-14) — 저빌 라운드 전 스냅숏 대상 밖.
+    const now = seed.curatedProducts.filter((p) => !p.id.startsWith('cp-dw-1')).flatMap((p) =>
       p.careProfileIds.map((cp) => {
         const r = checkProfileMinSpec(cat, cp, p.supplyItemId, p.specValues);
         return `${p.id}|${cp}|${r.meets}|${r.verdict}`;

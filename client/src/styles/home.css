@@ -50,8 +50,8 @@
   object-fit: cover;
 }
 
-/* 359 단계 5(스펙 _workspace/359d §3) — 생성 이미지 틀 + 「AI 생성 이미지」 표기. 기존 토큰만(새 토큰 0).
-   슬롯 클래스(aspect-ratio·radius 등)는 틀로 옮겨 가므로 슬롯 CSS 수정 0. 표기는 사진 안쪽 오른쪽 아래, 불투명 surface 위 ink-muted(5.54:1). */
+/* 359 단계 5(스펙 _workspace/359d §3) — 생성 이미지 틀(표기 없음 — Kenny 12/11 지시). 기존 토큰만(새 토큰 0).
+   슬롯 클래스(aspect-ratio·radius 등)는 틀로 옮겨 가므로 슬롯 CSS 수정 0. */
 .ws-photo-frame {
   position: relative;
   display: block;
@@ -64,22 +64,6 @@
   position: absolute;
   inset: 0;
   height: 100%;
-}
-
-.ws-photo-notice {
-  position: absolute;
-  right: var(--ws-space-2);
-  bottom: var(--ws-space-2);
-  max-width: calc(100% - 2 * var(--ws-space-2));
-  padding: var(--ws-space-1) var(--ws-space-2);
-  border-radius: var(--ws-radius-sm);
-  background: var(--ws-surface);
-  color: var(--ws-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-  outline: 1px solid transparent;
 }
 
 .ws-static-main {
@@ -710,11 +694,18 @@ ul.ws-vet-rows > li {
    시안의 36/40·66 크기는 토큰 체계 밖이라 가장 가까운 토큰 값으로(브리프 L16 개정 = D13). */
 .ws-context {
   display: flex;
+  flex-wrap: wrap; /* S8: 준비물 찾기 폼(flex-basis 100%)은 이름 행 아래 줄 */
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--ws-space-4);
   padding: var(--ws-space-8) 0 var(--ws-space-6);
   border-bottom: 1px solid var(--ws-line);
+}
+
+/* S8: flex-wrap 뒤에도 이름 칸과 [바꾸기]는 한 줄(이름 칸이 남는 폭을 차지). */
+.ws-context-text {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .ws-context-eyebrow {
@@ -1095,6 +1086,53 @@ ul.ws-bundles > li {
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface);
+}
+
+/* S8(05 §3.1): 홈 세트 카드 = 카드 전체가 세트 상세 링크(li 안쪽 여백까지 덮는다 — 누를 자리 = 카드 전체, ≥44). */
+.ws-bundle-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-height: var(--ws-touch);
+  margin: calc(-1 * var(--ws-space-4));
+  padding: var(--ws-space-4);
+  border-radius: var(--ws-radius-md);
+  color: var(--ws-ink);
+  text-decoration: none;
+}
+
+/* S8(05 §3.2, D-S14): 홈 B 컨텍스트 헤더 안 준비물 찾기 — 이름 행 아래 한 줄(입력 + 아웃라인 「찾기」). 섹션·카드 아님. */
+.ws-home-search {
+  display: flex;
+  flex-basis: 100%;
+  min-width: 0; /* 입력 고유 폭이 min-content 가 돼 좁은 화면·넓은 폰트에서 폼이 부모를 넘지 않게 */
+  gap: var(--ws-space-2);
+  margin: 0;
+}
+
+.ws-home-search-input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: var(--ws-btn-h);
+  padding: 0 var(--ws-space-3);
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+  font: inherit;
+  font-size: var(--ws-type-body-size);
+}
+
+.ws-home-search .ws-btn {
+  flex: none;
+}
+
+/* S8(05 §3.1): 세트 카드 사진 슬롯 3:2 — 사진 없으면 bg-100 빈 블록(.ws-photo). */
+.ws-bundle-photo {
+  aspect-ratio: 3 / 2;
+  border-radius: var(--ws-radius-sm);
 }
 
 .ws-bundle-glyph {

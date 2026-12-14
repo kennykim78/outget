@@ -118,7 +118,7 @@ describe('해시 단일 정의 — TS(signatures.ts) ↔ mjs(review-signature.mj
         }
       }
     }
-    expect(n).toBe(2 * 194); // 콘텐츠 9파일 194행 × 2 (388: 356 6종 활성화 시드 병합 — CP cp-hamster-robo +1 · 요구사항 로보 15 + 앵무 small 12 + medium 12 = +39) (308: budget-tips 5행 +5 · 283 앵무 크기 묶음: Taxon +2 · CP 합침 2→3 +1 · AnimalType +2) (271: 1차 종 골격 Taxon +3 · CP +2 · SupplyItem +7 · AnimalType +1, BE92: 호환 규칙 5 → 3, 기니피그 S7 Taxon·CP +2 · S8 SupplyItem +5 · S9 요구사항 +16, 저빌 126 Taxon·CP +2 · 요구사항 +14 · 호환 규칙 +1)
+    expect(n).toBe(2 * 195); // 콘텐츠 9파일 195행 × 2 (1214: cp-dw-101 +1 · 388: 356 6종 활성화 시드 병합 — CP cp-hamster-robo +1 · 요구사항 로보 15 + 앵무 small 12 + medium 12 = +39) (308: budget-tips 5행 +5 · 283 앵무 크기 묶음: Taxon +2 · CP 합침 2→3 +1 · AnimalType +2) (271: 1차 종 골격 Taxon +3 · CP +2 · SupplyItem +7 · AnimalType +1, BE92: 호환 규칙 5 → 3, 기니피그 S7 Taxon·CP +2 · S8 SupplyItem +5 · S9 요구사항 +16, 저빌 126 Taxon·CP +2 · 요구사항 +14 · 호환 규칙 +1)
   });
   it('해시는 키 순서·optionLabels·검수 메타와 무관, 사실 1글자 변경에는 반응', () => {
     const r = clone(rowOf(realSeed(), 'supplyRequirements', 'req-dwarf-cage'));
@@ -180,11 +180,11 @@ describe('실시드(2026-11-16 확인표 5종 서명 후) — VERIFIED 107·매�
     // FOOD/HEALTH VERIFIED 는 출처 2개 이상(불변식 7) — 패킷 밖 저울(HEALTH)·저빌 사료는 DRAFT.
     for (const r of v.filter((x) => x.contentKind === 'FOOD' || x.contentKind === 'HEALTH')) expect([r.id, (r.source as unknown[]).length >= 2]).toEqual([r.id, true]);
     const rest = rows.filter(({ r }) => r.reviewStatus !== 'VERIFIED').map(({ r }) => r);
-    expect(rest).toHaveLength(194 - 107); // 388: 356 6종 +40 · 308: budget-tips 5행(REFERENCE·AI_DRAFT·DRAFT) +5
+    expect(rest).toHaveLength(195 - 107); // 388: 356 6종 +40 · 308: budget-tips 5행(REFERENCE·AI_DRAFT·DRAFT) +5
     // 비 VERIFIED 행은 DRAFT 또는 GENERAL_INFO 뿐, 전부 AI_DRAFT·검수자·검수일·basis null(AI_DRAFT 는 VERIFIED 불가 — 불변식 7).
     for (const r of rest) expect([r.id, ['DRAFT', 'GENERAL_INFO'].includes(String(r.reviewStatus)), r.reviewerType, r.verifiedBy, r.verifiedAt, r.reviewBasis]).toEqual([r.id, true, 'AI_DRAFT', null, null, null]);
     const gi = rows.filter(({ r }) => r.reviewStatus === 'GENERAL_INFO').map(({ k, r }) => `${k}#${String(r.id)}`).sort();
-    expect(rest.filter((r) => r.reviewStatus === 'DRAFT')).toHaveLength(32);
+    expect(rest.filter((r) => r.reviewStatus === 'DRAFT')).toHaveLength(33);
     // GENERAL_INFO 55행 = 356 6종 체인(코드 고정)만: 타입 5(저빌은 VERIFIED) · CP 3 · 앵무 전용 용품 7 · 요구사항 로보 15·앵무 24 + req-gerbil-food(crossCheck).
     const giReqPrefix = (id: string): boolean => /^supplyRequirements#req-(robo|parrot-small|parrot-medium)-/.test(id);
     expect(gi.filter((x) => !giReqPrefix(x))).toEqual(
@@ -491,7 +491,7 @@ describe('V10 whyShort 재서술 — 원문 발췌가 아니면 ROW_CHECKED(K1 �
         }
       }
     }
-    expect(n).toBe(2 * 194); // 388: 356 6종 +40 · 308: budget-tips 5행 +5
+    expect(n).toBe(2 * 195); // 1214: cp-dw-101 DRAFT +1 · 388: 356 6종 +40 · 308: budget-tips 5행 +5
     expect(withKey).toBe(2 * 48); // 356: 로보·앵무 요구사항 whyShort +31 · 2026-11-15 whyShort 17건(채택 14 + 드워프 hideout + 드워프 saucer·저빌 thermo)(요구사항 행만, override 0)
     // 새 정책이 일괄 승인을 막는 행 = 최소 규격 없는 재서술 whyShort 행.
     //   서명 대상(비 GENERAL_INFO): 시드 2벌 × 5행 — 드워프 saucer·hideout·모래 목욕 2 + 기니피그 놀이 울타리(변화 없음). 저빌 thermo 는 원문 발췌라 빠짐.
@@ -560,7 +560,7 @@ describe('apply-review-signatures.mjs — 확인표 결과 → 시드·매니페
     expect(equivMjs.compareDirs(seed, draft)).toEqual([]);
     expect(equivMjs.compareDirs(SEED_DIR, seed).filter((x) => !x.startsWith(SIGNATURE_FILE))).toEqual([]); // 사실 필드 0 변경(매니페스트는 달라야 정상)
     const prods = JSON.parse(readFileSync(join(seed, 'curated-products.json'), 'utf8')) as Row[];
-    const dw = prods.filter((p) => String(p.id).startsWith('cp-dw-'));
+    const dw = prods.filter((p) => String(p.id).startsWith('cp-dw-0'));
     expect(dw.every((p) => p.status === (['cp-dw-009', 'cp-dw-016', 'cp-dw-017'].includes(String(p.id)) ? 'REVIEW' : 'ACTIVE') && p.specVerifiedBy === 'kenny' && p.specVerifiedAt === NOW && p.reviewBasis === 'ROW_CHECKED')).toBe(true); // cp-dw-009: meetsMinSpec=false(무향 근거 소멸) → 서명돼도 REVIEW 유지
     // 사료(확인표 D1): 행 reviewerType VET_PUBLISHED_SOURCE + ROW_CHECKED, 나머지는 패킷 기본 EXPERIENCED_KEEPER. V03·V04·V08 은 위 validate 0 으로 통과.
     const reqs = JSON.parse(readFileSync(join(seed, 'supply-requirements.json'), 'utf8')) as Row[];

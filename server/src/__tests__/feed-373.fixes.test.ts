@@ -270,9 +270,9 @@ describe('374 D2 재검 — 통화 기호·코드·수사+원·맥락 날짜·�
     const mod = (await import(pathToFileURL(join(ROOT, 'scripts', 'lib', 'normalize.mjs')).href)) as ScriptsNormalize;
     const bw = mod.compileBannedWords(JSON.parse(readFileSync(join(ROOT, 'server', 'src', 'seed', 'banned-words.json'), 'utf8')));
     for (const mark of [0x300, 0x301, 0x323]) {
-      const s = `햄스터 인${String.fromCodePoint(mark)}기 구${String.fromCodePoint(mark)}매`;
-      expect(lintText(s).map((h) => h.term), s).toEqual(expect.arrayContaining(['인기', '구매']));
-      expect(mod.lintText(s, bw).map((h) => h.term), s).toEqual(expect.arrayContaining(['인기', '구매']));
+      const s = `햄스터 인${String.fromCodePoint(mark)}기 할${String.fromCodePoint(mark)}인`;
+      expect(lintText(s).map((h) => h.term), s).toEqual(expect.arrayContaining(['인기', '할인']));
+      expect(mod.lintText(s, bw).map((h) => h.term), s).toEqual(expect.arrayContaining(['인기', '할인']));
       expect(mod.normalizeLintText(s, 'spaced')).toBe(normalizeLintText(s, 'spaced'));
     }
   });

@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decodeWsPage, encodeWsPage, type SeedBundle, type WsPageData } from '../engine/index.js';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
-import { COPY } from '../prerender/copy.js';
 import { FIXTURE_AS_OF, ALL_PHOTOS_RELEASED, PHOTOS_RELEASED, ITEM_PHOTOS_RELEASED, photosBeforeRelease, realSeed, realSeedPhotosSlot } from './fixtures/prerender-seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -161,8 +160,8 @@ describe('투영(D-2 A) — 장면 사진은 골든에만(D-1 A), 홈 장면은 
   });
 });
 
-describe('마크업(단계 4) — photoTile: 사진 있으면 img + 생성 표기, 없으면 지금 span 그대로', () => {
-  const NOTICE = COPY.photoNotice.aiGenerated;
+describe('마크업(단계 4) — photoTile: 사진 있으면 img(표기 없음), 없으면 지금 span 그대로', () => {
+  const NOTICE = 'AI 생성'; // Kenny 12/11 — 화면에 이 문구가 없어야 한다
   const b = build(seedReady(['ph-01', 'ph-08', 'ph-02']));
   const imgTags = (html: string) => [...html.matchAll(/<img\b[^>]*\bdata-ws-photo="([^"]+)"[^>]*>/g)];
 
@@ -170,9 +169,9 @@ describe('마크업(단계 4) — photoTile: 사진 있으면 img + 생성 표�
     const html = page(b, '/hamster/golden').html;
     const ids = imgTags(html).map((m) => m[1]);
     expect(ids).toContain('ph-08');
-    // 359d 스펙 §2: 생성 사진은 틀(span.ws-photo-frame + 슬롯 클래스)로 감싸고 img 는 class="ws-photo" 만, 표기 span aria-hidden.
+    // 359d 스펙 §2: 생성 사진은 틀(span.ws-photo-frame + 슬롯 클래스)로 감싸고 img 는 class="ws-photo" 만, 표기 없음(Kenny 12/11).
     expect(html).toContain(
-      `<span class="ws-photo-frame ws-spec-sec-photo"><img class="ws-photo" src="/assets/photos/l4-cage.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-08"><span class="ws-photo-notice ws-t-meta" aria-hidden="true">${NOTICE}</span></span>`,
+      `<span class="ws-photo-frame ws-spec-sec-photo"><img class="ws-photo" src="/assets/photos/l4-cage.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-08"></span>`,
     );
     // 틀에는 ws-photo 클래스가 없다(빈 자리 span.ws-photo[aria-hidden] 세는 시험과 섞이지 않게).
     expect(html).not.toMatch(/<span class="ws-photo ws-photo-frame/);
@@ -184,15 +183,16 @@ describe('마크업(단계 4) — photoTile: 사진 있으면 img + 생성 표�
     }
   });
 
-  it('T13: aiGenerated 사진 자리마다 생성 표기 1회(img 수 = 표기 수), 사용 불가 자리엔 0', () => {
+  it('T13: aiGenerated 사진 자리에도 AI 표기 0(Kenny 12/11 — img 는 있고 표기 span 은 없다)', () => {
     for (const path of ['/', '/hamster/golden']) {
       const html = page(b, path).html.replace(WS_RE, '');
       const n = imgTags(html).length;
       expect(n, path).toBeGreaterThan(0);
-      expect(html.split(`>${NOTICE}<`).length - 1, path).toBe(n);
+      expect(html, path).not.toContain(NOTICE);
+      expect(html, path).not.toContain('ws-photo-notice');
     }
     const slotOnly = build(realSeedPhotosSlot());
-    for (const p of slotOnly.pages) expect(p.html, p.route.path).not.toContain(`>${NOTICE}<`);
+    for (const p of slotOnly.pages) expect(p.html, p.route.path).not.toContain(NOTICE);
   });
 
   it('T11: 홈 habitat 카드는 종별 — 골든 카드 img(ph-01), 앵무 카드에 ph-01 0; 대표 PARROT 사본은 시작 카드 사진 0', () => {
@@ -215,14 +215,14 @@ describe('마크업(단계 4) — photoTile: 사진 있으면 img + 생성 표�
 });
 
 describe('photoTile 헬퍼(359d §2 세 갈래) — 프리렌더 단일 출처', () => {
-  it('없음 → 지금 span 그대로 · 실사 → img 하나 · 생성 → 틀+img+표기 1, 속성 값은 이스케이프', async () => {
+  it('없음 → 지금 span 그대로 · 실사 → img 하나 · 생성 → 틀+img(표기 0), 속성 값은 이스케이프', async () => {
     const { photoTile } = await import('../prerender/pages/common.js');
     expect(photoTile(undefined, 'ws-now-photo')).toBe('<span class="ws-photo ws-now-photo" aria-hidden="true"></span>');
     expect(photoTile({ photoId: 'ph-x', asset: '/assets/items/a.webp' }, 'ws-supply-photo')).toBe(
       '<img class="ws-photo ws-supply-photo" src="/assets/items/a.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-x">',
     );
     expect(photoTile({ photoId: 'ph-x', asset: '/assets/photos/a.webp', aiGenerated: true }, 'ws-starter-photo')).toBe(
-      `<span class="ws-photo-frame ws-starter-photo"><img class="ws-photo" src="/assets/photos/a.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-x"><span class="ws-photo-notice ws-t-meta" aria-hidden="true">${COPY.photoNotice.aiGenerated}</span></span>`,
+      `<span class="ws-photo-frame ws-starter-photo"><img class="ws-photo" src="/assets/photos/a.webp" alt="" loading="lazy" decoding="async" data-ws-photo="ph-x"></span>`,
     );
     expect(photoTile({ photoId: 'ph-"x', asset: '/assets/photos/a.webp' }, 'ws-now-photo')).toContain('data-ws-photo="ph-&quot;x"');
   });
@@ -298,5 +298,27 @@ describe('품목 89행 공개 후 페이지 범위', () => {
       }
     }
     expect(itemCount).toBeGreaterThan(0);
+  });
+});
+
+describe('세트(번들) 카드 사진 — 첫 사진 있는 품목의 item 사진 재사용', () => {
+  const PATH = '/hamster/dwarf/setup';
+  it('사진 SLOT: 번들 photo 키 0', () => {
+    const d = page(build(realSeedPhotosSlot()), PATH).data;
+    expect(d.data.bundles.length).toBeGreaterThan(0);
+    for (const bd of d.data.bundles) expect('photo' in bd, bd.id).toBe(false);
+  });
+  it('실시드(공개): 번들 photo = itemIds 순서상 첫 사진 품목의 photo, 없으면 키 없음, 장면 id(골든 전용) 혼입 0', () => {
+    const d = page(build(realSeed()), PATH).data;
+    for (const bd of d.data.bundles) {
+      const first = bd.itemIds.find((id) => d.data.requirements.find((r) => r.supplyItemId === id)?.photo);
+      if (first === undefined) {
+        expect('photo' in bd, bd.id).toBe(false);
+      } else {
+        expect(bd.photo, bd.id).toEqual(d.data.requirements.find((r) => r.supplyItemId === first)?.photo);
+        expect(Object.keys(bd).at(-1)).toBe('photo');
+        expect(bd.photo?.photoId, bd.id).not.toMatch(SCENE_ID_RE);
+      }
+    }
   });
 });

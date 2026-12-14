@@ -259,9 +259,9 @@ describe('copy', () => {
     expect(formatCopy(COPY.product.reasonSpecRecommended, { animal: '골든햄스터' })).toBe('골든햄스터 권장 규격 충족');
     expect(formatCopy(COPY.product.reasonProfileTpl, { name: '쳇바퀴' })).toBe('쳇바퀴 요구사항과 일치');
     expect(formatCopy(COPY.setup.title, { animal: '골든햄스터' })).toBe('골든햄스터 · 처음 준비한다면');
-    // "판매처"는 setup.priceNote·L7 면책에만
+    // "판매처"는 setup.priceNote·L7 면책 + S7 판매처별 구매 목록(결제는 각 판매처 · 링크 없는 품목 묶음)에만
     const withSeller = strings.filter((s) => s.includes('판매처'));
-    expect(withSeller.sort()).toEqual([COPY.product.priceNote, COPY.setup.priceNote].sort());
+    expect(withSeller.sort()).toEqual([COPY.product.priceNote, COPY.setup.priceNote, COPY.set.payAtShop, COPY.buy.unlinkedGroup].sort());
   });
 
   it('COPY 는 동결되어 런타임 변경 불가', () => {

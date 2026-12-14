@@ -6,11 +6,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
-import { COPY } from '../prerender/copy.js';
+import { COPY, formatCopy } from '../prerender/copy.js';
 import { lintText } from '../seed/lint.js';
 import type { BudgetTipRec, SeedBundle } from '../engine/index.js';
 import { FIXTURE_AS_OF, promoted, realSeed } from './fixtures/prerender-seed.js';
-import { stripTipChecks, withTipChecks } from './fixtures/tip-records.js';
+import { stripTipChecks, TEST_CHECKED_BY, withTipChecks } from './fixtures/tip-records.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -254,6 +254,11 @@ describe('306 D5 · 총괄 ② 마크업', () => {
     expect(a).not.toContain(REF.title);
     expect(a).toContain(`${COPY.tips.original}<span aria-hidden="true"> ↗</span><span class="ws-visually-hidden"> ${COPY.tips.externalNewWindow}</span></a> · ${REF.siteName}</li>`);
     expect(COPY.tips.externalNewWindow).not.toMatch(/[()]/);
+  });
+
+  it('요약 작성 주체 병기: /tips 글마다 「요약 작성: {summaryCheck.checkedBy}」 1줄', () => {
+    const a = art('tip-test-cage');
+    expect(a).toContain(`<p class="ws-t-meta ws-tip-summary-by">${formatCopy(COPY.tips.summaryBy, { name: TEST_CHECKED_BY })}</p>`);
   });
 
   it('마무리 병원 링크 = /vet?treats={typeId}', () => {

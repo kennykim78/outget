@@ -11,7 +11,7 @@ import { privacyPageOn } from '../app/privacyPage';
  * affNote(R4-3, R4 시안 affiliate_candidates): 지금 화면(열린 L4·L7)에 제휴 링크가 그려질 때만 © 바로 앞에 제휴 고지 F — 원문 한 문장, 접힘 없음.
  *   판정은 supply/searchLinks layerAffiliateOn(서버 renderFooter(affOn) 와 같은 규칙). 꺼짐이면 이전과 같은 DOM.
  */
-export default function Footer({ affNote = false }: { affNote?: boolean }) {
+export default function Footer({ affNote = false, aliNote }: { affNote?: boolean; aliNote?: string }) {
   return (
     <footer className="ws-footer">
       <p className="ws-footer-brand">
@@ -27,6 +27,11 @@ export default function Footer({ affNote = false }: { affNote?: boolean }) {
       </p>
       <p className="ws-footer-note">{COPY.footer.medical}</p>
       {affNote ? <AffNote kind="f" /> : null}
+      {aliNote ? (
+        <p className="ws-t-meta ws-aff-note" data-ws-aff="note-shop" data-ws-shop-note="ALIEXPRESS">
+          {aliNote}
+        </p>
+      ) : null}
       <p className="ws-footer-copy">{COPY.footer.copyright}</p>
     </footer>
   );

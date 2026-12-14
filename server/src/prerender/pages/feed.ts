@@ -19,7 +19,7 @@ export interface PageFeed {
 /** 쿠팡 파트너스 활동 링크 rel(검색 제휴 링크와 같은 토큰 — sponsored 포함). */
 export const FEED_REL = 'sponsored nofollow noopener noreferrer';
 
-function coupangOnly(provider: string, where: string): void {
+export function coupangOnly(provider: string, where: string): void {
   // 알리 고지 문안(364 §9 K2)이 정해지기 전에는 알리 행을 그리지 않는다 — 조용히 빼지 않고 빌드를 멈춘다(Kenny 결정 대기).
   if (provider !== 'COUPANG') throw new Error(`feed 마크업: ${where} 에 ${provider} 행 — 알리 고지 문안 Kenny 결정 전(364 §9 K2)`);
 }
@@ -34,7 +34,7 @@ function thumb(imageUrl: string | null, fallback: PublicPhoto | undefined): stri
     : photoTile(fallback, 'ws-feed-photo');
 }
 
-function badge(kind: PublicFeedBlock['badge']): string {
+export function badge(kind: PublicFeedBlock['badge']): string {
   return kind === 'LISTED_PASS'
     ? `<span class="ws-t-label ws-feed-badge ws-feed-badge--listed">${h(COPY.feed.badgeListed)}</span>`
     : `<span class="ws-t-label ws-feed-badge ws-feed-badge--check">${glyphSpan('check')}${h(COPY.feed.badgeCheck)}</span>`;

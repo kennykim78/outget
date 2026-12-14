@@ -1,4 +1,4 @@
-// 산출물 규칙(client/dist) — C3-OUT-ID, C3-OUT-ROUTE, C3-OUT-SRC, C3-OUT-TAXON, C3-OUT-DRAFTSRC, C3-OUT-REVIEWMETA, C4-BANNED(산출물), C6-IMG(산출물), C8-OUT-SAFE, C9-PRIVACY, C9-TIPS, C9-GENERAL, C6-IMG-SPECIES.
+// 산출물 규칙(client/dist) — C3-OUT-ID, C3-OUT-ROUTE, C3-OUT-SRC, C3-OUT-TAXON, C3-OUT-DRAFTSRC, C3-OUT-REVIEWMETA, C4-BANNED(산출물), C6-IMG(산출물), C8-OUT-SAFE, C9-PRIVACY, C9-TIPS, C9-GENERAL, C6-IMG-SPECIES, C10-FIXTURE(01 plan D6 — 데모 픽스처 피드 산출물 0).
 //   + 시드 노출 규칙 C3-TAXON(scanSeedExposure, 산출물 유무와 무관).
 //   노출 판단은 seed-exposure.mjs(원시 시드 독립 재구현, D9)만 쓴다.
 //   C9-GENERAL: 고정 6종 중 시드+asOf 로 노출된 타입의 타입·프로필·노출 요구사항·용품에 GENERAL_INFO 가 있으면 고지 1회, 없으면 0회.
@@ -26,11 +26,13 @@ import {
   SEED_KEYS,
   TYPE_SCENE_PHOTOS,
   sceneAllowedForType,
+  tipDomainCount,
   tipReferenceUrlAllowed,
 } from './seed-exposure.mjs';
 
-const ROUTE_KINDS = new Set(['HOME', 'FAMILY', 'TYPE', 'SETUP', 'TIPS', 'SUPPLIES', 'SUPPLY_ITEM', 'SUPPLY_ITEM_TYPE', 'VET', 'VET_REGION', 'CREDITS', 'PRIVACY', 'SAVE', 'PICK', 'NOT_FOUND']);
-const TYPE_KINDS = new Set(['TYPE', 'SETUP', 'TIPS']);
+const ROUTE_KINDS = new Set(['HOME', 'FAMILY', 'TYPE', 'SETUP', 'TIPS', 'SUPPLIES', 'SUPPLY_ITEM', 'SUPPLY_ITEM_TYPE', 'VET', 'VET_REGION', 'CREDITS', 'PRIVACY', 'SAVE', 'PICK', 'SET_DETAIL', 'SET_BUY', 'ITEM_LIST', 'SEARCH', 'NOT_FOUND']);
+// S7: 세트 상세·구매 목록·공용 리스트는 타입 하위 라우트(typeId·slug 접두 필수). /search 는 타입 밖.
+const TYPE_KINDS = new Set(['TYPE', 'SETUP', 'TIPS', 'SET_DETAIL', 'SET_BUY', 'ITEM_LIST']);
 const WS_DATA_KEYS = { types: 'animalTypes', products: 'curatedProducts', bundles: 'setupBundles', vets: 'vetClinics', testimonials: 'testimonials' };
 const JSON_TEXT_SKIP = /^(id|slug|href|url|sourceUrl|path|catalogUrl|imageAsset|reviewerImage|seedDigest|file|item|@context|@type|@id|kind|provider|reviewerType|priority|orderHint|category|tier|verdict|reasonCodes|situation|linkedAction|group|imageLicense)$|Id$|Ids$|At$/;
 const TEXT_ATTRS = ['title', 'alt', 'aria-label', 'aria-description', 'placeholder'];
@@ -362,6 +364,9 @@ function checkRoutes(m, dist, ex, add) {
       const ok = r.typeId !== undefined ? ex.productTypes.has(`${r.typeId}|${r.productId}`) : ex.ids.curatedProducts.has(r.productId);
       if (!ok) add('C3-OUT-ROUTE', 'FAIL', R, null, `${at}: 비노출 product ${L(r.productId)}`);
     }
+    if ((r.kind === 'SET_DETAIL' || r.kind === 'SET_BUY') && (typeof r.bundleId !== 'string' || !ex.ids.setupBundles?.has(r.bundleId))) {
+      add('C3-OUT-ROUTE', 'FAIL', R, null, `${at}: 비노출·없는 구성안 ${L(r.bundleId)}`);
+    }
     if (r.region !== undefined && !ex.vetRegions.has(r.region)) add('C3-OUT-ROUTE', 'FAIL', R, null, `${at}: 노출 병원 없는 지역 ${L(r.region)}`);
     if (r.kind === 'VET_REGION' && r.region === undefined) add('C3-OUT-ROUTE', 'FAIL', R, null, `${at}: VET_REGION 에 region 없음`);
     // R4 D6: /credits 는 항상 생성(사진 0이면 빈 상태) — 존재 자체는 위반이 아니다. 내용은 아래 C6 가 본다.
@@ -372,6 +377,42 @@ function checkRoutes(m, dist, ex, add) {
 }
 
 const OUT_TEXT_EXT = /\.(?:html?|m?js|cjs|json|xml|txt|css|webmanifest|svg|map)$/i;
+
+// ── 01 plan D6(S4) C10-FIXTURE: 데모 픽스처 피드가 배포 산출물에 섞이지 않는다 ─────────────
+//   ① manifest.demoFixture 키(WS_DEMO_FIXTURE=1 비운영 빌드 표지)가 있으면 FAIL.
+//   ② 픽스처 파일(server/product-feed/__fixture__/aliexpress.json)의 행 url·title 이 산출물 텍스트 파일 어디든 있으면 FAIL.
+//   픽스처 파일 형식(source FIXTURE·price null·imageUrl null·「예시」)은 소스 쪽 C10-FIXTURE(rules-affiliate.mjs checkFeedFiles)가 본다.
+export const FIXTURE_FEED_FILE = 'server/product-feed/__fixture__/aliexpress.json';
+/** 픽스처 행의 url·title(산출물 바늘). 파일 없음·무효 = [](형식 위반은 소스 규칙이 FAIL). */
+export function fixtureNeedles(root) {
+  const abs = join(root, ...FIXTURE_FEED_FILE.split('/'));
+  if (!existsSync(abs)) return [];
+  let doc;
+  try {
+    doc = JSON.parse(stripBom(readFileSync(abs, 'utf8')));
+  } catch {
+    return [];
+  }
+  if (!isObj(doc) || !Array.isArray(doc.rows)) return [];
+  const out = new Set();
+  for (const r of doc.rows) {
+    if (!isObj(r)) continue;
+    for (const k of ['url', 'title']) if (typeof r[k] === 'string' && r[k].trim().length >= 8) out.add(r[k]);
+  }
+  return [...out];
+}
+export function checkFixtureOut({ root, dist, m, all, add }) {
+  if (isObj(m) && Object.hasOwn(m, 'demoFixture')) {
+    add('C10-FIXTURE', 'FAIL', 'prerender-manifest.json', null, 'manifest.demoFixture — 데모 픽스처 피드 빌드(WS_DEMO_FIXTURE=1, 비운영)는 배포 산출물이 아니다');
+  }
+  const needles = fixtureNeedles(root);
+  if (needles.length === 0) return;
+  for (const abs of all.filter((f) => OUT_TEXT_EXT.test(f))) {
+    const text = readFileSync(abs, 'utf8');
+    const hit = needles.find((n) => text.includes(n) || text.includes(n.replace(/[&<>"']/g, (c) => HTML_ESC[c])));
+    if (hit !== undefined) add('C10-FIXTURE', 'FAIL', relPosix(root, abs), null, `데모 픽스처 피드 행(${L(hit.slice(0, 40))})이 산출물에 있다 — 픽스처는 WS_DEMO_FIXTURE=1 비운영 빌드 전용`);
+  }
+}
 /** C3-OUT-REVIEWMETA 바늘 — 시드 공통 필드 reviewBasis 와 그 값, 서명 매니페스트 키·파일명. */
 export const REVIEW_META_NEEDLES = Object.freeze(['reviewBasis', 'ROW_CHECKED', 'AI_RESEARCH_BULK', 'factHash', 'review-signatures']);
 /** C3-OUT-REVIEWMETA 데이터 산출물 바늘(356 단계 10) — 검수자 유형 AI_DRAFT(카탈로그 GENERAL_INFO 행 누출 점검). 코드 번들 제외. */
@@ -617,6 +658,8 @@ function checkTips({ root, dist, routes, all, ex, add, seed }) {
   for (const tid of withTips) {
     if (!tipsRoutes.some((r) => r.typeId === tid)) add('C9-TIPS', 'FAIL', R, null, `노출 팁이 있는 타입 ${L(tid)} 에 /tips 라우트 없음`);
   }
+  const typeOfFile = new Map();
+  for (const r of routes) if (typeof r.file === 'string' && typeof r.typeId === 'string') typeOfFile.set(resolve(dist, r.file), r.typeId);
   const tipsFiles = new Map();
   for (const r of tipsRoutes) {
     if (!withTips.has(r.typeId)) add('C9-TIPS', 'FAIL', R, null, `route ${L(r.path)}: 노출 팁 없는 타입 ${L(r.typeId)} 의 /tips`);
@@ -634,6 +677,7 @@ function checkTips({ root, dist, routes, all, ex, add, seed }) {
       if (!route) add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `팁 ${L(id)} 이 /tips 밖 페이지에 있다`);
       else if (!tipTypes.has(`${route.typeId}|${id}`)) add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `팁 ${L(id)} 은 ${L(route.typeId)} 에 노출되지 않는다`);
     }
+    checkTipList(html, rel, lineOf, typeOfFile.get(resolve(abs)) ?? null, tipTypes, hazardsOf, add);
     if (!route) continue;
     if (!textNodes(html).some((n) => n.text.trim() === TIPS_DISCLAIMER)) add('C9-TIPS', 'FAIL', rel, null, '상단 고정 고지 원문 없음');
     for (const w of TIPS_FORBIDDEN_LABELS) if (html.includes(w)) add('C9-TIPS', 'FAIL', rel, null, `검수 라벨 ${L(w)} 금지(REFERENCE 는 검수 표시 없음)`);
@@ -658,6 +702,54 @@ function checkTips({ root, dist, routes, all, ex, add, seed }) {
       const miss = ['noopener', 'noreferrer', 'nofollow', 'ugc'].filter((x) => !rels.includes(x));
       if (miss.length || (t.attrs.target ?? '') !== '_blank') add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `외부 <a> rel/target 부족(${miss.join(',') || 'target'}): ${L(href)}`);
       if (!tipReferenceUrlAllowed(href)) add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `외부 <a> 가 글 사이트 허용 목록·글 페이지 규칙 밖: ${L(href)}`);
+    }
+  }
+}
+
+/**
+ * C9-TIPS ⑨(S14) — 홈 B·세트 상세 「참고 글」 목록(server pages/type.ts tipListSection, data-ws-tip). 새 노출 경로가 아님을 산출물에서 확인:
+ *   a) data-ws-tip id 는 그 페이지 타입(route.typeId)에 노출되는 팁만(ex.tipTypes) b) 목록 섹션에 고지 원문 c) 검수 라벨 0
+ *   d) 항목마다 서로 다른 도메인 원문 링크 ≥ 1(위험 태그 글은 ≥ 2 — 허용 목록 통과분만 셈) e) 위험 태그 팁 = 라벨 + 태그별 고정 한 줄
+ *   f) 어느 페이지든 a.ws-tip-source 는 target=_blank ∧ rel ⊇ {noopener, noreferrer, nofollow, ugc} ∧ 글 사이트 허용 목록 통과.
+ */
+function checkTipList(html, rel, lineOf, typeId, tipTypes, hazardsOf, add) {
+  for (const t of tags(html)) {
+    if (t.name !== 'a' || !String(t.attrs.class ?? '').split(/\s+/).includes('ws-tip-source')) continue;
+    const href = String(t.attrs.href ?? '').trim();
+    const rels = (t.attrs.rel ?? '').toLowerCase().split(/\s+/);
+    const miss = ['noopener', 'noreferrer', 'nofollow', 'ugc'].filter((x) => !rels.includes(x));
+    if (miss.length || (t.attrs.target ?? '') !== '_blank') add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `원문 링크 rel/target 부족(${miss.join(',') || 'target'}): ${L(href)}`);
+    if (!tipReferenceUrlAllowed(href)) add('C9-TIPS', 'FAIL', rel, lineOf(t.index), `원문 링크가 글 사이트 허용 목록·글 페이지 규칙 밖: ${L(href)}`);
+  }
+  const secRe = /<section\s[^>]*\bdata-ws-section="tips"[^>]*>([\s\S]*?)<\/section>/g;
+  let sm;
+  while ((sm = secRe.exec(html)) !== null) {
+    const body = sm[1];
+    if (!textNodes(body).some((n) => n.text.trim() === TIPS_DISCLAIMER)) add('C9-TIPS', 'FAIL', rel, lineOf(sm.index), '참고 글 목록: 고지 원문 없음');
+    for (const w of TIPS_FORBIDDEN_LABELS) if (body.includes(w)) add('C9-TIPS', 'FAIL', rel, lineOf(sm.index), `참고 글 목록: 검수 라벨 ${L(w)} 금지`);
+    const starts = [];
+    const liRe = /<li\s[^>]*\bdata-ws-tip="([^"]*)"[^>]*>/g;
+    let lm;
+    while ((lm = liRe.exec(body)) !== null) starts.push({ id: lm[1], at: lm.index });
+    for (let i = 0; i < starts.length; i += 1) {
+      const { id, at } = starts[i];
+      const chunk = body.slice(at, i + 1 < starts.length ? starts[i + 1].at : body.length);
+      const line = lineOf(sm.index + at);
+      if (typeId === null || !tipTypes.has(`${typeId}|${id}`)) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)} 은 이 페이지 타입 ${L(String(typeId))} 에 노출되지 않는다`);
+      const hrefs = tags(chunk)
+        .filter((t) => t.name === 'a' && String(t.attrs.class ?? '').split(/\s+/).includes('ws-tip-source'))
+        .map((t) => ({ url: decodeEntities(String(t.attrs.href ?? '')) }));
+      const hz = hazardsOf.get(id) ?? [];
+      // K5 예외 1-2: 위험 태그 없는 글은 원문 1곳도 허용, 위험 태그 글은 서로 다른 도메인 2곳(엔진 tipListSourcesOk 와 같다).
+      const need = hz.length === 0 ? 1 : 2;
+      if (tipDomainCount(hrefs) < need) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: 서로 다른 도메인 원문 링크 ${need}곳 미만`);
+      if (hz.length === 0) continue;
+      const texts = textNodes(chunk).map((n) => n.text.trim());
+      if (!texts.includes(TIPS_HAZARD_LABEL)) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: 라벨 ${L(TIPS_HAZARD_LABEL)} 없음`);
+      for (const z of hz) {
+        const note = TIPS_HAZARD_NOTES[z];
+        if (typeof note !== 'string' || !chunk.includes(`data-ws-hazard="${z}"`) || !texts.includes(note)) add('C9-TIPS', 'FAIL', rel, line, `참고 글 ${L(id)}: ${L(z)} 고정 주의 문구 없음`);
+      }
     }
   }
 }
@@ -866,27 +958,18 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
     const hiddenRanges = all.filter((t) => !voidTags.has(t.name) && (t.name === 'template' || Object.hasOwn(t.attrs, 'hidden') || hiddenStyle(t.attrs.style)))
       .map((t) => ({ ...t, end: endOf(t) }));
     const hiddenAt = (i) => hiddenRanges.some((t) => t.index <= i && i < t.end);
-    const noticeText = textNodes(masked);
     for (const t of all) {
       const frame = frameAt(t.index);
       if (!frame) continue;
       if (t.name === 'img') frame.images.push(t);
-      if (t.name === 'span' && hasClass(t, 'ws-photo-notice') && !hiddenAt(t.index)) {
-        const end = endOf(t);
-        // 안쪽 사진 틀의 텍스트는 그 틀의 고지에만 속한다.
-        frame.notices.push(noticeText.filter((n) => t.index < n.index && n.index < end && frameAt(n.index) === frame && !hiddenAt(n.index))
-          .map((n) => n.text).join('').trim());
-      }
     }
     const checkNotice = (id, t) => {
       const p = rowsById.get(id);
       if (p?.license !== 'AI_GENERATED') return;
       const frame = frameAt(t.index);
-      // copy.ts photoNoticeForAsset: 피드 슬롯은 품목 사진도 짧은 문구.
-      const notice = p.asset?.startsWith('/assets/items/') && !hasClass(frame ?? { attrs: {} }, 'ws-feed-photo')
-        ? 'AI 생성 · 용품 예시 그림' : 'AI 생성 이미지';
-      if (!frame || frame.images.length !== 1 || frame.notices.length !== 1 || frame.notices[0] !== notice) {
-        fail(lineOf(t.index), `사진 ${L(id)}: 사진별 AI 고지 누락·불일치(기대 ${notice})`);
+      // Kenny 12/11: AI 표기 요구 삭제 — 틀(span.ws-photo-frame) 안에 사진 1개 구조만 확인한다.
+      if (!frame || frame.images.length !== 1) {
+        fail(lineOf(t.index), `사진 ${L(id)}: 사진 틀 구조 불일치(틀 1개 안에 img 1개)`);
       }
     };
     // URL 해석만 수행한다(네트워크 접근 없음). 상대 경로는 실제 제공 라우트 기준.
@@ -1198,6 +1281,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
   const routeFiles = new Set(routes.filter((r) => typeof r.file === 'string').map((r) => resolve(dist, r.file)));
   const all = walk(dist);
   checkPrivacy({ root, dist, m, routes, routeFiles, all, add });
+  checkFixtureOut({ root, dist, m, all, add });
   checkTips({ root, dist, routes, all, ex, add, seed });
   // 398 C2: 피드 변형 HTML(index.feed[-noprice].html)도 실제 제공 파일 — 기본 라우트와 같은 문맥으로 고지·종별 사진을 본다.
   const pageRoutes = [...routes, ...feedVariantRoutes({ root, dist, routes, all, add })];

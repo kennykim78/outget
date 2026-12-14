@@ -15,6 +15,7 @@ import { checkSlugs } from './validate-slug.js';
 import { checkSignatures } from './signatures.js';
 import { checkStructure } from './validate-structure.js';
 import { checkTips } from './validate-tips.js';
+import { checkOffers, checkSetPicks } from './validate-setpicks.js';
 import { checkWhyShort } from './validate-why-short.js';
 import { SEED_KEYS } from './common.js';
 
@@ -44,6 +45,9 @@ export function validateSeed(raw: RawSeed, opts: ValidateOptions): ValidateResul
   const structurallySound = !out.issues.some((i) => i.severity === 'ERROR');
   checkProducts(ctx, structurallySound ? meetsMinSpecFn(raw) : null, structurallySound ? specRefersFn(raw) : null);
   checkPeople(ctx);
+  // 01 plan D1·D3: 운영자 판매처 링크(O01)·세트 고르기(SP00~SP07, 엔진 부분은 구조 무결일 때만).
+  checkOffers(ctx);
+  checkSetPicks(ctx, raw, opts.setPicks, structurallySound);
   // V-TIP-0~5·K(저렴 대체 팁, Kenny 2026-11-22). V-TIP-3 엔진 판정은 구조·참조가 온전할 때만.
   checkTips(ctx, raw, structurallySound);
   for (const key of SEED_KEYS) {
