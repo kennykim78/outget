@@ -459,6 +459,41 @@ main.ws-page[data-ws-route^='VET'] > .ws-vet-note {
   color: var(--ws-brand-text);
   font-weight: var(--ws-type-cta-weight);
 }
+/* ── S15 「주변 병원·소동물 샵 찾기」: 시·군·구 입력 + 네이버 지도 검색 링크 2개(채움 1·외곽선 1). 토큰 변수만. ── */
+.ws-vet-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  max-width: var(--ws-reading-w);
+}
+.ws-vet-search p {
+  margin: 0;
+}
+.ws-vet-search-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+}
+.ws-vet-search-field label {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-type-label-size);
+  line-height: var(--ws-type-label-lh);
+  font-weight: var(--ws-type-label-weight);
+}
+.ws-vet-search-field input {
+  min-height: var(--ws-touch);
+  padding: 0 var(--ws-space-3);
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+  font: inherit;
+}
+.ws-vet-search-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
 /* 병원 0 상태 머리(app.css .ws-state) — 목록 자리 위 여백. */
 .ws-vet-page .ws-state,
 main.ws-page[data-ws-route^='VET'] > .ws-state {

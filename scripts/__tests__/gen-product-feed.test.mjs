@@ -4,15 +4,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROVIDER_KEY_ENV, createShopApi, normalizeItem, providerCreds, titleBanned } from '../lib/shop-api.mjs';
+import { LINK_URL_MAX, PROVIDER_KEY_ENV, createShopApi, normalizeItem, providerCreds, titleBanned } from '../lib/shop-api.mjs';
+import { FEED_IMG_HOSTS, FEED_LINK_RES } from '../lib/rules-affiliate.mjs';
 import { buildFeedFile, collectTargets, generateFeeds, seoulIsoOf, FEED_EXCLUDED_CATEGORIES } from '../dev/gen-product-feed.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BANNED = JSON.parse(readFileSync(join(ROOT, 'server', 'src', 'seed', 'banned-words.json'), 'utf8'));
 
 const FAKE_ENV = { ALIEXPRESS_APP_KEY: 'ALIKEYzzFAKE1234', ALIEXPRESS_APP_SECRET: 'ALISECzzFAKE56', ALIEXPRESS_TRACKING_ID: 'TRACKzzFAKE' };
-/** 시험용 주입 규칙(가짜 호스트 — 실제 값은 실행 시 server/dist engine 에서). */
-const RULES = { ALIEXPRESS: { linkRe: /^https:\/\/s\.click\.aliexpress\.com\/e\/_[A-Za-z0-9_-]{4,64}$/, imageHosts: ['ae01.alicdn.com'] } };
+/** 시험용 주입 규칙 — 실행 시 값은 server/dist engine providers 에서 오고, 여기서는 그 원문 대조 미러(rules-affiliate.mjs)를 쓴다. */
+const RULES = { ALIEXPRESS: { linkRe: FEED_LINK_RES.ALIEXPRESS, imageHosts: [...FEED_IMG_HOSTS.ALIEXPRESS] } };
 const TERMS = { checkedAt: '2026-11-23', displayFields: ['title', 'url', 'imageUrl', 'price'] };
 
 /** 가짜 알리 응답 아이템 — 수수료·판매량·평점·상품 id·판매처를 일부러 넣는다(출력 0 이어야 함). */
@@ -102,6 +103,72 @@ test('비KRW → price null, 금지어 제목 행 0, http 링크 행 0, 10행 �
   assert.ok(rows.every((r) => r.url.startsWith('https://')));
   assert.equal(rows.length, 10);
   assert.deepEqual(rows.map((r) => r.rank), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+});
+
+test('링크 형식: /s/<코드> 허용, 위장 호스트·쿼리·한 마디·3자 코드는 행 제외', async () => {
+  const H = 'https://s.click.aliexpress.com';
+  const items = [
+    aliItem(1, { promotion_link: `${H}/s/AbCd12` }),
+    aliItem(2, { promotion_link: `${H}/e/_AbCd12` }),
+    aliItem(3, { promotion_link: 'https://s.click.aliexpress.com.evil.com/s/AbCd12' }),
+    aliItem(4, { promotion_link: `${H}/s/AbCd12?a=1` }),
+    aliItem(5, { promotion_link: `${H}/s` }),
+    aliItem(6, { promotion_link: `${H}/s/abc` }),
+    aliItem(7, { promotion_link: `${H}/s/a/b` }),
+  ];
+  const out = await generateFeeds({ targets: TARGETS.slice(0, 1), env: FAKE_ENV, transport: mockTransport(() => items, []), providers: ['ALIEXPRESS'], nowMs: 0, banned: BANNED, existingTerms: { ALIEXPRESS: TERMS }, rules: RULES });
+  assert.deepEqual(out.files[0].rows.map((r) => r.url), [`${H}/s/AbCd12`, `${H}/e/_AbCd12`]);
+});
+
+test('12/11 16:3x: 실제 API 형식 /a/<긴 코드>(약 1060자) 허용 — 코드 1200/1201 경계, 짧은 /a/·3자 /a/, 개행·위장 호스트·쿼리', async () => {
+  const H = 'https://s.click.aliexpress.com';
+  const real = `${H}/a/${'Ab9_-'.repeat(206)}Zz`; // 코드 1032자 · 전체 1065자(실제 응답 전체 길이)
+  assert.equal(real.length, 1065);
+  const items = [
+    aliItem(1, { promotion_link: real }),
+    aliItem(2, { promotion_link: `${H}/a/${'x'.repeat(1200)}` }),
+    aliItem(3, { promotion_link: `${H}/a/${'x'.repeat(1201)}` }),
+    aliItem(4, { promotion_link: `${H}/a/AbCd` }),
+    aliItem(5, { promotion_link: `${H}/a/Abc` }),
+    aliItem(6, { promotion_link: `${real}\n` }),
+    aliItem(7, { promotion_link: real.replace('aliexpress.com/', 'aliexpress.com.evil.com/') }),
+    aliItem(8, { promotion_link: `${real}?a=1` }),
+    aliItem(9, { promotion_link: real.replace('https://', 'https://u@') }),
+  ];
+  const out = await generateFeeds({ targets: TARGETS.slice(0, 1), env: FAKE_ENV, transport: mockTransport(() => items, []), providers: ['ALIEXPRESS'], nowMs: 0, banned: BANNED, existingTerms: { ALIEXPRESS: TERMS }, rules: RULES });
+  assert.deepEqual(out.files[0].rows.map((r) => r.url), [real, `${H}/a/${'x'.repeat(1200)}`, `${H}/a/AbCd`]);
+});
+
+test('링크 길이 한도: 알리 링크만 1300(경계 1300 통과·1301 거부), 쿠팡 링크·이미지는 512 유지', () => {
+  assert.deepEqual({ ...LINK_URL_MAX }, { COUPANG: 512, ALIEXPRESS: 1300 });
+  const all = ['title', 'url', 'imageUrl', 'price'];
+  const pad = (n, base) => base + 'x'.repeat(n - base.length);
+  // 정확 패턴 주입 없이(https 일반 형태만) 한도 자체를 본다.
+  assert.equal(normalizeItem('ALIEXPRESS', aliItem(1, { promotion_link: pad(1300, 'https://e.example/') }), all)?.url.length, 1300);
+  assert.equal(normalizeItem('ALIEXPRESS', aliItem(1, { promotion_link: pad(1301, 'https://e.example/') }), all), null);
+  assert.equal(normalizeItem('COUPANG', { productName: '햄스터 쳇바퀴 30cm', productUrl: pad(512, 'https://e.example/') }, all)?.url.length, 512);
+  assert.equal(normalizeItem('COUPANG', { productName: '햄스터 쳇바퀴 30cm', productUrl: pad(513, 'https://e.example/') }, all), null);
+  // 이미지 필드는 알리여도 512 그대로
+  const img = (n) => pad(n, `https://${FEED_IMG_HOSTS.ALIEXPRESS[1]}/kf/`);
+  assert.equal(normalizeItem('ALIEXPRESS', aliItem(1, { product_main_image_url: img(512) }), all, RULES.ALIEXPRESS).imageUrl, img(512));
+  assert.equal(normalizeItem('ALIEXPRESS', aliItem(1, { product_main_image_url: img(513) }), all, RULES.ALIEXPRESS).imageUrl, null);
+});
+
+test('이미지 호스트: ae-pic-a1.aliexpress-media.com 정확 일치만(서브도메인 위장·접미 위장·http 거부)', () => {
+  const all = ['title', 'url', 'imageUrl', 'price'];
+  const imgOf = (u) => normalizeItem('ALIEXPRESS', aliItem(1, { product_main_image_url: u }), all, RULES.ALIEXPRESS).imageUrl;
+  assert.deepEqual([...FEED_IMG_HOSTS.ALIEXPRESS], ['ae01.alicdn.com', 'ae-pic-a1.aliexpress-media.com']);
+  assert.equal(imgOf('https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg'), 'https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg');
+  assert.equal(imgOf('https://ae01.alicdn.com/kf/S1.jpg'), 'https://ae01.alicdn.com/kf/S1.jpg');
+  for (const u of [
+    'https://x.ae-pic-a1.aliexpress-media.com/kf/S1.jpg',
+    'https://ae-pic-a1.aliexpress-media.com.evil.example/kf/S1.jpg',
+    'https://ae-pic-a2.aliexpress-media.com/kf/S1.jpg',
+    'https://aliexpress-media.com/kf/S1.jpg',
+    'http://ae-pic-a1.aliexpress-media.com/kf/S1.jpg',
+    'https://ae-pic-a1.aliexpress-media.com:8443/kf/S1.jpg',
+    'https://u@ae-pic-a1.aliexpress-media.com/kf/S1.jpg',
+  ]) assert.equal(imgOf(u), null, u);
 });
 
 test('표시 허용 필드에 없는 값은 null(imageUrl·price)', () => {

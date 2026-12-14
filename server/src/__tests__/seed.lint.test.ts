@@ -10,7 +10,7 @@ const safeWord = ['안전', '하다'].join('');
 const lowest = ['최', '저가'].join('');
 const signup = ['회원', '가입'].join('');
 const expert = ['전문가', ' 열 ', '명'].join('');
-const buy = ['구', '매'].join('');
+const buy = ['특', '가'].join('');
 const zw = String.fromCharCode(0x200b);
 const fullwidth4 = String.fromCharCode(0xff14);
 
@@ -37,7 +37,7 @@ describe('lintText — 정규화·L01/L02/L06', () => {
     expect(r).toContain('L06');
     expect(r).not.toContain('L01');
   });
-  it('구 매 → L06', () => {
+  it('특 가 → L06', () => {
     expect(rules(buy.slice(0, 1) + ' ' + buy.slice(1))).toEqual(['L06']);
   });
   it('어간 + 구분자 → L02', () => {

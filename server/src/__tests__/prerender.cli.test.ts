@@ -79,13 +79,13 @@ describe('prerender CLI', () => {
   it('실시드(2026-11-16 서명 + 2026-11-23 9종 활성화): 요약 한 줄(9타입), 파일 생성, 2회 실행 트리 동일, 셸 보존 · 서명 전 기준은 types 0', async () => {
     const pre = outDir();
     const pr = await run(['--out', pre, '--public-dir', tmp('pub'), '--seed-dir', writeUnsignedSeedDir(tmp('seed-unsigned'))]);
-    expect([pr.code, pr.out]).toEqual([0, ['prerender — pages 7 (+404), indexable 2, types 0']]);
+    expect([pr.code, pr.out]).toEqual([0, ['prerender — pages 8 (+404), indexable 2, types 0']]);
     expect(existsSync(join(pre, 'hamster'))).toBe(false);
     const out = outDir();
     const r1 = await run(['--out', out, '--public-dir', PUBLIC_DIR]);
     expect(r1.err).toEqual([]);
     expect(r1.code).toBe(0);
-    expect(r1.out).toEqual(['prerender — pages 401 (+404), indexable 283, types 9' /* 356 2026-11-23 6종 활성화(VERIFIED 4 + GENERAL_INFO 5, 옛 171·125·3, 그 전 61·44·1) · 315 총괄 11/22: 실시드 팁 검수 기록(summaryCheck·vetReview) null → /tips 0 */]);
+    expect(r1.out).toEqual(['prerender — pages 518 (+404), indexable 290, types 9' /* S7: /search +1 · 공용 리스트(노출 요구사항마다, 운영자 확인 상품 있는 것만 색인) · 세트 상세(SET_TIERS 노출 세트) — 옛 401·283 · 356 2026-11-23 6종 활성화(VERIFIED 4 + GENERAL_INFO 5, 옛 171·125·3, 그 전 61·44·1) · 315 총괄 11/22: 실시드 팁 검수 기록(summaryCheck·vetReview) null → /tips 0 */]);
     // 356: 노출은 ACTIVE 9타입 — 골든·드워프·기니피그·저빌(VERIFIED) + 로보·앵무 4종(GENERAL_INFO, 코드 고정 6종).
     for (const f of ['hamster/index.html', 'hamster/golden/index.html', 'hamster/golden/supplies/cage/index.html', 'hamster/golden/check/wheel/index.html', 'hamster/dwarf/index.html', 'guinea-pig/index.html', 'gerbil/index.html', 'hamster/robo/index.html', 'parrot/index.html', 'parrot/budgie/index.html', 'parrot/cockatiel/index.html', 'parrot/lovebird-peach/index.html', 'parrot/sun-conure/index.html']) expect(existsSync(join(out, f)), f).toBe(true);
     for (const f of ['index.html', 'supplies/index.html', 'vet/index.html', 'credits/index.html', '404.html', 'sitemap.xml', 'robots.txt', 'prerender-manifest.json', SHELL_FILE]) {
@@ -116,13 +116,14 @@ describe('prerender CLI', () => {
     expect(readFileSync(join(out2, 'index.html'), 'utf8')).toContain('https://b.example/');
   });
 
-  it('G-4: VITE_NAVER_MAP_CLIENT_ID 가 있으면 /vet layout=map, 키 값은 어떤 산출물에도 0 / 없으면 list', async () => {
+  it('G-4 → S15: VITE_NAVER_MAP_CLIENT_ID 유무와 관계없이 /vet layout=list(클라 VetPage 고정값), 키 값은 어떤 산출물에도 0', async () => {
     const KEY = 'ncpKeyValueShouldNeverLeak42';
     const seedDir = tmp('seed');
     writeSeedDir(seedDir, promoted({ publishable: true }));
     const on = outDir();
     expect((await run(['--out', on, '--seed-dir', seedDir], { VITE_NAVER_MAP_CLIENT_ID: KEY })).code).toBe(0);
-    expect(readFileSync(join(on, 'vet', 'index.html'), 'utf8')).toContain('data-ws-vet-layout="map"');
+    expect(readFileSync(join(on, 'vet', 'index.html'), 'utf8')).toContain('data-ws-vet-layout="list"');
+    expect(readFileSync(join(on, 'vet', 'index.html'), 'utf8')).not.toContain('ws-vet-map');
     for (const f of walk(on)) expect(readFileSync(f, 'utf8'), f).not.toContain(KEY);
     const off = outDir();
     expect((await run(['--out', off, '--seed-dir', seedDir], { VITE_NAVER_MAP_CLIENT_ID: '  ' })).code).toBe(0);
@@ -136,13 +137,13 @@ describe('prerender CLI', () => {
     writeSeedDir(seedDir, promoted({ publishable: true }));
     const r = await run(['--out', out, '--seed-dir', seedDir]);
     expect(r.err).toEqual([]);
-    expect(r.out).toEqual(['prerender — pages 36 (+404), indexable 27, types 1' /* 보안 79 M-1: publishable 픽스처 = 필수 6항목 노출 · 308 /tips +1 → 315 검수 기록 null 로 /tips 0(−1) */]);
+    expect(r.out).toEqual(['prerender — pages 44 (+404), indexable 29, types 1' /* S7: /search +1 · 공용 리스트 6(상품 있는 wheel 만 색인) · 세트 상세 sb-syrian-budget +1(색인) · 보안 79 M-1: publishable 픽스처 = 필수 6항목 노출 · 308 /tips +1 → 315 검수 기록 null 로 /tips 0(−1) */]);
     expect(existsSync(join(out, 'hamster', 'golden', 'supplies', 'cage', 'index.html'))).toBe(true);
     expect(existsSync(join(out, 'vet', '서울-마포구', 'index.html'))).toBe(true);
     // 이어서 노출 0 시드(서명 전 기준 디렉터리)로 재실행 — 이전 타입 페이지가 남지 않는다(디스크 실시드는 2026-11-16 서명 뒤 골든을 노출하므로 빈 상태 기준으로 본다).
     const r2 = await run(['--out', out, '--seed-dir', writeUnsignedSeedDir(tmp('seed-unsigned'))]);
     expect(r2.code).toBe(0);
-    expect(r2.out).toEqual(['prerender — pages 7 (+404), indexable 2, types 0']);
+    expect(r2.out).toEqual(['prerender — pages 8 (+404), indexable 2, types 0']);
     expect(existsSync(join(out, 'hamster', 'golden', 'index.html'))).toBe(false);
     expect(existsSync(join(out, 'vet', '서울-마포구', 'index.html'))).toBe(false);
     expect(existsSync(join(out, 'credits', 'index.html'))).toBe(true); // R4 D6: 항상(빈 상태)
@@ -157,7 +158,7 @@ describe('prerender CLI', () => {
     const fresh = outDir();
     const r1 = await run(['--out', fresh, '--seed-dir', seedDir, '--now', FIXTURE_LAST_FRESH]);
     expect(r1.err).toEqual([]);
-    expect(r1.out).toEqual(['prerender — pages 36 (+404), indexable 27, types 1' /* 보안 79 M-1: publishable 픽스처 = 필수 6항목 노출 · 308 /tips +1 → 315 검수 기록 null 로 /tips 0(−1) */]);
+    expect(r1.out).toEqual(['prerender — pages 44 (+404), indexable 29, types 1' /* S7: /search +1 · 공용 리스트 6(상품 있는 wheel 만 색인) · 세트 상세 sb-syrian-budget +1(색인) · 보안 79 M-1: publishable 픽스처 = 필수 6항목 노출 · 308 /tips +1 → 315 검수 기록 null 로 /tips 0(−1) */]);
     const stale = outDir();
     const r2 = await run(['--out', stale, '--seed-dir', seedDir, '--now', FIXTURE_FIRST_STALE]);
     expect(r2.err).toEqual([]);

@@ -6,6 +6,7 @@
 //   C4(362): mm 는 매핑표가 mm 필드를 둔 곳(cage·bird-cage barGapMm = 「간격」 표지, perch diameterMm)만, cm 와 한 제목에 섞이면 null.
 //   값의 범위(specSchema min/max)는 여기서 보지 않는다 — selectFeedRows 가 rules.readSpecValue 로 본다.
 //   반환 {} = 읽은 값 없음(규칙 키가 비면 selectFeedRows 가 행을 버린다). 제목을 고치거나 다시 쓰지 않는다(개작 0).
+import { feedTitleHasPriceOrDate } from './feed-types.js';
 import type { SpecValue } from './types.js';
 
 export type TitleSpec = Record<string, SpecValue>;
@@ -322,4 +323,38 @@ export function titleEnumPattern(supplyItemId: string, key: string, value: SpecV
   const entries = dict && Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : null;
   const hit = entries?.find(([v]) => v === value);
   return hit ? hit[1] : null;
+}
+
+/** 짧은 제목의 앞부분 길이(코드포인트). */
+export const SHORT_TITLE_HEAD = 30;
+
+/**
+ * 긴 몰 제목의 짧은 표시형(화면 배선 전) — 앞 30자 이내(낱말·숫자 중간에서 자르지 않음) + 잘린 뒤쪽에 **원문에 있는**
+ *   품목 명사·규격 토큰만 덧붙인다(지어내기 0). 30자 이하는 원문 그대로. 옵션 나열·범위·호환 표현 제목은 규격 토큰을 붙이지 않는다.
+ *   자른 결과가 원문에 없던 가격·날짜 표기로 읽히면 원문을 그대로 돌려준다.
+ */
+export function shortFeedTitle(title: string, supplyItemId: string): string {
+  const points = Array.from(title);
+  if (points.length <= SHORT_TITLE_HEAD) return title;
+  let head = points.slice(0, SHORT_TITLE_HEAD).join('');
+  if (!/\s/.test(points[SHORT_TITLE_HEAD])) {
+    const space = head.search(/\s\S*$/);
+    head = space >= 10 ? head.slice(0, space) : head.replace(/[\d.,]+$/, '');
+  }
+  const cut = head.length;
+  head = head.trimEnd();
+  const rest = title.slice(cut);
+  const parts = [head];
+  const noun = Object.prototype.hasOwnProperty.call(PRODUCT_NOUN, supplyItemId) ? new RegExp(PRODUCT_NOUN[supplyItemId]) : null;
+  if (noun && !noun.test(head)) {
+    const hit = noun.exec(rest);
+    if (hit) parts.push(hit[0]);
+  }
+  if (!(OPTION_RE.test(title) || SIZE_LIST_RE.test(title) || INCH_RE.test(title) || hasQualifier(title))) {
+    // 앞에 숫자·점·곱셈 기호가 붙은 자리(치수 중간)는 토큰 시작으로 보지 않는다.
+    const spec = new RegExp(String.raw`(?<![\d.xX×*＊])(?:${LABELS}\s*:?\s*)?${NUM}(?:${SEP}${NUM}){0,2}\s*(?:cm|mm|㎝|㎜|L(?![A-Za-z])|리터)`, 'g');
+    for (const m of Array.from(title.matchAll(spec)).filter((x) => x.index >= cut).slice(0, 2)) parts.push(m[0]);
+  }
+  const short = parts.join(' ');
+  return feedTitleHasPriceOrDate(short) && !feedTitleHasPriceOrDate(title) ? title : short;
 }

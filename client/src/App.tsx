@@ -3,7 +3,7 @@
 //   레이어 딥링크(L4·L5·L7 URL, /save)는 ws-data 로 같은 React 레이어를 마운트(app/deepLink) — 정적 aside 는 레이어 마운트와
 //   같은 useLayoutEffect 에서 걷힌다(이중 aside 0). 문서 안 레이어 URL 링크는 app/layerLinks 가 push 로 가로챈다.
 //   데이터는 page(ws-data)만 — 재노출·재정렬 없음(불변식 ③). 인증 컨텍스트 없음(D10).
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { WsPageData } from '@ws/engine';
 import { useAnimalSelection } from './animal/selection';
 import { deepLinkFor } from './app/deepLink';
@@ -16,6 +16,7 @@ import StaticMain from './app/StaticMain';
 import type { CapturedStatic } from './app/staticCapture';
 import HomeA from './home/HomeA';
 import HomeB from './home/HomeB';
+import { tipsFromCaptured } from './home/tipsCapture';
 import Footer from './shell/Footer';
 import { feedFooterOn } from './supply/feedBlock';
 import { layerAffiliateOn } from './supply/searchLinks';
@@ -38,6 +39,9 @@ export interface AppProps {
   storedTypeId?: string | null;
 }
 
+/** 프리렌더 escapeHtml 되돌리기(고지 문안 한 줄). */
+const unescapeText = (s: string): string => new DOMParser().parseFromString(s, 'text/html').documentElement.textContent ?? '';
+
 export default function App({ page, captured, storedTypeId }: AppProps) {
   // 377 S1: 피드를 보여 주는 화면(홈 B·푸터·레이어)은 지금 시각 기준 page 를 받는다.
   const livePage = useLivePage(page);
@@ -49,6 +53,8 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   const continueType = pickShellType(page.data.types, null, stored);
   const current = navCurrentFor(page.route.kind);
   const rv = routeView(page);
+  // S14 참고 글: 팁은 ws-data 밖(302 r2) — 같은 문서 프리렌더 main 의 목록에서 1회 읽는다(home/tipsCapture). TYPE 문서에만 있다.
+  const capturedTips = useMemo(() => (page.route.kind === 'TYPE' ? tipsFromCaptured(captured.main) : []), [page.route.kind, captured.main]);
 
   // 딥링크: 문서 부팅 1회 — 레이어 URL 이면 depth 0 레이어 항목으로, 아니면 이전 문서가 남긴 레이어 state 정리.
   const deepLink = useRef(deepLinkFor(page, captured.layer, continueType));
@@ -68,6 +74,9 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   //   부팅·측정(무입력) 구간에는 아무것도 받지 않는다 — 진입 청크·TBT 에 영향 0. 트리거별 매핑 없이 한 곳(단순).
   useEffect(() => installLayerWarmup(document), []);
 
+  // 알리 제휴 고지(푸터): 정적 화면은 프리렌더 main 에 링크 옆 고지가 있을 때, 상품 상세(L7)는 열린 상품의 offer 가 제휴일 때.
+  const mainAliNote = useMemo(() => /<p[^>]*data-ws-shop-note="ALIEXPRESS"[^>]*>([^<]*)</.exec(captured.main ?? '')?.[1], [captured.main]);
+  const openOffer = open?.kind === 'L7' ? livePage.data.products.find((p) => p.id === open.props.productId)?.offer : undefined;
   const openL1 = () => layer.open('L1');
   const openL2 = () => layer.open('L2');
   const openL8 = () => layer.open('L8', {}, { url: '/save' });
@@ -78,7 +87,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   if (rv.view === 'homeA') {
     view = <HomeA page={page} continueType={continueType} onPick={openL1} />;
   } else if (rv.view === 'homeB') {
-    view = <HomeB page={livePage} type={rv.type} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
+    view = <HomeB page={livePage} type={rv.type} tips={capturedTips} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
   } else if (rv.view === 'vet') {
     const fallback = <StaticMain kind={page.route.kind} html={captured.main} />;
     view = (
@@ -103,7 +112,10 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
         onSpecCheckIntent={() => startIntent('SPEC_CHECK')}
       />
       {view}
-      <Footer affNote={layerAffiliateOn(page, open) || feedFooterOn(livePage, open)} />
+      <Footer
+        affNote={layerAffiliateOn(page, open) || feedFooterOn(livePage, open)}
+        aliNote={openOffer?.note ?? (rv.view === 'static' && mainAliNote ? unescapeText(mainAliNote) : undefined)}
+      />
       <LayerPageProvider page={livePage}>
         <LayerHost registry={layerRegistry} wsIdFor={(k, p) => layerWsId(page, k, p)} />
       </LayerPageProvider>

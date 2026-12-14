@@ -10,6 +10,7 @@ import {
   type SeedKey,
 } from './common.js';
 import type { SignatureInput } from './signatures.js';
+import type { SetPicksInput } from './validate-setpicks.js';
 
 export interface ValidateOptions {
   /** 기준일 YYYY-MM-DD(미래 날짜·W-STALE 판정). 순수성을 위해 호출자가 넣는다. */
@@ -21,6 +22,11 @@ export interface ValidateOptions {
    *   생략 = G 규칙 건너뜀 — 메모리 픽스처 단위 테스트 전용. 행 수준 V09·V10(reviewBasis)은 생략과 무관하게 검사한다.
    */
   signatures?: SignatureInput;
+  /**
+   * 01 plan D1: set-picks.json(SP00~SP07). CLI(validate·load·prerender)는 readSeedDirRaw().setPicks 를 항상 넘긴다.
+   *   생략 = SP 규칙 건너뜀(메모리 픽스처 단위 시험 전용). 파일 없음({missing:true}) = 고른 상품 0.
+   */
+  setPicks?: SetPicksInput;
 }
 
 export interface Ctx {

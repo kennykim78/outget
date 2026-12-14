@@ -75,6 +75,14 @@ describe('피드 경로·링크 도우미', () => {
     expect(isFeedImageUrl('ALIEXPRESS', 'https://ae01.alicdn.com:8443/kf/a.jpg')).toBe(false);
     expect(isFeedImageUrl('ALIEXPRESS', 'http://ae01.alicdn.com/kf/a.jpg')).toBe(false);
     expect(isFeedImageUrl('COUPANG', 'https://ae01.alicdn.com/kf/a.jpg')).toBe(false);
+    // 12/11 16:3x: 실제 API 이미지 호스트 — 정확 일치만
+    expect(isFeedImageUrl('ALIEXPRESS', 'https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg')).toBe(true);
+    expect(isFeedImageUrl('ALIEXPRESS', 'https://x.ae-pic-a1.aliexpress-media.com/kf/S1.jpg')).toBe(false);
+    expect(isFeedImageUrl('ALIEXPRESS', 'https://ae-pic-a1.aliexpress-media.com.evil.com/kf/S1.jpg')).toBe(false);
+    expect(isFeedImageUrl('COUPANG', 'https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg')).toBe(false);
+    // 실제 응답 형태 긴 링크(/a/, 전체 1065자)는 레일 카드 링크로도 통과
+    expect(isFeedLink('ALIEXPRESS', `https://s.click.aliexpress.com/a/${'Ab9_-'.repeat(206)}Zz`)).toBe(true);
+    expect(isFeedLink('ALIEXPRESS', `https://s.click.aliexpress.com/a/${'a'.repeat(1201)}`)).toBe(false);
   });
 });
 

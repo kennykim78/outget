@@ -136,8 +136,8 @@ describe('홈 B 마크업 = React HomeB(빈 저장소)', () => {
     expect(page).not.toContain('/mascots/hamster-golden.svg');
   });
 
-  it('섹션 = 컨텍스트 → now → later? → bundles → spec → products → vet → save(PRD US-003 순서, R4-2b), ① 요약 카드 + neutral 항목 카드 + 항목 링크 줄, 정적 주 버튼 = a', () => {
-    const order = ['now', 'bundles', 'spec', 'products', 'vet', 'save'].map((s) => main.indexOf(`data-ws-section="${s}"`));
+  it('섹션 = 컨텍스트(+ 준비물 찾기 폼) → bundles(S8 맨 위) → now → later? → spec → products → vet → save, ① 요약 카드 + neutral 항목 카드 + 항목 링크 줄, 정적 주 버튼 = a', () => {
+    const order = ['bundles', 'now', 'spec', 'products', 'vet', 'save'].map((s) => main.indexOf(`data-ws-section="${s}"`));
     expect(order.every((x) => x > 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(main).toContain('<section class="ws-home-sec ws-now" data-ws-section="now" data-ws-answered="0" aria-labelledby="ws-sec-now-title">');
@@ -154,37 +154,41 @@ describe('홈 B 마크업 = React HomeB(빈 저장소)', () => {
       '<div class="ws-now-lines"><div class="ws-t-body ws-now-line" data-ws-line="all"><ul class="ws-now-links" role="list"><li data-ws-now-link="cage"><a class="ws-now-link" href="/hamster/golden/supplies/cage" data-ws-state="neutral"><span class="ws-now-link-name">케이지</span></a></li>',
     );
     expect(main).toContain(`<a class="ws-home-link ws-save-link" href="/save">${COPY.homeB.saveLink}<span aria-hidden="true"> →</span></a>`);
-    expect(main).toContain(`<a class="ws-home-link ws-rail-foot" href="/vet">${COPY.homeB.vetLink}<span aria-hidden="true"> →</span></a>`);
-    // 채운 CTA 1개 · 버튼 0(정적)
+    expect(main).toContain(`<a class="ws-home-link" href="/vet">${COPY.homeB.vetLink}<span aria-hidden="true"> →</span></a>`);
+    // 채운 CTA 1개 · 버튼 = 준비물 찾기 폼 제출(아웃라인) 1개뿐(S8 — JS 없이 GET /search)
     expect(main.match(/ws-btn--fill/g)).toHaveLength(1);
-    expect(main).not.toContain('<button');
+    expect(main.match(/<button/g)).toHaveLength(1);
+    expect(main).toContain(
+      `<form class="ws-home-search" role="search" action="/search" method="get"><label class="ws-visually-hidden" for="ws-home-search-q">${COPY.search.label}</label><input id="ws-home-search-q" class="ws-home-search-input" type="search" name="q" placeholder="${COPY.search.placeholder}" maxlength="40" autocomplete="off"><button type="submit" class="ws-btn ws-btn--outline">${COPY.search.submit}</button></form>\n</section>`,
+    );
   });
 
-  it('처음 준비한다면 · 기준에 맞는 준비물 · 병원 레일 = RailSection tone=home(display 제목 · 레일 · → 링크), 카드 = BundleCard·ProductCard·VetCard', () => {
+  it('처음 준비한다면 · 기준에 맞는 준비물 = RailSection tone=home(display 제목 · 레일), 카드 = BundleCard(세트 상세 링크)·ProductCard · 병원 = S8 정리(카드 레일 0)', () => {
     expect(main).toContain(
       '<section class="ws-rail-section ws-rail-section--bundle ws-home-sec ws-bundles-sec" data-ws-section="bundles" aria-labelledby="ws-sec-bundles-title">',
     );
     expect(main).toContain(`<div class="ws-rail-heading ws-home-sec-head"><h2 id="ws-sec-bundles-title" class="ws-t-display ws-home-sec-title">${COPY.homeB.bundlesTitle}</h2></div>`);
-    expect(main).toMatch(/<li class="ws-bundle" data-ws-id="setupBundles#sb-syrian-budget" data-ws-tier="BUDGET">/);
-    expect(main).toContain(`<a class="ws-home-link ws-rail-foot" href="/hamster/golden/setup">${COPY.setup.detailLink}<span aria-hidden="true"> →</span></a>`);
+    expect(main).toMatch(/<li class="ws-bundle" data-ws-id="setupBundles#sb-syrian-budget" data-ws-tier="BUDGET">\n<a class="ws-bundle-link" href="\/hamster\/golden\/setup\/sb-syrian-budget">/);
+    expect(main).not.toContain('ws-rail-foot');
+    expect(main).not.toContain('data-ws-tier="USED_MIX"');
     expect(main).toContain(
       '<section class="ws-rail-section ws-rail-section--product ws-home-sec ws-products-sec" data-ws-section="products" aria-labelledby="ws-sec-products-title">',
     );
     expect(main).toMatch(/<li class="ws-product" data-ws-id="curatedProducts#cp-001">/);
-    expect(main).toContain('<section class="ws-rail-section ws-rail-section--vet ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">');
-    expect(main).toContain(`<p class="ws-t-body ws-muted ws-home-sec-lead">${COPY.homeB.vetLead}</p><p class="ws-t-body ws-muted ws-home-sec-lead">${COPY.homeB.vetAsk}</p>`);
-    expect(main).toMatch(/<li class="ws-vet" data-ws-id="vetClinics#vc-mapo-01">\n<h3>/);
+    expect(main).toContain('<section class="ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">');
+    expect(main).toContain(`<p class="ws-t-body ws-muted ws-home-sec-lead">${COPY.vet.searchLead}</p>`);
+    expect(main).not.toMatch(/li class="ws-vet"|ws-rail-section--vet/);
     expect(main).not.toContain(COPY.homeB.vetEmpty);
   });
 
-  it('병원 0(SLOT 뿐) → 레일 없이 「확인된 병원이 아직 없어요」 + /vet 링크(허구 병원 0) · 구성안·상품 0 → 섹션 없음', () => {
+  it('병원 0(SLOT 뿐) → 병원 있을 때와 같은 /vet 안내 + 링크(S8 정리, 허구 병원 0) · 구성안·상품 0 → 섹션 없음', () => {
     const s = promoted();
     s.vetClinics = [];
     s.setupBundles = [];
     s.curatedProducts = [];
     const m = mainOf(html(build(s), '/hamster/golden'));
     expect(m).toContain('<section class="ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">');
-    expect(m).toContain(`<p class="ws-t-body ws-muted ws-home-sec-lead">${COPY.homeB.vetEmpty}</p>`);
+    expect(m).toContain(`<p class="ws-t-body ws-muted ws-home-sec-lead">${COPY.vet.searchLead}</p>`);
     expect(m).toContain(`<a class="ws-home-link" href="/vet">${COPY.homeB.vetLink}<span aria-hidden="true"> →</span></a>`);
     expect(m).not.toMatch(/li class="ws-vet"|data-ws-section="bundles"|data-ws-section="products"/);
   });
@@ -237,23 +241,17 @@ describe('404 복귀 링크', () => {
   });
 });
 
-describe('/vet 지역 칩 줄(P5 레인 E)', () => {
-  it('p#ws-vet-regions-label + ul.ws-region-chips[aria-labelledby], aria-label 0', () => {
-    const s = promoted();
-    const b = build(s);
+describe('/vet 검색(S15 — client VetPage 와 같은 마크업)', () => {
+  it('label[for=ws-vet-region] + input#ws-vet-region(고정 id — 클라 VET_REGION_INPUT_ID), 지역 칩·병원 카드 0', () => {
+    const b = build(promoted());
     const page = html(b, '/vet');
-    if (b.model.vets.length === 0) return expect(page).not.toContain('ws-region-chips');
-    expect(page).toContain(`<p class="ws-vet-row-label" id="ws-vet-regions-label">${COPY.vet.regionsTitle}</p>`);
-    expect(page).toContain('<ul class="ws-region-chips" aria-labelledby="ws-vet-regions-label">');
-    expect(page).not.toMatch(/<ul class="ws-region-chips" aria-label=/);
+    expect(page).toContain(`<label for="ws-vet-region">${COPY.vet.regionLabel}</label><input id="ws-vet-region" type="text" name="region" value=""`);
+    for (const x of ['ws-region-chips', 'ws-vet-regions-label', '<li class="ws-vet"']) expect(page).not.toContain(x);
   });
 
-  it('병원 카드 제목 레벨(P3 D10): /vet = h2, 홈 B 레일 = h3', () => {
+  it('병원 카드 제목 레벨(P3 D10): 홈 B 레일 = h3', () => {
     const b = build(promoted());
     expect(b.model.vets.length).toBeGreaterThan(0);
-    const vetPage = html(b, '/vet');
-    expect(vetPage).toMatch(/<li class="ws-vet" data-ws-id="vetClinics#[^"]+">\n<h2>/);
-    expect(vetPage).not.toMatch(/<li class="ws-vet"[^>]*>\n<h3>/);
     const typePage = mainOf(html(b, '/hamster/golden'));
     if (typePage.includes('class="ws-vet"')) {
       expect(typePage).toMatch(/<li class="ws-vet" data-ws-id="vetClinics#[^"]+">\n<h3>/);

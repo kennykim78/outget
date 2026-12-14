@@ -4,6 +4,7 @@
 //   출처 접근일(source[].accessedAt): ws-data(PublicRequirement.source = {url,title})에는 없고, 공개 카탈로그(PublicCatalog —
 //   createCatalog 입력 형태, project.ts publicMeta 키 허용목록 url·title·accessedAt)에는 있다(보안 79 L-5).
 //   타입·상수만 있는 순수 모듈(값 계산은 server/src/prerender/project.ts).
+import type { SetShop } from './set-resolve.js';
 import type {
   AnimalGroup,
   BundleTier,
@@ -40,6 +41,12 @@ export const ROUTE_KINDS = [
   'SAVE',
   // K1(51 레인 A): /pick — 홈 셸 + L1(친구 선택) 정적 본문, noindex·sitemap 제외, canonical /.
   'PICK',
+  // S7(01 plan · 05 spec §4.2~4.4): /{slug}/setup/{bundleId} 상세 · …/buy 판매처별 목록 · /{slug}/list/{item} 공용 상품 리스트 · /search.
+  //   클라이언트는 정적 본문(StaticMain) — 세트 동작(보유 체크·다음 상품 열기)은 마크업 훅만(S9).
+  'SET_DETAIL',
+  'SET_BUY',
+  'ITEM_LIST',
+  'SEARCH',
   'NOT_FOUND',
 ] as const;
 export type RouteKind = (typeof ROUTE_KINDS)[number];
@@ -105,7 +112,7 @@ export interface PublicAnimalType {
 
 /**
  * 359 공개 사진(ws-data) — 자리 하나의 고른 결과. id 키 이름은 photoId(C3-OUT-ID 의 타입 id 검사와 섞이지 않게).
- *   speciesCheck(사람 이름)·promptPath·source·author 는 싣지 않는다. aiGenerated 는 「AI 생성 이미지」 표기 대상일 때만 키.
+ *   speciesCheck(사람 이름)·promptPath·source·author 는 싣지 않는다. aiGenerated 는 생성 이미지일 때만 키(화면 표기 없음, Kenny 12/11).
  */
 export interface PublicPhoto {
   photoId: string;
@@ -183,6 +190,20 @@ export interface PublicProduct {
   verdict: 'OK' | 'BELOW_RECOMMENDED';
   reasonCodes: Array<'SPEC_MET' | 'PROFILE_MATCH'>;
   specVerifiedAt: string | null;
+  /** 상품 상세(L7) 판매처 — 운영자 offers 중 지금 보일 링크가 있을 때만(site.ts attachProductOffers). 없으면 키 자체가 없다. */
+  offer?: PublicOffer;
+}
+
+/** 키 이름 price·amount·currency 는 쓰지 않는다(compliance C2-PRICE — 피드 밖 가격 키). */
+export interface PublicOffer {
+  shop: SetShop;
+  url: string;
+  affiliate: boolean;
+  priceKrw: number | null;
+  checkedOn: string | null;
+  stale: boolean;
+  /** 알리 제휴 고지 문안(affiliate 일 때만). */
+  note?: string;
 }
 
 export interface PublicBundle {
@@ -193,6 +214,10 @@ export interface PublicBundle {
   itemIds: string[];
   estimatedRangeText: string | null;
   note: string | null;
+  /** 세트 카드 사진 자리: itemIds 중 첫 사진 있는 품목의 PublicItem.photo(resolvePhoto use=item) 재사용. 없으면 키 없음(맨 뒤). */
+  photo?: PublicPhoto;
+  /** 이 구성안의 세트에 담긴 상품이 1개 이상이면 true(홈 카드가 「채우는 중」 줄을 뺀다). 0 이면 키 없음. */
+  hasItems?: true;
 }
 
 export interface PublicVet {

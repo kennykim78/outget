@@ -12,7 +12,7 @@ import { unsignRaw, photosBeforeRelease } from './fixtures/prerender-seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SEED_DIR = join(here, '..', '..', 'seed');
-const NOW = '2026-11-30'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — S07 미래 날짜 방지. // 팁 references checkedAt(2026-11-22) 이상 · 실서명일(2026-11-16) 이상 — 디스크 verifiedAt S07 방지(옛 값 2026-11-03) // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
+const NOW = '2026-12-14'; // 356: 6종 GENERAL_INFO draftedAt(2026-11-23) 이상 — S07 미래 날짜 방지. // 팁 references checkedAt(2026-11-22) 이상 · 실서명일(2026-11-16) 이상 — 디스크 verifiedAt S07 방지(옛 값 2026-11-03) // 368: 2026-11-25 = 8행 출처 접근일(S07 미래 날짜 방지, 옛 값 2026-11-23).
 
 const loaded = readSeedDirRaw(SEED_DIR);
 /** 디스크 시드 그대로(2026-11-16 확인표 5종 서명 후 — 4 패킷 107행 VERIFIED). */
@@ -58,8 +58,8 @@ const errorRules = (r: ValidateResult): string[] => r.errors.map((i) => i.rule);
 const warnRules = (r: ValidateResult): string[] => r.warnings.map((i) => i.rule);
 
 describe('seed:validate — lint 원시 함수', () => {
-  it('L01 정확 금지어 9개 + 전문가 N명 패턴', () => {
-    for (const t of ['괜찮다', '안전하다', '최저가', '판매순', '베스트', '정확도', '회원가입', '구매']) {
+  it('L01 정확 금지어 8개 + 전문가 N명 패턴', () => {
+    for (const t of ['괜찮다', '안전하다', '최저가', '판매순', '베스트', '정확도', '회원가입']) {
       expect(lintText(`이건 ${t} 문장`).map((h) => h.rule)).toContain('L01');
     }
     expect(lintText('전문가 4명이 봤다').map((h) => h.rule)).toEqual(['L01']);
@@ -223,7 +223,7 @@ const CASES: Case[] = [
   {
     name: 'S07 미래 날짜',
     rule: 'S07',
-    inject: (s) => { ((row(s, 'supplyItems', 'cage').source as Rec[])[0]).accessedAt = '2026-12-01'; },
+    inject: (s) => { ((row(s, 'supplyItems', 'cage').source as Rec[])[0]).accessedAt = '2026-12-15'; },
   },
   { name: 'S08 SupplyItem.priority', rule: 'S08', inject: (s) => { row(s, 'supplyItems', 'cage').priority = 'REQUIRED'; } },
   { name: 'S08 CuratedProduct 가격 키', rule: 'S08', inject: (s) => { row(s, 'curatedProducts', 'cp-001').priceKrw = 1000; } },
