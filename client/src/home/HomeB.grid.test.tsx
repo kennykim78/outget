@@ -47,6 +47,7 @@ function home(f: WsFeedData | undefined) {
   return render(<HomeBFeed page={p} type={golden} onOpenL1={() => {}} onOpenL2={() => {}} onOpenL8={() => {}} />);
 }
 const grid = () => document.querySelector('section[data-ws-section="catalog"]') as HTMLElement;
+const nowFold = () => document.querySelector('section[data-ws-section="now"] > details.ws-fold') as HTMLDetailsElement | null;
 const titles = () => Array.from(grid().querySelectorAll('.ws-feed-title'), (x) => x.textContent);
 
 describe('동물 홈 상품 격자', () => {
@@ -56,6 +57,7 @@ describe('동물 홈 상품 격자', () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(grid()).toBeNull();
+    expect(nowFold()).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -63,6 +65,9 @@ describe('동물 홈 상품 격자', () => {
     home(feed(['cage', 'wheel']));
     await waitFor(() => expect(grid()).not.toBeNull());
     expect(document.querySelector('section.ws-context')?.nextElementSibling).toBe(grid());
+    expect(nowFold()?.open).toBe(false);
+    expect(nowFold()?.querySelectorAll('a.ws-now-link')).toHaveLength(2);
+    expect(nowFold()?.querySelector('.ws-now-cta')).not.toBeNull();
     expect(Array.from(grid().querySelectorAll('button.ws-feed-chip'), (b) => b.textContent)).toEqual([COPY.feed.chipAll, '케이지', '쳇바퀴']);
     expect(titles()).toEqual(['cage-1', 'cage-2', 'wheel-1', 'wheel-2', 'cage-3', 'wheel-3', 'wheel-4', 'wheel-5']);
     expect(grid()).toHaveTextContent(COPY.feed.allTitle);
@@ -86,7 +91,19 @@ describe('동물 홈 상품 격자', () => {
     home(feed(['cage']));
     await waitFor(() => expect(grid()).not.toBeNull());
     expect(grid().textContent).toBe(COPY.feed.homeBelow.replace('{n}', '2'));
+    expect(nowFold()).toBeNull();
     FILES['/hamster/golden/feed/cage.all.json'] = saved;
+  });
+
+  it('격자에 쿠팡 카드가 보일 때만 제휴 알림 true, 내려가면 false', async () => {
+    const seen = vi.fn();
+    const p = pageOf('TYPE', { types: [golden], requirements: reqs }, { typeId: golden.id, path: '/hamster/golden' });
+    p.data.feed = feed(['cage']);
+    const view = render(<HomeBFeed page={p} type={golden} onGridAffiliate={seen} onOpenL1={() => {}} onOpenL2={() => {}} onOpenL8={() => {}} />);
+    expect(seen).not.toHaveBeenCalledWith(true);
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith(true));
+    view.unmount();
+    expect(seen).toHaveBeenLastCalledWith(false);
   });
 
   it('읽기 실패 품목은 그 품목만 버린다', async () => {

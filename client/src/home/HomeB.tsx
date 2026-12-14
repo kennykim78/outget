@@ -200,6 +200,31 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
   const prev = copyAt('rail.prev');
   const next = copyAt('rail.next');
 
+  // 「지금 필요한 것」 본문 — 격자가 보이면 접힘 안, 아니면 구획에 그대로.
+  const gridShown = inGrid.size > 0;
+  const nowBody = (
+    <>
+      {requiredRows.length > 0 ? (
+        <div className="ws-now-lines">
+          <div className="ws-t-body ws-now-line" data-ws-line={answered ? 'pending' : 'all'}>
+            <ul className="ws-now-links" role="list">
+              {requiredRows.map((row) => (
+                <NowLink key={row.requirement.supplyItemId} row={row} state={stateOf(row)} href={itemHref(row)} />
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+      <div className="ws-now-foot">
+        {countLine ? <p className="ws-t-meta ws-muted ws-now-count">{countLine}</p> : null}
+        <button type="button" className="ws-home-link ws-now-cta" data-ws-action="open-checklist" onClick={onOpenL2}>
+          {ctaLabel}
+          <Arrow />
+        </button>
+      </div>
+    </>
+  );
+
   // bundle_viewed{animalTypeId, tier} — 구성안 카드가 절반 이상 보이면 tier 별 1회(PRD US-003, 이벤트 계약 그대로).
   const mainRef = useRef<HTMLElement>(null);
   const viewedTiers = useRef(new Set<string>());
@@ -243,29 +268,25 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
 
       {feedGrid?.node}
 
-      {/* 지금 필요한 것 — 필수 항목 칩 한 줄. 개수 한 줄 + L2 를 여는 텍스트 링크 */}
+      {/* 지금 필요한 것 — 필수 항목 칩 한 줄. 개수 한 줄 + L2 를 여는 텍스트 링크. 「전체 상품」 격자가 보일 때만 접는다(네이티브 details, 기본 닫힘) */}
       <section className="ws-home-sec ws-now" data-ws-section="now" data-ws-answered={answered ? '1' : '0'} aria-labelledby="ws-sec-now-title">
-        <h2 id="ws-sec-now-title" className="ws-visually-hidden">
-          {COPY.homeB.nowTitle}
-        </h2>
-        {requiredRows.length > 0 ? (
-          <div className="ws-now-lines">
-            <div className="ws-t-body ws-now-line" data-ws-line={answered ? 'pending' : 'all'}>
-              <ul className="ws-now-links" role="list">
-                {requiredRows.map((row) => (
-                  <NowLink key={row.requirement.supplyItemId} row={row} state={stateOf(row)} href={itemHref(row)} />
-                ))}
-              </ul>
-            </div>
-          </div>
-        ) : null}
-        <div className="ws-now-foot">
-          {countLine ? <p className="ws-t-meta ws-muted ws-now-count">{countLine}</p> : null}
-          <button type="button" className="ws-home-link ws-now-cta" data-ws-action="open-checklist" onClick={onOpenL2}>
-            {ctaLabel}
-            <Arrow />
-          </button>
-        </div>
+        {gridShown ? (
+          <details className="ws-fold">
+            <summary>
+              <h2 id="ws-sec-now-title" className="ws-t-section ws-home-sec-title">
+                {COPY.homeB.nowTitle}
+              </h2>
+            </summary>
+            {nowBody}
+          </details>
+        ) : (
+          <>
+            <h2 id="ws-sec-now-title" className="ws-visually-hidden">
+              {COPY.homeB.nowTitle}
+            </h2>
+            {nowBody}
+          </>
+        )}
       </section>
 
       {/* 기준에 맞는 준비물 — ws-data 순서 그대로(규격 → 검수 → 선호, 미달 0 · VERIFIED 만 — 불변식 ③·⑦), 0 이면 섹션 없음. 카드 → L7 */}
