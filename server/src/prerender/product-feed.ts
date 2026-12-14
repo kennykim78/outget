@@ -6,13 +6,13 @@
 //     - url = 공급자별 링크 형태(providers.ts FEED_LINK_RE), imageUrl = FEED_IMAGE_HOSTS 정확 일치 https 또는 null.
 //     - generatedAt 은 rows=[] 일 때만 null. 행이 있으면 terms.checkedAt 필수(약관 확인 전 노출 금지)·표시 필드 선언 필수.
 //     - 377 S6: 행이 있으면 api.method·api.sort non-null, 빌드 시 terms.checkedAt 은 90일(TERMS_MAX_AGE_DAYS) 이내.
-//     - 공급자 × (타입·품목)당 FEED_ROW_CAP 행 이하, rank 는 그 안에서 1부터 중복 없음.
+//     - 공급자 × (타입·품목)당 FEED_FILE_ROW_CAP 행 이하, rank 는 그 안에서 1부터 중복 없음.
 //   게이트: production ∧ WS_PRODUCT_FEED=public ∧ origin ∈ WS_AFFILIATE_ORIGINS. 하나라도 거짓 → 꺼짐(파일을 읽지도 않는다).
 //   오류 메시지에 제목·URL 값은 넣지 않는다(위치·규칙만).
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FEED_IMAGE_HOSTS, FEED_LINK_RE } from '../engine/providers.js';
-import { FEED_CLOCK_SKEW_MS, FEED_PROVIDERS, FEED_ROW_CAP, parseFeedInstant, seoulDate, type FeedFile, type FeedProvider, type FeedRowIn } from '../engine/feed-types.js';
+import { FEED_CLOCK_SKEW_MS, FEED_FILE_ROW_CAP, FEED_PROVIDERS, parseFeedInstant, seoulDate, type FeedFile, type FeedProvider, type FeedRowIn } from '../engine/feed-types.js';
 import { FORBIDDEN_KEYS, hasForbiddenKey } from '../engine/ws-wire.js';
 import { hasDuplicateJsonKey } from './affiliate.js';
 
@@ -139,7 +139,7 @@ export function parseProductFeed(json: unknown, expected: FeedProvider, opts: { 
     if (typeof r.animalTypeId !== 'string' || !ID_RE.test(r.animalTypeId)) fail(`${at}.animalTypeId 형식`);
     if (typeof r.supplyItemId !== 'string' || !ID_RE.test(r.supplyItemId)) fail(`${at}.supplyItemId 형식`);
     if (typeof r.keyword !== 'string' || r.keyword === '' || r.keyword !== r.keyword.replace(/\s+/g, ' ').trim()) fail(`${at}.keyword 는 공백 정리된 비지 않은 문자열`);
-    if (typeof r.rank !== 'number' || !Number.isInteger(r.rank) || r.rank < 1 || r.rank > FEED_ROW_CAP) fail(`${at}.rank 는 1~${FEED_ROW_CAP} 정수`);
+    if (typeof r.rank !== 'number' || !Number.isInteger(r.rank) || r.rank < 1 || r.rank > FEED_FILE_ROW_CAP) fail(`${at}.rank 는 1~${FEED_FILE_ROW_CAP} 정수`);
     if (typeof r.title !== 'string' || r.title.trim() === '' || r.title.length > TITLE_MAX || hasControlOrAngle(r.title)) fail(`${at}.title 형식`);
     if (typeof r.url !== 'string' || !FEED_LINK_RE[expected].test(r.url)) fail(`${at}.url 은 ${expected} 상품 링크 형태(https)만`);
     if (r.imageUrl !== null) {
@@ -161,7 +161,7 @@ export function parseProductFeed(json: unknown, expected: FeedProvider, opts: { 
     const ranks = perGroup.get(g) ?? new Set<number>();
     if (ranks.has(r.rank as number)) fail(`${at}.rank 중복(같은 타입·품목)`);
     ranks.add(r.rank as number);
-    if (ranks.size > FEED_ROW_CAP) fail(`${at} 타입·품목당 ${FEED_ROW_CAP}행 초과`);
+    if (ranks.size > FEED_FILE_ROW_CAP) fail(`${at} 타입·품목당 ${FEED_FILE_ROW_CAP}행 초과`);
     perGroup.set(g, ranks);
   });
   return o as unknown as FeedFile;

@@ -98,7 +98,7 @@ describe('parseProductFeed — throw', () => {
     ['비 KRW', ali({}, [row({ price: { amount: 10, currency: 'USD' } })])],
     ['가격 소수', ali({}, [row({ price: { amount: 10.5, currency: 'KRW' } })])],
     ['rank 중복', ali({}, [row(), row({ rank: 1 })])],
-    ['rank 범위', ali({}, [row({ rank: 11 })])],
+    ['rank 범위', ali({}, [row({ rank: 201 })])],
     ['fetchedAt 이 generatedAt+1h 뒤', ali({}, [row({ fetchedAt: '2026-11-23T11:12:04+09:00' })])],
     ['키워드 공백', ali({}, [row({ keyword: ' 골든 ' })])],
     ['제목 꺾쇠', ali({}, [row({ title: '<b>쳇바퀴</b>' })])],
@@ -126,8 +126,8 @@ describe('parseProductFeed — throw', () => {
       expect((e as Error).message).not.toMatch(/secret|쳇바퀴/);
     }
   });
-  it('공급자×타입·품목당 10행 상한', () => {
-    const rows = Array.from({ length: 10 }, (_, i) => row({ rank: i + 1 }));
+  it('파일 상한 200(전체 상품 목록) — 타입·품목당 11행 통과', () => {
+    const rows = Array.from({ length: 11 }, (_, i) => row({ rank: i + 1 }));
     expect(() => parseProductFeed(ali({}, rows), 'ALIEXPRESS')).not.toThrow();
   });
 });

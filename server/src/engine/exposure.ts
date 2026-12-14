@@ -18,7 +18,7 @@ import {
   FEED_AVOID_WORDS,
   FEED_CLOCK_SKEW_MS,
   FEED_TITLE_DENY,
-  compareFeedRows,
+  compareFeedRows, FEED_PROVIDER_ORDER,
   feedFreshAt,
   feedStage,
   feedTitleHasPriceOrDate,
@@ -279,9 +279,9 @@ function hitsAvoidWord(avoid: string | null, stripped: string): boolean {
   return false;
 }
 
-/** minSpec·recommendedSpec 의 not_in 값에 대응하는 긍정어가 제목에 있으면 true(「소나무 베딩」). */
-function hitsNotInWord(r: ResolvedRequirement, title: string): boolean {
-  for (const rs of [r.minSpec, r.recommendedSpec]) {
+/** 규칙 집합(기본 minSpec·recommendedSpec)의 not_in 값에 대응하는 긍정어가 제목에 있으면 true(「소나무 베딩」). */
+function hitsNotInWord(r: ResolvedRequirement, title: string, ruleSets: readonly ResolvedRequirement['minSpec'][] = [r.minSpec, r.recommendedSpec]): boolean {
+  for (const rs of ruleSets) {
     for (const rule of Array.isArray(rs?.rules) ? rs.rules : []) {
       if (rule?.op !== 'not_in' || !Array.isArray(rule.value)) continue;
       for (const v of rule.value) {
@@ -294,9 +294,59 @@ function hitsNotInWord(r: ResolvedRequirement, title: string): boolean {
 }
 
 /**
- * 「많이 찾는 상품」 피드 노출 결정 — 피드는 여기 한 곳에서만 고른다(불변식 3·5·7, D-1~D-7). 순수·결정론, 입력 불변.
+ * 연락처·URL(불변식 3·7 개정 12/14) — 상품명에 전화번호·메신저·URL·이메일이 있으면 두 선택기 모두 그 행을 버린다.
+ *   치수(100x50x50cm)·소수(1.5kg)는 걸리지 않는다. 메신저 이름은 공백을 지운 문자열에서도 본다(「카 톡」).
+ */
+const FEED_CONTACT_RE =
+  /https?\s*:|\/\/[a-z0-9]|www\s*\.|@[a-z0-9-]+\.[a-z]{2,}|(?<![a-z0-9-])[a-z0-9-]+\.(?:com|net|org|kr|cn|shop|store|io|me|ru|ly|co)(?![a-z0-9])|(?<![\d.])01[016789][\s.()-]{0,3}\d{3,4}[\s.-]{0,3}\d{4}(?!\d)|(?<![\d.])0(?:2|[3-6][1-5]|70|50\d)\s?[.)-]\s?\d{3,4}\s?[.-]\s?\d{4}(?!\d)|\+\s?\d{1,3}(?:[\s.()-]{0,2}\d){7,}/i;
+const FEED_MESSENGER_RE = /whats\.?app|kakaotalk|telegram|wechat|왓츠앱|왓츠업|왓챕|카톡|카카오톡|텔레그램|위챗/i;
+
+export function feedTitleHasContact(title: string): boolean {
+  const { spaced, stripped } = feedNorm(title);
+  return FEED_CONTACT_RE.test(spaced) || FEED_MESSENGER_RE.test(stripped);
+}
+
+/**
+ * 피드 공통 관문(selectFeedRows·selectFeedCatalog) — 타입·요구사항 노출 ∧ strict 체인(398: GENERAL_INFO 0, 불변식 7)
+ *   ∧ FOOD·HEALTH 아님 ∧ 신선도 nofeed 아님. 하나라도 어기면 null.
+ */
+function feedGate(cat: EngineCatalog, animalTypeId: string, supplyItemId: string, rows: readonly FeedRowIn[], opts: FeedSelectOptions) {
+  const day = asOfDay(opts.asOf);
+  if (!animalTypeOk(cat, animalTypeId, day)) return null;
+  const at = cat.animalTypes.get(animalTypeId);
+  const r = resolveRequirement(cat, animalTypeId, supplyItemId);
+  if (!at || !r || !requirementOk(cat, r, day)) return null;
+  if (!strictChainOk(r, day)) return null; // 398: GENERAL_INFO 체인에 연결된 상품은 노출하지 않는다(불변식 7)
+  if (FEED_EXCLUDED_CATEGORIES.includes(r.item.category)) return null;
+  // 373 D4: 단계 기준 = generatedAt·행 fetchedAt 중 가장 오래된 값(feedFreshAt — buildFeedOutputs manifest 와 같은 값). D3: 미래 → nofeed.
+  const stage = feedStage(opts.buildAtMs, feedFreshAt(opts.generatedAt, rows));
+  if (stage === 'nofeed') return null;
+  const minRules = Array.isArray(r.minSpec?.rules) ? r.minSpec.rules : [];
+  return { r, showPrice: stage === 'full', minRules, needKeys: [...referencedSpecKeys(r.minSpec)], keyword: buildSearchKeyword(at, r) };
+}
+
+export type FeedDropReason = 'KEYWORD' | 'TITLE_TYPE' | 'CONTACT' | 'BANNED' | 'PRICE_DATE' | 'FETCHED_AT' | 'MEDICAL' | 'AVOID';
+
+/** 행 내용 공통 제외(두 선택기 공용) — 걸린 이유, 없으면 null. 타입·품목 일치는 호출부가 먼저 본다. */
+function feedRowDrop(gate: { r: ResolvedRequirement; keyword: string }, row: FeedRowIn, opts: FeedSelectOptions): FeedDropReason | null {
+  if (row.keyword !== gate.keyword) return 'KEYWORD';
+  if (typeof row.title !== 'string') return 'TITLE_TYPE';
+  const { spaced, stripped } = feedNorm(row.title);
+  if (feedTitleHasContact(row.title)) return 'CONTACT';
+  if (opts.isTitleBanned(row.title)) return 'BANNED';
+  if (feedTitleHasPriceOrDate(row.title)) return 'PRICE_DATE'; // 373 D2: 제목 안 가격·날짜(noprice 변형에도 남는다) → 싣지 않음
+  const fAt = parseFeedInstant(row.fetchedAt);
+  if (fAt === null || fAt > opts.buildAtMs + FEED_CLOCK_SKEW_MS) return 'FETCHED_AT'; // 373 D3: 형식 밖·미래 fetchedAt
+  if (FEED_TITLE_DENY.test(spaced) || FEED_TITLE_DENY.test(stripped)) return 'MEDICAL';
+  if (hitsAvoidWord(gate.r.avoid, stripped)) return 'AVOID';
+  return null;
+}
+
+/**
+ * 「많이 찾는 상품」 피드 노출 결정 — 추천 영역(L4·홈 레일·세트·구매 목록)의 피드 행은 여기 한 곳에서만 고른다(불변식 3·5·7, D-1~D-7).
+ *   순수·결정론, 입력 불변. 판정 무관 「전체 상품」 목록은 selectFeedCatalog(별도 — 이 결과와 섞지 않는다).
  *   null(블록 없음): 타입·요구사항 비노출 ∨ GENERAL_INFO 체인 ∨ 품목 FOOD·HEALTH ∨ generatedAt 없음·168h 초과.
- *   행 버림(개작 0): 타입·품목 불일치 ∨ keyword ≠ buildSearchKeyword ∨ 금지어(주입) ∨ 제목 가격·날짜(373 D2) ∨ 형식 밖·미래 fetchedAt(D3)
+ *   행 버림(개작 0): 타입·품목 불일치 ∨ keyword ≠ buildSearchKeyword ∨ 연락처·URL ∨ 금지어(주입) ∨ 제목 가격·날짜(373 D2) ∨ 형식 밖·미래 fetchedAt(D3)
  *     ∨ 의료 효능어 ∨ avoid·not_in 사전어. 단계 기준 시각 = feedFreshAt(generatedAt, rows)(D4 — 가장 오래된 fetchedAt 쪽).
  *   minSpec 규칙 0 → CHECK_NEEDED(모든 행). 규칙 ≥1 → 제목에서 minSpec 이 참조하는 키 전부(규칙·when)를 범위 안 값으로
  *     읽어야 하고 MIN 판정 OK 여야 남는다(못 읽으면 버림, D-1). 권장 판정으로 verdict(OK/BELOW_RECOMMENDED).
@@ -310,34 +360,16 @@ export function selectFeedRows(
   rows: readonly FeedRowIn[],
   opts: FeedSelectOptions,
 ): FeedSelection | null {
-  const day = asOfDay(opts.asOf);
-  if (!animalTypeOk(cat, animalTypeId, day)) return null;
-  const at = cat.animalTypes.get(animalTypeId);
-  const r = resolveRequirement(cat, animalTypeId, supplyItemId);
-  if (!at || !r || !requirementOk(cat, r, day)) return null;
-  if (!strictChainOk(r, day)) return null; // 398: GENERAL_INFO 체인에 연결된 상품은 노출하지 않는다(불변식 7)
-  if (FEED_EXCLUDED_CATEGORIES.includes(r.item.category)) return null;
-  // 373 D4: 단계 기준 = generatedAt·행 fetchedAt 중 가장 오래된 값(feedFreshAt — buildFeedOutputs manifest 와 같은 값). D3: 미래 → nofeed.
-  const stage = feedStage(opts.buildAtMs, feedFreshAt(opts.generatedAt, rows));
-  if (stage === 'nofeed') return null;
-  const showPrice = stage === 'full';
-  const minRules = Array.isArray(r.minSpec?.rules) ? r.minSpec.rules : [];
-  const ruled = minRules.length > 0;
+  const gate = feedGate(cat, animalTypeId, supplyItemId, rows, opts);
+  if (gate === null) return null;
+  const { r, showPrice, needKeys } = gate;
+  const ruled = gate.minRules.length > 0;
   const badge: FeedBadge = ruled ? 'LISTED_PASS' : 'CHECK_NEEDED';
-  const needKeys = [...referencedSpecKeys(r.minSpec)];
-  const keyword = buildSearchKeyword(at, r);
 
   const out: SelectedFeedRow[] = [];
   for (const row of rows) {
-    if (!row || row.animalTypeId !== animalTypeId || row.supplyItemId !== supplyItemId || row.keyword !== keyword) continue;
-    if (typeof row.title !== 'string') continue;
-    const { spaced, stripped } = feedNorm(row.title);
-    if (opts.isTitleBanned(row.title)) continue;
-    if (feedTitleHasPriceOrDate(row.title)) continue; // 373 D2: 제목 안 가격·날짜(noprice 변형에도 남는다) → 싣지 않음
-    const fAt = parseFeedInstant(row.fetchedAt);
-    if (fAt === null || fAt > opts.buildAtMs + FEED_CLOCK_SKEW_MS) continue; // 373 D3: 형식 밖·미래 fetchedAt 행 버림
-    if (FEED_TITLE_DENY.test(spaced) || FEED_TITLE_DENY.test(stripped)) continue;
-    if (hitsAvoidWord(r.avoid, stripped) || hitsNotInWord(r, row.title)) continue;
+    if (!row || row.animalTypeId !== animalTypeId || row.supplyItemId !== supplyItemId) continue;
+    if (feedRowDrop(gate, row, opts) !== null || hitsNotInWord(r, row.title)) continue;
     let verdict: SelectedFeedRow['verdict'] = null;
     let specValues: Record<string, SpecValue> | null = null;
     if (ruled) {
@@ -363,6 +395,86 @@ export function selectFeedRows(
   }
   out.sort(compareFeedRows);
   return { badge, generalInfo: false, showPrice, rows: out };
+}
+
+/** 「전체 상품」 목록의 표기 값 분류(판정 배지 아님). MET 충족 · PARTIAL 일부 · UNKNOWN 미확인 · BELOW 미달 확실. */
+export type FeedFit = 'MET' | 'PARTIAL' | 'UNKNOWN' | 'BELOW';
+const FIT_ORDER: Readonly<Record<FeedFit, number>> = Object.freeze({ MET: 0, PARTIAL: 1, UNKNOWN: 2, BELOW: 3 });
+
+/** 전체 목록 행 — verdict 가 없어 SelectedFeedRow(추천·세트 입력)에 대입할 수 없다. */
+export interface FeedCatalogRow {
+  provider: FeedProvider;
+  rank: number;
+  title: string;
+  url: string;
+  imageUrl: string | null;
+  price: FeedPrice | null;
+  fetchedAt: string;
+  fit: FeedFit;
+}
+
+export interface FeedCatalog {
+  showPrice: boolean;
+  rows: FeedCatalogRow[];
+  /** 이 타입·품목 행 중 제외된 수(사유별) — 생성 스크립트 보고용. */
+  dropped: Partial<Record<FeedDropReason, number>>;
+}
+
+/**
+ * 표기 값 분류. BELOW = minSpec not_in 긍정어 ∨ (파싱 성공 ∧ MIN 평가 미달)만 — recommendedSpec 은 미달 근거가 아니다.
+ *   MET = selectFeedRows 가 규칙 있는 품목에서 남기는 조건과 같다. 규칙 0·파싱 불가·규칙 키를 하나도 못 읽음 → UNKNOWN.
+ */
+function feedFit(r: ResolvedRequirement, minRules: ResolvedRequirement['minSpec']['rules'], needKeys: readonly string[], title: string): FeedFit {
+  if (hitsNotInWord(r, title, [r.minSpec])) return 'BELOW';
+  if (minRules.length === 0) return 'UNKNOWN';
+  const parsed = parseTitleSpec(r.supplyItemId, title);
+  if (parsed === null) return 'UNKNOWN';
+  const min = evaluateRuleSet(r.item.specSchema, r.minSpec, parsed, 'MIN').verdict;
+  if (min === 'BELOW_MIN') return 'BELOW';
+  const has = (k: string): boolean => readSpecValue(r.item.specSchema, parsed, k).ok;
+  if (min === 'OK' && needKeys.every(has) && !hitsNotInWord(r, title, [r.recommendedSpec])) return 'MET';
+  return minRules.some((rule) => has(rule.key)) ? 'PARTIAL' : 'UNKNOWN';
+}
+
+/**
+ * 「전체 상품」 목록(불변식 3·7 개정 12/14) — 그 타입·품목의 피드 행을 판정과 무관하게 모두, 충족 > 일부 > 미확인 > 미달 순.
+ *   추천 영역·세트·구매 목록·홈 레일은 이 함수를 쓰지 않는다. 관문(체인 VERIFIED·유효·FOOD·HEALTH 제외·신선도)과
+ *   내용 제외(연락처·URL·금지어·가격/날짜 제목·의료 효능어·avoid 사전어)는 selectFeedRows 와 같다. 행 수 상한 없음.
+ *   같은 등급 안 정렬은 공급자 고정순 → rank(가격 비입력).
+ */
+export function selectFeedCatalog(
+  cat: EngineCatalog,
+  animalTypeId: string,
+  supplyItemId: string,
+  rows: readonly FeedRowIn[],
+  opts: FeedSelectOptions,
+): FeedCatalog | null {
+  const gate = feedGate(cat, animalTypeId, supplyItemId, rows, opts);
+  if (gate === null) return null;
+  const out: FeedCatalogRow[] = [];
+  const dropped: FeedCatalog['dropped'] = {};
+  for (const row of rows) {
+    if (!row || row.animalTypeId !== animalTypeId || row.supplyItemId !== supplyItemId) continue;
+    const why = feedRowDrop(gate, row, opts);
+    if (why !== null) {
+      dropped[why] = (dropped[why] ?? 0) + 1;
+      continue;
+    }
+    out.push({
+      provider: row.provider,
+      rank: row.rank,
+      title: row.title,
+      url: row.url,
+      imageUrl: row.imageUrl,
+      price: gate.showPrice && row.price ? { amount: row.price.amount, currency: 'KRW' } : null,
+      fetchedAt: row.fetchedAt,
+      fit: feedFit(gate.r, gate.minRules, gate.needKeys, row.title),
+    });
+  }
+  out.sort(
+    (a, b) => FIT_ORDER[a.fit] - FIT_ORDER[b.fit] || FEED_PROVIDER_ORDER.indexOf(a.provider) - FEED_PROVIDER_ORDER.indexOf(b.provider) || a.rank - b.rank,
+  );
+  return { showPrice: gate.showPrice, rows: out, dropped };
 }
 
 /** 후기 레코드 자체: APPROVED ∧ verifiedUsage(불변식 7). 공개 노출 판정은 isTestimonialPublic(동물 타입까지). */

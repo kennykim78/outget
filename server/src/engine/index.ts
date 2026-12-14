@@ -52,11 +52,17 @@ export {
   orderExposableProducts,
   FEED_EXCLUDED_CATEGORIES,
   selectFeedRows,
+  selectFeedCatalog,
+  feedTitleHasContact,
 } from './exposure.js';
 export type {
   BudgetTipForExposure,
   CcLicenseRef,
   ExposableProduct,
+  FeedCatalog,
+  FeedCatalogRow,
+  FeedDropReason,
+  FeedFit,
   FeedSelectOptions,
   FeedSelection,
   ProductForExposure,
