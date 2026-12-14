@@ -283,7 +283,9 @@ export const WS_DATA_FEED_KEY = 'feed';
 
 /**
  * 362 N9 ws-data data.feed(C1 ③ 「홈 레일 최소 필드만」). 라우트당 증가 ≤ FEED_WS_DATA_MAX_BYTES(1.5KB) — 넘으면 레일 카드를 뒤에서부터 덜어 낸다(결정론).
+ *   items·all 은 자르지 않는다(둘만으로 넘으면 빌드 실패) — 잘린 목록은 「목록 없음」이라는 거짓 정보가 된다.
  *   items: 이 페이지에서 피드 JSON 이 있는 품목 id(요구사항 순서). 레이어 L4 는 여기 있는 품목만 feedJsonPath(slug, item, stage) 를 읽는다(그 밖 fetch 0).
+ *   all: 「전체 상품」 파일({item}.all(.noprice).json)이 있는 품목 id(요구사항 순서). items 가 비어도 있을 수 있다(추천 0 종). 화면 배선 전 — 읽는 곳 없음.
  *   rail: 홈 B 「기준에 맞는 준비물」 레일 뒤에 붙는 피드 카드(D-2 LISTED_PASS ∧ 비 GENERAL_INFO, 품목당 1장). GENERAL_INFO 종 = [].
  *   stage 'noprice' 면 priceCheckedOn·rail[].price 키 자체가 없다.
  *   freshMs: 신선도 기준 시각(epoch ms, feedFreshAt — manifest.generatedAt 과 같은 시각). 클라가 자기 시계로 단계를 다시 잰다(377 S1, feedDataAt).
@@ -294,6 +296,7 @@ export interface WsFeedData {
   freshMs: number;
   priceCheckedOn?: string;
   items: string[];
+  all: string[];
   rail: PublicFeedRailCard[];
 }
 

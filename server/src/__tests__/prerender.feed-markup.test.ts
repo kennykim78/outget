@@ -161,7 +161,7 @@ describe('N9 L4 블록(full)', () => {
     const p = on.feedPages.find((x) => x.file === 'supplies/wheel/hamster-golden/index.feed.html');
     const typeFeed = on.feedPages.find((x) => x.route.path === '/hamster/golden' && x.stage === 'full')!.data.data.feed!;
     const items = typeFeed.items.filter((id) => p?.data.data.requirements.some((r) => r.supplyItemId === id));
-    expect(p?.data.data.feed).toEqual({ v: 1, stage: 'full', freshMs: Date.UTC(2026, 10, 23, 0, 12, 0), priceCheckedOn: '2026-11-23', items, rail: [] });
+    expect(p?.data.data.feed).toEqual({ v: 1, stage: 'full', freshMs: Date.UTC(2026, 10, 23, 0, 12, 0), priceCheckedOn: '2026-11-23', items, all: expect.any(Array), rail: [] });
     expect(feedSection(p?.html ?? '')).toContain('<li class="ws-feed-row"');
   });
 });

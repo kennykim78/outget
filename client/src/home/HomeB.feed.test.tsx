@@ -40,12 +40,14 @@ function page(feed: WsFeedData | undefined, products = [product('p1', 'wheel', '
 }
 
 const FRESH = Date.UTC(2026, 10, 23, 0, 12, 0);
-const FULL = (rail: PublicFeedRailCard[]): WsFeedData => ({ v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: rail.map((c) => c.supplyItemId), rail });
+const FULL = (rail: PublicFeedRailCard[]): WsFeedData => ({ v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: rail.map((c) => c.supplyItemId), all: rail.map((c) => c.supplyItemId), rail });
 const NOPRICE = (rail: PublicFeedRailCard[]): WsFeedData => ({
   v: 1,
   stage: 'noprice',
   freshMs: FRESH,
   items: rail.map((c) => c.supplyItemId),
+
+  all: rail.map((c) => c.supplyItemId),
   rail: rail.map(({ price: _p, ...c }) => (void _p, c)),
 });
 
@@ -114,7 +116,7 @@ describe('362 N10 홈 B 피드 카드', () => {
 
   it('요구사항 밖·FOOD/HEALTH·알리 카드는 그리지 않는다 — 남는 카드 0 이면 lead·고지 0', () => {
     const rail = [card('ghost'), card('pellet'), card('wheel', { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_abcd1' })];
-    render(<App page={page({ v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: [], rail })} captured={NO_CAPTURE} />);
+    render(<App page={page({ v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: [], all: [], rail })} captured={NO_CAPTURE} />);
     const s = sec() as HTMLElement;
     expect(s.querySelectorAll('li.ws-feed-card')).toHaveLength(0);
     expect(mall()).toBeNull();

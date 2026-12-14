@@ -64,18 +64,23 @@ function isSpecValues(v: unknown): boolean {
 const CARD_KEYS = ['supplyItemId', 'provider', 'title', 'url', 'imageUrl', 'verdict', 'specValues'] as const;
 const CARD_KEYS_PRICE = ['supplyItemId', 'provider', 'title', 'url', 'imageUrl', 'price', 'verdict', 'specValues'] as const;
 
+/** 품목 id 목록(items·all) — 배열 · 상한 · SEG_RE · 중복 0. */
+function isItemIds(v: unknown): v is string[] {
+  if (!Array.isArray(v) || v.length > MAX_ITEMS) return false;
+  if (!v.every((x) => typeof x === 'string' && SEG_RE.test(x))) return false;
+  return new Set(v).size === v.length;
+}
+
 /** ws-data data.feed 형태 검사. stage=noprice 면 priceCheckedOn·price 키가 있으면 거부. */
 export function isWsFeedData(v: unknown): v is WsFeedData {
   if (!isRecord(v) || v.v !== 1) return false;
   const full = v.stage === 'full';
   if (!full && v.stage !== 'noprice') return false;
-  if (!exactKeys(v, full ? ['v', 'stage', 'freshMs', 'priceCheckedOn', 'items', 'rail'] : ['v', 'stage', 'freshMs', 'items', 'rail'])) return false;
+  if (!exactKeys(v, full ? ['v', 'stage', 'freshMs', 'priceCheckedOn', 'items', 'all', 'rail'] : ['v', 'stage', 'freshMs', 'items', 'all', 'rail'])) return false;
   if (!Number.isSafeInteger(v.freshMs) || (v.freshMs as number) <= 0) return false;
   if (full && feedCheckedParts(v.priceCheckedOn) === null) return false;
   const items = v.items;
-  if (!Array.isArray(items) || items.length > MAX_ITEMS) return false;
-  if (!items.every((x) => typeof x === 'string' && SEG_RE.test(x))) return false;
-  if (new Set(items).size !== items.length) return false;
+  if (!isItemIds(items) || !isItemIds(v.all)) return false;
   const rail = v.rail;
   if (!Array.isArray(rail) || rail.length > items.length) return false;
   const seen = new Set<string>();

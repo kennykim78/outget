@@ -4,8 +4,8 @@ import { feedCheckedParts, feedJsonFile, feedJsonPath, feedVariantFile, isFeedIm
 
 const card = { supplyItemId: 'wheel', provider: 'COUPANG', title: '햄스터 쳇바퀴 30cm', url: 'https://link.coupang.com/a/Abcd12', imageUrl: null, verdict: 'OK', specValues: { diameterCm: 30, surface: 'SOLID' } };
 const FRESH = Date.UTC(2026, 10, 23, 0, 12, 0);
-const full = () => ({ v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: ['wheel', 'hideout'], rail: [{ ...card, price: { amount: 12900, currency: 'KRW' } }] });
-const noprice = () => ({ v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], rail: [{ ...card }] });
+const full = () => ({ v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: ['wheel', 'hideout'], all: ['wheel', 'hideout'], rail: [{ ...card, price: { amount: 12900, currency: 'KRW' } }] });
+const noprice = () => ({ v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], all: ['wheel'], rail: [{ ...card }] });
 
 describe('isWsFeedData', () => {
   it('377 S1: freshMs(양의 안전 정수) 필수', () => {
@@ -17,7 +17,7 @@ describe('isWsFeedData', () => {
   it('정상 full·noprice·레일 0 통과', () => {
     expect(isWsFeedData(full())).toBe(true);
     expect(isWsFeedData(noprice())).toBe(true);
-    expect(isWsFeedData({ v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], rail: [] })).toBe(true);
+    expect(isWsFeedData({ v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], all: ['wheel'], rail: [] })).toBe(true);
     const nullPrice = full();
     nullPrice.rail[0].price = null as never;
     expect(isWsFeedData(nullPrice)).toBe(true);
@@ -45,6 +45,16 @@ describe('isWsFeedData', () => {
     ['specValues 객체 값', (f) => ({ ...f, rail: [{ ...f.rail[0], specValues: { a: {} } }] })],
   ];
   for (const [name, mk] of bad) it(`거부: ${name}`, () => expect(isWsFeedData(mk(full()))).toBe(false));
+
+  it('all: 필수 · items 가 비어도 통과 · 형식 밖·중복·65개 거부', () => {
+    expect(isWsFeedData({ v: 1, stage: 'noprice', freshMs: FRESH, items: [], all: ['wheel'], rail: [] })).toBe(true);
+    const { all: _a, ...rest } = noprice();
+    void _a;
+    expect(isWsFeedData(rest)).toBe(false);
+    for (const all of [null, 'wheel', ['../x'], ['wheel', 'wheel'], [1], Array.from({ length: 65 }, (_, i) => `i${i}`)]) {
+      expect(isWsFeedData({ ...noprice(), all }), JSON.stringify(all).slice(0, 40)).toBe(false);
+    }
+  });
 
   it('noprice 에 확인일·price 키가 있으면 거부', () => {
     expect(isWsFeedData({ ...noprice(), priceCheckedOn: '2026-11-23' })).toBe(false);
@@ -102,7 +112,7 @@ describe('feedDataAt', () => {
   });
 
   it('noprice 문서는 full 로 올라가지 않는다 · 미래 freshMs(시계 오차 초과)·없는 피드 = 없음', () => {
-    const np = { v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], rail: [] } as WsFeedData;
+    const np = { v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], all: ['wheel'], rail: [] } as WsFeedData;
     expect(feedDataAt(np, FRESH)).toBe(np);
     expect(feedDataAt(doc, FRESH - 5 * 60_000)).toBe(doc);
     expect(feedDataAt(doc, FRESH - 5 * 60_000 - 1)).toBeUndefined();

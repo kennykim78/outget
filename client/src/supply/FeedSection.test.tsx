@@ -37,8 +37,8 @@ function wheel(over: Partial<PublicRequirement> = {}): PublicRequirement {
 }
 
 const FRESH = Date.UTC(2026, 10, 23, 0, 12, 0);
-const FULL: WsFeedData = { v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: ['wheel'], rail: [] };
-const NOPRICE: WsFeedData = { v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], rail: [] };
+const FULL: WsFeedData = { v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: ['wheel'], all: ['wheel'], rail: [] };
+const NOPRICE: WsFeedData = { v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], all: ['wheel'], rail: [] };
 
 function rowFull(n: number, over: Record<string, unknown> = {}) {
   return {
@@ -122,6 +122,13 @@ describe('362 N10 feedBlock 순수 규칙', () => {
       const r = wheel({ item: { ...wheel().item, category: category as PublicRequirement['item']['category'] } });
       expect(feedPathFor(pageWith(FULL, r), golden, r)).toBeNull();
     }
+  });
+
+  it('추천 0 + 전체 ≥1(items·rail 빈 배열, all 만) → 경로 null · 피드 고지 0(화면 배선 전)', () => {
+    const page = pageWith({ ...FULL, items: [], all: ['wheel'] });
+    expect(feedPathFor(page, golden, wheel())).toBeNull();
+    expect(feedFooterOn(page, null)).toBe(false);
+    expect(feedFooterOn(page, { kind: 'L4', props: { typeId: golden.id, itemId: 'wheel' } })).toBe(false);
   });
 
   it('경로는 같은 오리진 상대 경로뿐(단계별 파일)', () => {

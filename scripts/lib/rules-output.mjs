@@ -233,9 +233,14 @@ function checkWsData(d, rel, line, ex, add) {
       // 362 N16: FOOD/HEALTH 품목 피드 0(불변식 ⑤ — 엔진 FEED_EXCLUDED_CATEGORIES). ex 에 집합이 없으면 fail-closed.
       const feedBad = (it) => !(ex.feedExcludedItems instanceof Set) || ex.feedExcludedItems.has(it);
       const foodHealth = (w) => add('C11-FEED-OUT', 'FAIL', rel, line, `ws-data ${w} — FOOD/HEALTH 품목 피드 0`);
-      for (const it of arr.items) {
-        if (!ex.ids.supplyItems.has(it)) bad(`data.feed.items ${L(it)}`);
-        if (feedBad(it)) foodHealth(`data.feed.items ${L(it)}`);
+      // 전체 상품 목록 id(data.feed.all)도 items 와 같은 노출·FOOD/HEALTH·GI 검사를 받는다.
+      if (arr.all !== undefined && !Array.isArray(arr.all)) bad('data.feed 형식');
+      const idLists = [['items', arr.items], ['all', Array.isArray(arr.all) ? arr.all : []]];
+      for (const [name, list] of idLists) {
+        for (const it of list) {
+          if (!ex.ids.supplyItems.has(it)) bad(`data.feed.${name} ${L(it)}`);
+          if (feedBad(it)) foodHealth(`data.feed.${name} ${L(it)}`);
+        }
       }
       for (const c of arr.rail) if (isObj(c) && feedBad(c.supplyItemId)) foodHealth(`data.feed.rail ${L(c.supplyItemId)}`);
       // 398 GI: 라우트 타입 문맥(route.typeId ∪ layer.typeId)의 품목·레일 쌍은 체인 전 행 VERIFIED ∧ 유효(ex.feedStrictPairs)만 — GENERAL_INFO 체인 피드 0.
@@ -246,7 +251,7 @@ function checkWsData(d, rel, line, ex, add) {
           if (tids.length === 0) add('C11-FEED-OUT', 'FAIL', rel, line, `ws-data ${w} ${L(it)} — 라우트 타입 문맥 없음(GENERAL_INFO 체인 판정 불가)`);
           else for (const tid of tids) if (!strict.has(`${tid}|${it}`)) add('C11-FEED-OUT', 'FAIL', rel, line, `ws-data ${w} ${pairLabel(tid, it)} — 체인이 전부 VERIFIED 가 아님(GENERAL_INFO 체인 피드 0)`);
         };
-        for (const it of arr.items) giBad(it, 'data.feed.items');
+        for (const [name, list] of idLists) for (const it of list) giBad(it, `data.feed.${name}`);
         for (const c of arr.rail) giBad(isObj(c) ? c.supplyItemId : undefined, 'data.feed.rail');
       }
       for (const c of arr.rail) {
