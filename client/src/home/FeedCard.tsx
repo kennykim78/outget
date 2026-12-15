@@ -137,17 +137,31 @@ export interface FeedCardProps {
   checkedLine: string | null;
   specLine: string | null;
   fallbackPhoto: PublicPhoto | undefined;
+  /** 「규격 미확인」 카드(값을 다 못 읽은 행) — 통과 배지·규격 줄 대신 미확인 배지와 안내. */
+  unknown?: boolean;
 }
 
 /** 홈 B 레일 피드 카드(§2.2) — 품목명 → 상품명 → 규격 줄 → 배지(LISTED_PASS 만) → 가격·확인일(full) → 제휴 표시 → 몰 버튼. */
-export default function FeedCard({ provider = 'COUPANG', supplyItemId, itemName, title, url, imageUrl, priceAmount, checkedLine, specLine, fallbackPhoto }: FeedCardProps) {
+export default function FeedCard({ provider = 'COUPANG', supplyItemId, itemName, title, url, imageUrl, priceAmount, checkedLine, specLine, fallbackPhoto, unknown = false }: FeedCardProps) {
   return (
     <li className="ws-feed-card" data-ws-item={supplyItemId} data-ws-merchant={provider}>
       <FeedThumb imageUrl={imageUrl} fallback={fallbackPhoto} />
       <p className="ws-t-label ws-muted ws-feed-item">{itemName}</p>
       <p className="ws-t-cta ws-feed-title">{title}</p>
-      <SpecLine line={specLine} />
-      <FeedBadge kind="LISTED_PASS" />
+      {unknown ? (
+        <>
+          <span className="ws-t-label ws-feed-badge ws-feed-badge--check">
+            <Glyph kind="check" />
+            {COPY.feed.badgeUnknown}
+          </span>
+          <p className="ws-t-meta ws-muted ws-feed-unknown">{COPY.feed.unknownNote}</p>
+        </>
+      ) : (
+        <>
+          <SpecLine line={specLine} />
+          <FeedBadge kind="LISTED_PASS" />
+        </>
+      )}
       {priceAmount !== null && checkedLine !== null ? (
         <>
           <p className="ws-t-meta ws-feed-price">

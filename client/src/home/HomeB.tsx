@@ -344,6 +344,7 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
                 checkedLine={feedChecked}
                 specLine={specLine(r.item.specSchema, c.specValues) || null}
                 fallbackPhoto={r.photo}
+                unknown={c.verdict === null}
               />
             );
           })}

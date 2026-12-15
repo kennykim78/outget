@@ -28,7 +28,7 @@ import {
   type PageContext,
   type RenderedPage,
 } from './common.js';
-import { badge as feedBadge } from './feed.js';
+import { badge as feedBadge, unknownBadge } from './feed.js';
 import { ALI_NOTE_MARK, NEW_WINDOW, SET_AFF_NOTE_ID, aliNoteLine, goLink, openerLink, priceLine, shopName } from './offer.js';
 import { feedNoteId } from './feed.js';
 import { vetSearchUrl } from './misc.js';
@@ -72,7 +72,9 @@ function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where
     img,
     `<p class="ws-set-name">${title}${p.fixture ? ` <span class="ws-t-label ws-set-fixture">${h(COPY.set.fixtureChip)}</span>` : ''}</p>`,
     specText ? `<p class="ws-t-meta ws-spec">${h(specText)}</p>` : '',
-    `<p class="ws-set-badge">${p.badge === 'MEETS_MIN' ? meetsBadge() : feedBadge('LISTED_PASS')}</p>`,
+    p.badge === 'LISTED_UNKNOWN'
+      ? `<div class="ws-set-badge">${unknownBadge().join('')}</div>`
+      : `<p class="ws-set-badge">${p.badge === 'MEETS_MIN' ? meetsBadge() : feedBadge('LISTED_PASS')}</p>`,
     priceLine(p, listPage),
     goLink(p, where, aliNote, p.productId ?? ''),
   ]

@@ -53,6 +53,7 @@ export {
   FEED_EXCLUDED_CATEGORIES,
   selectFeedRows,
   selectFeedCatalog,
+  selectFeedUnknown,
   feedTitleHasContact,
 } from './exposure.js';
 export type {

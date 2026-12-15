@@ -119,3 +119,15 @@ describe('feedDataAt', () => {
     expect(feedDataAt(undefined, FRESH)).toBeUndefined();
   });
 });
+
+describe('isWsFeedData — 미확인 레일 카드', () => {
+  const unknown = { ...card, supplyItemId: 'cage', verdict: null, specValues: {} };
+  const data = (rail: unknown[]) => ({ v: 1, stage: 'noprice', freshMs: FRESH, items: ['wheel'], all: ['wheel', 'cage'], rail });
+  it('verdict null ∧ specValues {} 는 전체 목록(all)에만 있는 품목도 통과', () => {
+    expect(isWsFeedData(data([card, unknown]))).toBe(true);
+  });
+  it('verdict null 인데 규격 값이 있거나, 통과 카드 품목이 items 밖이면 거부', () => {
+    expect(isWsFeedData(data([{ ...unknown, specValues: { diameterCm: 30 } }]))).toBe(false);
+    expect(isWsFeedData(data([{ ...card, supplyItemId: 'cage' }]))).toBe(false);
+  });
+});

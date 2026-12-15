@@ -164,3 +164,15 @@ describe('362 N10 홈 B 피드 카드', () => {
     expect(document.querySelectorAll('#ws-aff-feed-home')).toHaveLength(1);
   });
 });
+
+describe('미확인 추천 카드(불변식 3 개정 12/15)', () => {
+  it('verdict null 카드: 「규격 미확인」+안내 한 줄, 통과 배지·규격 줄 0', () => {
+    render(<App page={page(FULL([card('cage', { verdict: null }), card('wheel')]))} captured={NO_CAPTURE} />);
+    const li = mall()?.querySelector('li.ws-feed-card[data-ws-item="cage"]') as HTMLElement;
+    expect(li.querySelector('.ws-feed-badge--check')).toHaveTextContent('규격 미확인');
+    expect(li.querySelector('.ws-feed-unknown')).toHaveTextContent('몰에서 규격을 확인해 주세요');
+    expect(li.querySelector('.ws-feed-badge--listed')).toBeNull();
+    expect(li.querySelector('.ws-feed-spec')).toBeNull();
+    expect(mall()?.querySelector('li.ws-feed-card[data-ws-item="wheel"] .ws-feed-badge--listed')).not.toBeNull();
+  });
+});

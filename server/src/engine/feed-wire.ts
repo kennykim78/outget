@@ -89,19 +89,22 @@ export function isWsFeedData(v: unknown): v is WsFeedData {
   const aliOnly = v.aliOnly;
   if (aliOnly !== undefined && !(isItemIds(aliOnly) && aliOnly.length > 0 && isItemIds(ali) && aliOnly.every((x) => ali.includes(x)))) return false;
   const rail = v.rail;
-  if (!Array.isArray(rail) || rail.length > items.length) return false;
+  if (!Array.isArray(rail) || rail.length > known.size) return false;
   const seen = new Set<string>();
   for (const c of rail as unknown[]) {
     if (!isRecord(c) || !exactKeys(c, full ? CARD_KEYS_PRICE : CARD_KEYS)) return false;
-    if (typeof c.supplyItemId !== 'string' || !items.includes(c.supplyItemId) || seen.has(c.supplyItemId)) return false;
+    if (typeof c.supplyItemId !== 'string' || !known.has(c.supplyItemId) || seen.has(c.supplyItemId)) return false;
     seen.add(c.supplyItemId);
     if (!isProvider(c.provider)) return false;
     if (typeof c.title !== 'string' || c.title.trim() === '') return false;
     if (!isFeedLink(c.provider, c.url)) return false;
     if (c.imageUrl !== null && !isFeedImageUrl(c.provider, c.imageUrl)) return false;
     if (full && !isPrice(c.price)) return false;
-    if (!RAIL_VERDICTS.includes(c.verdict as string)) return false;
     if (!isSpecValues(c.specValues)) return false;
+    // 「규격 미확인」 카드(verdict null)는 규격 값이 없어야 한다. 통과 카드는 추천 블록(items) 품목만.
+    if (c.verdict === null) {
+      if (Object.keys(c.specValues as object).length > 0) return false;
+    } else if (!RAIL_VERDICTS.includes(c.verdict as string) || !items.includes(c.supplyItemId)) return false;
   }
   return true;
 }

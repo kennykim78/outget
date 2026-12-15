@@ -2670,6 +2670,9 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     );
     const listed = node('span', 'ws-t-label ws-feed-badge ws-feed-badge--listed', '표기 규격 통과');
     const check = node('span', 'ws-t-label ws-feed-badge ws-feed-badge--check', [node('span', 'ws-glyph', '△', { 'data-ws-glyph': 'check', 'aria-hidden': 'true' })], {}, '', '규격 확인 필요');
+    // 「미확인」 추천(12/15): 홈 몰 카드에만. 배지 뒤 안내 한 줄이 반드시 따른다.
+    const unknown = node('span', 'ws-t-label ws-feed-badge ws-feed-badge--check', [node('span', 'ws-glyph', '△', { 'data-ws-glyph': 'check', 'aria-hidden': 'true' })], {}, '', '규격 미확인');
+    const unknownNote = node('p', 'ws-t-meta ws-muted ws-feed-unknown', '몰에서 규격을 확인해 주세요');
     const aff = node('span', 'ws-t-label ws-muted ws-feed-aff', '제휴 링크', { 'data-ws-aff': 'card' });
     const titleNode = node('p', 'ws-t-cta ws-feed-title', /^[\s\S]*\S[\s\S]*$/);
     const spec = optional(node('p', 'ws-t-meta ws-feed-spec', /^표기 · .+$/));
@@ -2682,10 +2685,11 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
       }, FEED_GO_TEXT[provider]);
     const l4Body = (item, badge, provider) => node('div', 'ws-feed-body', [titleNode, ...(badge === listed ? [spec] : []), node('p', 'ws-feed-meta', [badge, aff]),
       ...(variant === 'full' ? [optional(node('p', 'ws-t-meta ws-feed-price', [amount, node('span', 'ws-muted', /^ · (?:[1-9]|1[0-2])월 (?:[1-9]|[12]\d|3[01])일 확인 · 몰에서 달라질 수 있어요$/)]))] : []), button(false, item, provider)]);
+    const mallRow = (item, provider, spec_) => node('li', 'ws-feed-card', [photo, node('p', 'ws-t-label ws-muted ws-feed-item', /^\S[\s\S]*$/), titleNode, ...spec_,
+      ...(variant === 'full' ? [{ optionalGroup: [node('p', 'ws-t-meta ws-feed-price', [amount]), node('p', 'ws-t-meta ws-muted ws-feed-checked', checked)] }] : []), aff, button(true, item, provider)],
+    { 'data-ws-item': /^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'data-ws-merchant': provider });
     const rowFor = (mall, item, provider) => mall
-      ? node('li', 'ws-feed-card', [photo, node('p', 'ws-t-label ws-muted ws-feed-item', /^\S[\s\S]*$/), titleNode, spec, listed,
-        ...(variant === 'full' ? [{ optionalGroup: [node('p', 'ws-t-meta ws-feed-price', [amount]), node('p', 'ws-t-meta ws-muted ws-feed-checked', checked)] }] : []), aff, button(true, item, provider)],
-      { 'data-ws-item': /^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'data-ws-merchant': provider })
+      ? either(mallRow(item, provider, [spec, listed]), mallRow(item, provider, [unknown, unknownNote]))
       : node('li', 'ws-feed-row', [photo, either(l4Body(item, listed, provider), l4Body(item, check, provider))], { 'data-ws-merchant': provider });
     const rowSchema = (mall, item) => either(rowFor(mall, item, 'COUPANG'), rowFor(mall, item, 'ALIEXPRESS'));
     // 고지는 공급자별 0~1(쿠팡 → 알리 순) — 행 링크가 자기 공급자 고지를 가리키는지는 위 링크 검사가 본다.
@@ -2743,11 +2747,13 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
         if (title === null && classesOf(els[j]).includes('ws-feed-title')) title = textOf(j);
         if (matches(j, listed)) badge = 'LISTED_PASS';
         else if (matches(j, check)) badge = 'CHECK_NEEDED';
+        else if (isMallSec(surface) && matches(j, unknown)) badge = 'UNKNOWN';
       }
       if (isMallSec(surface)) {
         const item = els[i].attrs['data-ws-item'];
-        const hit = badge === 'LISTED_PASS' && links.length === 1 && railRows.some((c) => c.supplyItemId === item && c.url === links[0] && typeof c.title === 'string' && c.title.trim() === title
-          && ['OK', 'BELOW_RECOMMENDED'].includes(c.verdict));
+        const verdictOk = (v) => (badge === 'LISTED_PASS' ? ['OK', 'BELOW_RECOMMENDED'].includes(v) : badge === 'UNKNOWN' && v === null);
+        const hit = links.length === 1 && railRows.some((c) => c.supplyItemId === item && c.url === links[0] && typeof c.title === 'string' && c.title.trim() === title
+          && verdictOk(c.verdict));
         if (!classesOf(els[i]).includes('ws-feed-card') || !hit) out(i, `몰 레일 카드(${L(String(item))})가 ws-data data.feed.rail 의 품목·URL·제목과 일치하지 않는다(li.ws-feed-card·링크 1개)`);
       } else if (sink && variant !== null) {
         sink.feedRows.push({ rel, line: lineOf(els[i].start), typeId: wsTypeId, supplyItemId: secItems.get(surface) ?? null, stage: variant, links, title, badge });

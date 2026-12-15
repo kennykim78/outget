@@ -24,7 +24,7 @@ import {
   feedTitleHasPriceOrDate,
   parseFeedInstant,
   type FeedBadge, type FeedPrice, type FeedProvider, type FeedRowIn } from './feed-types.js';
-import { parseTitleSpec, titleEnumPattern } from './title-spec.js';
+import { parseTitleSpec, titleEnumPattern, unknownTitleRejected } from './title-spec.js';
 import { evaluateRuleSet, readSpecValue, referencedSpecKeys } from './rules.js';
 import { buildSearchKeyword } from './search-keyword.js';
 import type {
@@ -324,7 +324,7 @@ function feedGate(cat: EngineCatalog, animalTypeId: string, supplyItemId: string
   const stage = feedStage(opts.buildAtMs, feedFreshAt(opts.generatedAt, rows));
   if (stage === 'nofeed') return null;
   const minRules = Array.isArray(r.minSpec?.rules) ? r.minSpec.rules : [];
-  return { r, showPrice: stage === 'full', minRules, needKeys: [...referencedSpecKeys(r.minSpec)], keyword: buildSearchKeyword(at, r) };
+  return { r, group: at.group, showPrice: stage === 'full', minRules, needKeys: [...referencedSpecKeys(r.minSpec)], keyword: buildSearchKeyword(at, r) };
 }
 
 export type FeedDropReason = 'KEYWORD' | 'TITLE_TYPE' | 'CONTACT' | 'BANNED' | 'PRICE_DATE' | 'FETCHED_AT' | 'MEDICAL' | 'AVOID';
@@ -397,6 +397,47 @@ export function selectFeedRows(
   }
   out.sort(compareFeedRows);
   return { badge, generalInfo: false, showPrice, rows: out };
+}
+
+/**
+ * 「미확인」 추천(불변식 3 개정 12/15) — 규칙 ≥1 품목에서 필요한 값을 다 읽지 못한 행. 통과가 아니다(verdict·specValues null).
+ *   관문·내용 제외는 selectFeedRows 와 같고, 읽은 값·낱말이 하나라도 기준에 걸리거나 그 품목 상품이 아니면 뺀다(unknownTitleRejected).
+ *   쓰는 곳은 홈 레일·세트·구매 목록의 빈자리뿐이며, 그 품목에 「표기 규격 통과」 행이 있으면 호출부가 쓰지 않는다. 규칙 0 → null.
+ */
+export function selectFeedUnknown(
+  cat: EngineCatalog,
+  animalTypeId: string,
+  supplyItemId: string,
+  rows: readonly FeedRowIn[],
+  opts: FeedSelectOptions,
+): FeedSelection | null {
+  const gate = feedGate(cat, animalTypeId, supplyItemId, rows, opts);
+  if (gate === null || gate.minRules.length === 0) return null;
+  const { r, showPrice, needKeys } = gate;
+  const out: SelectedFeedRow[] = [];
+  for (const row of rows) {
+    if (!row || row.animalTypeId !== animalTypeId || row.supplyItemId !== supplyItemId) continue;
+    if (feedRowDrop(gate, row, opts) !== null || hitsNotInWord(r, row.title)) continue;
+    const parsed = parseTitleSpec(supplyItemId, row.title);
+    if (parsed !== null) {
+      if (needKeys.every((k) => readSpecValue(r.item.specSchema, parsed, k).ok)) continue; // 다 읽힌 행은 통과 아니면 제외
+      if (evaluateRuleSet(r.item.specSchema, r.minSpec, parsed, 'MIN').verdict === 'BELOW_MIN') continue;
+    }
+    if (unknownTitleRejected(supplyItemId, gate.group, gate.minRules, row.title)) continue;
+    out.push({
+      provider: row.provider,
+      rank: row.rank,
+      title: row.title,
+      url: row.url,
+      imageUrl: row.imageUrl,
+      price: showPrice && row.price ? { amount: row.price.amount, currency: 'KRW' } : null,
+      fetchedAt: row.fetchedAt,
+      verdict: null,
+      specValues: null,
+    });
+  }
+  out.sort(compareFeedRows);
+  return { badge: 'CHECK_NEEDED', generalInfo: false, showPrice, rows: out };
 }
 
 /** 「전체 상품」 목록의 표기 값 분류(판정 배지 아님). MET 충족 · PARTIAL 일부 · UNKNOWN 미확인 · BELOW 미달 확실. */

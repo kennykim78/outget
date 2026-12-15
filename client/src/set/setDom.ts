@@ -50,13 +50,14 @@ function productOf(row: Element, scope: Element): SetProductView | null {
   const shop = go?.getAttribute('data-ws-shop') ?? null;
   const priceEl = scope.querySelector('.ws-set-price[data-ws-price]');
   const amount = priceEl ? Number(priceEl.getAttribute('data-ws-price')) : NaN;
+  const unknown = source === 'FEED' && scope.querySelector('.ws-feed-unknown') !== null;
   return {
     source,
     productId: null,
     provider: null,
     title: scope.querySelector('.ws-set-title')?.textContent ?? '',
-    badge: source === 'FEED' ? 'LISTED_PASS' : 'MEETS_MIN',
-    verdict: 'OK',
+    badge: unknown ? 'LISTED_UNKNOWN' : source === 'FEED' ? 'LISTED_PASS' : 'MEETS_MIN',
+    verdict: unknown ? null : 'OK',
     specValues: {},
     imageUrl: null,
     link: go && isShop(shop) ? { shop, url: go.getAttribute('href') ?? '', affiliate: (go.getAttribute('rel') ?? '').split(/\s+/).includes('sponsored') } : null,

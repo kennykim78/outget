@@ -120,6 +120,14 @@ export function feedLinksOn(feed: PageFeed | undefined, l4ItemId?: string, provi
 /** 홈 레일 고지 id(페이지당 1개). */
 export const FEED_HOME_NOTE_ID = 'ws-aff-feed-home';
 
+/** 「규격 미확인」 배지(△ check 스타일 재사용) + 안내 한 줄. */
+export function unknownBadge(): string[] {
+  return [
+    `<span class="ws-t-label ws-feed-badge ws-feed-badge--check">${glyphSpan('check')}${h(COPY.feed.badgeUnknown)}</span>`,
+    `<p class="ws-t-meta ws-muted ws-feed-unknown">${h(COPY.feed.unknownNote)}</p>`,
+  ];
+}
+
 /** 홈 B 레일 피드 카드(§2.2) — 품목명 → 상품명 → 규격 줄 → 배지 → 가격·확인일(full) → 제휴 표시 → 몰 버튼. */
 export function feedRailCard(t: TypeModel, c: PublicFeedRailCard, feed: PageFeed): string {
   const provider = feedProvider(c.provider, `${t.id}/${c.supplyItemId} 레일`);
@@ -137,8 +145,7 @@ export function feedRailCard(t: TypeModel, c: PublicFeedRailCard, feed: PageFeed
     thumb(c.imageUrl, r.pub.photo),
     `<p class="ws-t-label ws-muted ws-feed-item">${h(r.item.name)}</p>`,
     `<p class="ws-t-cta ws-feed-title">${h(c.title)}</p>`,
-    specText(r, c.specValues),
-    badge('LISTED_PASS'),
+    ...(c.verdict === null ? unknownBadge() : [specText(r, c.specValues), badge('LISTED_PASS')]),
     ...price,
     affLabel,
     goButton(provider, c.url, FEED_HOME_NOTE_ID, true),

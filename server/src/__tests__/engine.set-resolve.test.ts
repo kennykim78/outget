@@ -540,3 +540,30 @@ describe('setPicksAt — 런타임 강등(feedDataAt 와 같은 기준)', () => 
     expect(setPicksAt(plain, GEN_MS + 1000 * H)).toBe(plain);
   });
 });
+
+describe('resolveSetPicks — 「미확인」 빈자리 채움(불변식 3 개정 12/15)', () => {
+  const unknown = row('wheel', '햄스터 쳇바퀴');
+  const pass = row('wheel', '햄스터 쳇바퀴 26cm 통면');
+  const bad = row('wheel', '햄스터 쳇바퀴 메쉬');
+  const view = (rows: FeedRowIn[], over: Partial<ResolveSetPicksInput> = {}) =>
+    itemOf(resolveSetPicks(cat, input({ feed: { rows, generatedAt: GEN, fixture: false }, products: [], ...over }))!, 'wheel');
+
+  it('통과 행도 운영자 상품도 없는 빈자리 → 미확인 행(badge LISTED_UNKNOWN·판정 null·qty 1·이유 없음)', () => {
+    const it0 = view([bad, unknown]);
+    expect(it0.picked).toMatchObject({ source: 'FEED', badge: 'LISTED_UNKNOWN', verdict: null, title: unknown.title, price: null });
+    expect(it0.picked!.specValues).toEqual({});
+    expect(it0).toMatchObject({ qty: 1, reason: null, candidateFeedCount: 0 });
+  });
+
+  it('통과 행이 있으면 채우지 않고, 걸리는 행만 있으면 빈자리, 운영자 상품이 있으면 채우지 않는다', () => {
+    expect(view([unknown, pass]).picked).toBeNull();
+    expect(view([bad]).picked).toBeNull();
+    expect(view([unknown], { products: products() }).picked).toBeNull();
+  });
+
+  it('미확인 행을 고른 픽은 통과 행이 없을 때만 살아난다', () => {
+    const picks = [pick('wheel', { kind: 'FEED', provider: 'COUPANG', productId: feedRowPickKey(unknown.url)! }, { qty: 2 })];
+    expect(view([unknown], { picks, products: products() })).toMatchObject({ qty: 2, picked: { badge: 'LISTED_UNKNOWN' } });
+    expect(view([unknown, pass], { picks }).picked).toBeNull();
+  });
+});

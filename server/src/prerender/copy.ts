@@ -426,6 +426,9 @@ export const COPY = deepFreeze({
     homeLead: sent('몰 가격은 확인한 날 기준이에요. 몰에서 달라질 수 있어요.'),
     badgeListed: '표기 규격 통과',
     badgeCheck: '규격 확인 필요',
+    /** 「미확인」 추천 카드(불변식 3 개정 12/15) — 통과·충족이라고 부르지 않는다. */
+    badgeUnknown: '규격 미확인',
+    unknownNote: '몰에서 규격을 확인해 주세요',
     specPrefix: '표기',
     priceChecked: '{M}월 {D}일 확인',
     priceMayDiffer: sent('몰에서 달라질 수 있어요'),

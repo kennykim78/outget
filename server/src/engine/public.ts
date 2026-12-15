@@ -392,7 +392,8 @@ export interface PublicFeedRailCard {
   url: string;
   imageUrl: string | null;
   price?: { amount: number; currency: 'KRW' } | null;
-  verdict: 'OK' | 'BELOW_RECOMMENDED';
+  /** null = 「규격 미확인」 카드(불변식 3 개정 12/15 — 통과 행이 없는 품목). 이때 specValues 는 {}. */
+  verdict: 'OK' | 'BELOW_RECOMMENDED' | null;
   specValues: Record<string, SpecValue>;
 }
 
