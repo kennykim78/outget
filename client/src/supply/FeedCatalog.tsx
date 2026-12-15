@@ -7,7 +7,7 @@ import { COPY } from '@ws/copy';
 import { feedPriceText, shortFeedTitle, type PublicFeedCatalog, type PublicFeedCatalogRow, type PublicRequirement } from '@ws/engine';
 import { FeedNote, FeedThumb, feedCheckedLine, feedNoteId } from '../home/FeedCard';
 import StateBlock from '../ui/StateBlock';
-import { feedGoLabel, feedLinkProps, type FeedProvider } from './feedLink';
+import { feedGoLabel, feedLinkProps, providerNoteId } from './feedLink';
 
 export const CATALOG_PAGE = 8;
 
@@ -27,7 +27,7 @@ export function showMore(e: MouseEvent<HTMLButtonElement>, grow: () => void): vo
   list?.children[at]?.querySelector('a')?.focus();
 }
 
-export const catalogNoteId = (base: string, provider: FeedProvider): string => (provider === 'COUPANG' ? base : `${base}-ali`);
+export const catalogNoteId = providerNoteId;
 
 /** 격자용 제목 — 짧은 표시형이 원문을 줄였으면 말줄임표를 붙인다. */
 export function catalogTitle(title: string, itemId: string): string {

@@ -131,6 +131,14 @@ const COUPANG_SEARCH_BASE = 'https://www.coupang.com/np/search?q=';
 const COUPANG_SEARCH_RE = /^https:\/\/www\.coupang\.com\/np\/search\?q=[^&#\s]*$/;
 /** 쿠팡 파트너스 권장 고지 원문(111 §0 — 한 글자도 바꾸지 않는다). 프리렌더 COPY.affiliate.coupang 과 바이트 일치해야 한다. */
 export const COUPANG_DISCLOSURE = '이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+/** 알리 제휴 고지 원문(Kenny 12/15 확정). 프리렌더 COPY.affiliate.aliexpress · affiliate-shops.json ALIEXPRESS disclosure.ko 와 바이트 일치. */
+export const ALI_DISCLOSURE = '알리익스프레스 제휴 링크예요. 구매가 이루어지면 위드스몰이 수수료를 받아요.';
+/** 공급자별 고지·버튼 문구 — 알리 링크에 쿠팡 고지(또는 반대)는 FAIL. */
+const DISCLOSURE_OF = Object.freeze({ COUPANG: COUPANG_DISCLOSURE, ALIEXPRESS: ALI_DISCLOSURE });
+const FEED_GO_TEXT = Object.freeze({ COUPANG: '쿠팡에서 보기', ALIEXPRESS: '알리에서 보기' });
+const feedProviderOf = (href) => (FEED_LINK_RES.COUPANG.test(href) ? 'COUPANG' : FEED_LINK_RES.ALIEXPRESS.test(href) ? 'ALIEXPRESS' : null);
+const providerNoteId = (base, provider) => (provider === 'ALIEXPRESS' ? `${base}-ali` : base);
+const isAliShopNote = (e) => e.attrs['data-ws-aff'] === 'note-shop' && e.attrs['data-ws-shop-note'] === 'ALIEXPRESS';
 /** 제휴 링크를 정적 HTML 에 둘 수 있는 레이어(111 §② — L5 정적은 링크 0). */
 const AFF_LAYERS = new Set(['L4', 'L7']);
 const MAP_TOP_KEYS = ['v', 'provider', 'subId', 'source', 'generatedAt', 'entries'];
@@ -2352,17 +2360,22 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     return blocks.get(s);
   };
   const affLinks = [];
-  const feedLinks = []; // 362 N12: 피드 컨테이너 안 쿠팡 상품 링크(FEED_LINK_RES.COUPANG)
+  const feedLinks = []; // 362 N12: 피드 컨테이너 안 상품 링크(쿠팡·알리 — FEED_LINK_RES)
+  const aliLinks = []; // 피드 컨테이너 밖 알리 제휴 링크(세트·구매 목록·상품 상세 — 링크 옆 알리 고지 필수)
   for (let i = 0; i < n; i++) {
     const e = els[i];
     if (e.name !== 'a' || e.attrs.href === undefined) continue;
     if (feedUp[i] >= 0) {
       const href = e.attrs.href;
-      if (FEED_LINK_RES.COUPANG.test(href)) feedLinks.push(i);
-      else if (/aliexpress/i.test(normalizeHostText(decodeEntities(href)))) fail(lineOf(e.start), '피드 알리 링크 — 알리 고지 문안 Kenny 결정 전(364 §9 K2), 노출 0');
-      else fail(lineOf(e.start), `피드 블록 안 링크는 쿠팡 상품 링크(${AFF_PREFIX}<code>) 만: ${L(href.slice(0, 60))}`);
+      const provider = feedProviderOf(href);
+      if (provider === null) fail(lineOf(e.start), `피드 블록 안 링크는 쿠팡(${AFF_PREFIX}<code>)·알리 제휴 상품 링크만: ${L(href.slice(0, 60))}`);
+      else {
+        if (e.attrs['data-ws-merchant'] !== provider) fail(lineOf(e.start), `피드 링크 data-ws-merchant 가 링크 공급자(${provider})와 다르다`);
+        feedLinks.push(i);
+      }
       continue;
     }
+    if (FEED_LINK_RES.ALIEXPRESS.test(e.attrs.href)) aliLinks.push(i);
     const k = coupangKind(e.attrs.href);
     if (k === 'bad') fail(lineOf(e.start), `쿠팡 링크는 검색 결과 페이지(${COUPANG_SEARCH_BASE}…) 또는 ${AFF_PREFIX}<code> 만: ${L(e.attrs.href.slice(0, 60))}`);
     if (k === 'aff') affLinks.push(i);
@@ -2377,16 +2390,18 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
   // 제휴 호스트 출현 = 유효 제휴 a href 수(그 밖 위치의 출현은 FAIL — 텍스트·속성·스크립트 속 숨은 링크)
   // 362 N12: ws-data data.feed.rail[].url 은 같은 href 의 피드 카드 a 가 있을 때만 허용 출현(하이드레이션 데이터 = 마크업).
   const feedHrefs = new Set(feedLinks.map((i) => els[i].attrs.href));
+  const coupangFeedLinks = feedLinks.filter((i) => feedProviderOf(els[i].attrs.href) === 'COUPANG');
+  const hasAli = aliLinks.length > 0 || coupangFeedLinks.length < feedLinks.length;
   let wsFeedUrls = 0;
   for (const c of wsFeed && Array.isArray(wsFeed.rail) ? wsFeed.rail : []) {
     if (!isObj(c) || typeof c.url !== 'string') continue;
-    if (feedHrefs.has(c.url)) wsFeedUrls++;
+    if (feedHrefs.has(c.url)) wsFeedUrls += FEED_LINK_RES.COUPANG.test(c.url) ? 1 : 0;
     else fail(null, 'ws-data data.feed.rail 카드 url 에 같은 href 의 피드 카드 링크가 없다(하이드레이션 데이터 ≠ 마크업)');
   }
-  const allowed = affLinks.length + feedLinks.length + wsFeedUrls;
+  const allowed = affLinks.length + coupangFeedLinks.length + wsFeedUrls;
   const occurrences = affHostCount(normalizeHostText(decodeEntities(html)));
   if (occurrences > allowed) fail(null, `제휴 호스트가 <a href="${AFF_PREFIX}<code>"> 밖에 ${occurrences - allowed}회`);
-  if (dev && (affLinks.length > 0 || feedLinks.length > 0 || occurrences > 0)) fail(null, '개발 빌드(manifest.mode=development)에 제휴 링크(게이트 꺼짐이어야 한다)');
+  if (dev && (affLinks.length > 0 || feedLinks.length > 0 || aliLinks.length > 0 || occurrences > 0)) fail(null, '개발 빌드(manifest.mode=development)에 제휴 링크(게이트 꺼짐이어야 한다)');
 
   // 클라이언트 쪽 경유 이동(meta refresh) 0 — 제휴는 검색 결과 페이지 링크 직접
   for (const e of els) if (e.name === 'meta' && (e.attrs['http-equiv'] ?? '').trim().toLowerCase() === 'refresh') fail(lineOf(e.start), '<meta http-equiv="refresh"> 금지(경유 이동 0)');
@@ -2402,11 +2417,11 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     return out.join('|');
   };
   const usedNotes = new Set();
-  const noteCheck = (ni, kind) => {
+  const noteCheck = (ni, kind, provider = 'COUPANG') => {
     const ne = els[ni];
     usedNotes.add(ni);
     if (ne.name !== 'p') fail(lineOf(ne.start), `고지 ${kind} 는 <p>`);
-    if (noteText(html, ne) !== COUPANG_DISCLOSURE) fail(lineOf(ne.start), `고지 ${kind} 문구가 쿠팡 권장 원문과 바이트 불일치(자식 태그 0)`);
+    if (noteText(html, ne) !== DISCLOSURE_OF[provider]) fail(lineOf(ne.start), `고지 ${kind} 문구가 ${provider === 'COUPANG' ? '쿠팡 권장 원문' : '알리 고지 원문'}과 바이트 불일치(자식 태그 0)`);
     if (!noteClassOk(ne)) fail(lineOf(ne.start), `고지 ${kind} class 는 ws-t-meta·ws-aff-note 만(ws-aff-note 필수 — 다른 클래스로 숨김·축소 금지)`);
     if (ne.attrs.style !== undefined) fail(lineOf(ne.start), `고지 ${kind} 에 인라인 style 금지(111 §0 마크업 고정 — 축소·숨김 통로)`);
     if (hiddenUp[ni]) fail(lineOf(ne.start), `고지 ${kind} 가 숨김·접힘·툴팁(자신 또는 조상)`);
@@ -2522,7 +2537,7 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
         if (e.name === 'li' && cls.includes('ws-feed-card') && !railItems.has(e.attrs['data-ws-item'])) out(i, `몰 카드 품목 ${L(String(e.attrs['data-ws-item']))} 이 ws-data data.feed.rail 에 없다`);
         if (feedUp[i] >= 0 && isFeedSec(feedUp[i]) && FEED_NOTE_ID_RE.test(e.attrs.id ?? '')) {
           notedSecs.add(feedUp[i]);
-          const item = e.attrs.id.replace(FEED_NOTE_ID_RE, '');
+          const item = e.attrs.id.replace(FEED_NOTE_ID_RE, '').replace(/-ali$/, '');
           secItems.set(feedUp[i], item);
           if (!l4Items.has(item)) out(i, `피드 블록 품목 ${L(item)} 이 ws-data data.feed.items 에 없다`);
         }
@@ -2655,35 +2670,41 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     );
     const listed = node('span', 'ws-t-label ws-feed-badge ws-feed-badge--listed', '표기 규격 통과');
     const check = node('span', 'ws-t-label ws-feed-badge ws-feed-badge--check', [node('span', 'ws-glyph', '△', { 'data-ws-glyph': 'check', 'aria-hidden': 'true' })], {}, '', '규격 확인 필요');
+    // 「미확인」 추천(12/15): 홈 몰 카드에만. 배지 뒤 안내 한 줄이 반드시 따른다.
+    const unknown = node('span', 'ws-t-label ws-feed-badge ws-feed-badge--check', [node('span', 'ws-glyph', '△', { 'data-ws-glyph': 'check', 'aria-hidden': 'true' })], {}, '', '규격 미확인');
+    const unknownNote = node('p', 'ws-t-meta ws-muted ws-feed-unknown', '몰에서 규격을 확인해 주세요');
     const aff = node('span', 'ws-t-label ws-muted ws-feed-aff', '제휴 링크', { 'data-ws-aff': 'card' });
     const titleNode = node('p', 'ws-t-cta ws-feed-title', /^[\s\S]*\S[\s\S]*$/);
     const spec = optional(node('p', 'ws-t-meta ws-feed-spec', /^표기 · .+$/));
     const amount = node('span', 'ws-feed-amount', /^\d[\d,]*원$/);
     const checked = /^(?:[1-9]|1[0-2])월 (?:[1-9]|[12]\d|3[01])일 확인$/;
-    const button = (mall, item) => node('a', `ws-btn ws-btn--outline ws-feed-go${mall ? ' ws-feed-go--compact' : ''}`,
+    const button = (mall, item, provider) => node('a', `ws-btn ws-btn--outline ws-feed-go${mall ? ' ws-feed-go--compact' : ''}`,
       [node('span', 'ws-visually-hidden', ' (새 창)')], {
-        href: FEED_LINK_RES.COUPANG, target: '_blank', rel: 'sponsored nofollow noopener noreferrer',
-        'aria-describedby': mall ? 'ws-aff-feed-home' : `ws-aff-feed-${item}`, 'data-ws-merchant': 'COUPANG',
-      }, '쿠팡에서 보기');
-    const l4Body = (item, badge) => node('div', 'ws-feed-body', [titleNode, ...(badge === listed ? [spec] : []), node('p', 'ws-feed-meta', [badge, aff]),
-      ...(variant === 'full' ? [optional(node('p', 'ws-t-meta ws-feed-price', [amount, node('span', 'ws-muted', /^ · (?:[1-9]|1[0-2])월 (?:[1-9]|[12]\d|3[01])일 확인 · 몰에서 달라질 수 있어요$/)]))] : []), button(false, item)]);
-    const rowSchema = (mall, item) => mall
-      ? node('li', 'ws-feed-card', [photo, node('p', 'ws-t-label ws-muted ws-feed-item', /^\S[\s\S]*$/), titleNode, spec, listed,
-        ...(variant === 'full' ? [{ optionalGroup: [node('p', 'ws-t-meta ws-feed-price', [amount]), node('p', 'ws-t-meta ws-muted ws-feed-checked', checked)] }] : []), aff, button(true, item)],
-      { 'data-ws-item': /^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'data-ws-merchant': 'COUPANG' })
-      : node('li', 'ws-feed-row', [photo, either(l4Body(item, listed), l4Body(item, check))], { 'data-ws-merchant': 'COUPANG' });
-    const note = (id) => node('p', 'ws-t-meta ws-aff-note', COUPANG_DISCLOSURE, { id, 'data-ws-aff': 'note-feed' });
+        href: FEED_LINK_RES[provider], target: '_blank', rel: 'sponsored nofollow noopener noreferrer',
+        'aria-describedby': providerNoteId(mall ? 'ws-aff-feed-home' : `ws-aff-feed-${item}`, provider), 'data-ws-merchant': provider,
+      }, FEED_GO_TEXT[provider]);
+    const l4Body = (item, badge, provider) => node('div', 'ws-feed-body', [titleNode, ...(badge === listed ? [spec] : []), node('p', 'ws-feed-meta', [badge, aff]),
+      ...(variant === 'full' ? [optional(node('p', 'ws-t-meta ws-feed-price', [amount, node('span', 'ws-muted', /^ · (?:[1-9]|1[0-2])월 (?:[1-9]|[12]\d|3[01])일 확인 · 몰에서 달라질 수 있어요$/)]))] : []), button(false, item, provider)]);
+    const mallRow = (item, provider, spec_) => node('li', 'ws-feed-card', [photo, node('p', 'ws-t-label ws-muted ws-feed-item', /^\S[\s\S]*$/), titleNode, ...spec_,
+      ...(variant === 'full' ? [{ optionalGroup: [node('p', 'ws-t-meta ws-feed-price', [amount]), node('p', 'ws-t-meta ws-muted ws-feed-checked', checked)] }] : []), aff, button(true, item, provider)],
+    { 'data-ws-item': /^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'data-ws-merchant': provider });
+    const rowFor = (mall, item, provider) => mall
+      ? either(mallRow(item, provider, [spec, listed]), mallRow(item, provider, [unknown, unknownNote]))
+      : node('li', 'ws-feed-row', [photo, either(l4Body(item, listed, provider), l4Body(item, check, provider))], { 'data-ws-merchant': provider });
+    const rowSchema = (mall, item) => either(rowFor(mall, item, 'COUPANG'), rowFor(mall, item, 'ALIEXPRESS'));
+    // 고지는 공급자별 0~1(쿠팡 → 알리 순) — 행 링크가 자기 공급자 고지를 가리키는지는 위 링크 검사가 본다.
+    const notes = (base) => Object.keys(DISCLOSURE_OF).map((p) => optional(node('p', 'ws-t-meta ws-aff-note', DISCLOSURE_OF[p], { id: providerNoteId(base, p), 'data-ws-aff': 'note-feed' })));
     const surfaceSchema = (mall, item) => mall
       ? node('section', 'ws-rail-section ws-rail-section--product ws-home-sec ws-mall-sec', [
         node('div', 'ws-rail-head', [node('div', 'ws-rail-heading ws-home-sec-head', [
           node('h2', 'ws-t-display ws-home-sec-title', '몰에 올라온 상품', { id: 'ws-sec-mall-title' }),
-          ...(variant === 'full' ? [node('p', 'ws-t-body ws-muted ws-home-sec-lead', '몰 가격은 확인한 날 기준이에요. 몰에서 달라질 수 있어요.')] : []), note('ws-aff-feed-home'),
+          ...(variant === 'full' ? [node('p', 'ws-t-body ws-muted ws-home-sec-lead', '몰 가격은 확인한 날 기준이에요. 몰에서 달라질 수 있어요.')] : []), ...notes('ws-aff-feed-home'),
         ]), node('div', 'ws-rail-tools')]),
         node('ul', 'ws-rail ws-products', [{ repeat: rowSchema(true, item) }], { role: 'list', tabindex: '0', 'aria-labelledby': 'ws-sec-mall-title' }),
       ], { 'data-ws-section': 'mall', 'aria-labelledby': 'ws-sec-mall-title' })
       : node('section', 'ws-supply-part ws-feed', [
         node('h3', 'ws-t-label ws-supply-head', popularOk ? /^(?:몰 검색 결과|많이 찾는 상품)$/ : '몰 검색 결과', { id: 'ws-feed-title' }),
-        node('p', 'ws-t-meta ws-muted ws-feed-sub', '쇼핑몰 상품명에 적힌 정보로 골랐어요. 실제 규격은 몰에서 확인해요.'), note(`ws-aff-feed-${item}`),
+        node('p', 'ws-t-meta ws-muted ws-feed-sub', '쇼핑몰 상품명에 적힌 정보로 골랐어요. 실제 규격은 몰에서 확인해요.'), ...notes(`ws-aff-feed-${item}`),
         node('ul', 'ws-feed-rows', [{ repeat: rowSchema(false, item) }], { role: 'list' }),
       ], { 'data-ws-part': 'feed', 'aria-labelledby': 'ws-feed-title' });
     // 블록 밖 조상도 렌더러의 속성만 허용한다. 숨김을 유발하는 style/hidden/inert/aria-hidden 등은 허용표에 없다.
@@ -2726,11 +2747,13 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
         if (title === null && classesOf(els[j]).includes('ws-feed-title')) title = textOf(j);
         if (matches(j, listed)) badge = 'LISTED_PASS';
         else if (matches(j, check)) badge = 'CHECK_NEEDED';
+        else if (isMallSec(surface) && matches(j, unknown)) badge = 'UNKNOWN';
       }
       if (isMallSec(surface)) {
         const item = els[i].attrs['data-ws-item'];
-        const hit = badge === 'LISTED_PASS' && links.length === 1 && railRows.some((c) => c.supplyItemId === item && c.url === links[0] && typeof c.title === 'string' && c.title.trim() === title
-          && ['OK', 'BELOW_RECOMMENDED'].includes(c.verdict));
+        const verdictOk = (v) => (badge === 'LISTED_PASS' ? ['OK', 'BELOW_RECOMMENDED'].includes(v) : badge === 'UNKNOWN' && v === null);
+        const hit = links.length === 1 && railRows.some((c) => c.supplyItemId === item && c.url === links[0] && typeof c.title === 'string' && c.title.trim() === title
+          && verdictOk(c.verdict));
         if (!classesOf(els[i]).includes('ws-feed-card') || !hit) out(i, `몰 레일 카드(${L(String(item))})가 ws-data data.feed.rail 의 품목·URL·제목과 일치하지 않는다(li.ws-feed-card·링크 1개)`);
       } else if (sink && variant !== null) {
         sink.feedRows.push({ rel, line: lineOf(els[i].start), typeId: wsTypeId, supplyItemId: secItems.get(surface) ?? null, stage: variant, links, title, badge });
@@ -2760,11 +2783,27 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     const ids = (a.attrs['aria-describedby'] ?? '').split(/\s+/).filter(Boolean);
     const ni = ids.map((id) => byId.get(id)).find((x) => x !== undefined && els[x].attrs['data-ws-aff'] === 'note-feed');
     if (ni === undefined || sec < 0 || !isAncestor(sec, ni) || els[ni].start > a.start) fail(line, '피드 링크 aria-describedby 가 같은 section 안·앞의 피드 고지(data-ws-aff="note-feed")를 가리키지 않는다');
-    else if (!usedNotes.has(ni)) noteCheck(ni, 'FEED');
+    else {
+      const provider = feedProviderOf(a.attrs.href);
+      if (noteText(html, els[ni]) !== DISCLOSURE_OF[provider]) fail(line, `피드 링크(${provider})가 다른 공급자·변조 고지를 가리킨다`);
+      if (!usedNotes.has(ni)) noteCheck(ni, 'FEED', provider);
+    }
     const li = upLi[i];
     const mark = li < 0 ? -1 : kidsDeep(li).find((x) => els[x].attrs['data-ws-aff'] === 'card');
     if (mark === undefined || mark < 0) fail(line, '피드 카드에 제휴 표식(data-ws-aff="card")이 없다');
     else usedNotes.add(mark);
+  }
+  // 피드 밖 알리 제휴 링크: rel·숨김 + aria-describedby → 이 a 앞의 알리 고지(원문·숨김 0).
+  for (const i of aliLinks) {
+    const a = els[i];
+    const line = lineOf(a.start);
+    const rels = relTokens(a.attrs.rel);
+    if (!rels.includes('sponsored') || !rels.includes('noopener')) fail(line, '알리 제휴 링크 rel 에 sponsored·noopener 가 없다');
+    if (hiddenUp[i]) fail(line, '알리 제휴 링크가 숨김·접힘 요소 안');
+    const ids = (a.attrs['aria-describedby'] ?? '').split(/\s+/).filter(Boolean);
+    const ni = ids.map((id) => byId.get(id)).find((x) => x !== undefined && isAliShopNote(els[x]));
+    if (ni === undefined || els[ni].start > a.start) fail(line, '알리 제휴 링크 aria-describedby 가 앞의 알리 고지(data-ws-shop-note="ALIEXPRESS")를 가리키지 않는다');
+    else if (!usedNotes.has(ni)) noteCheck(ni, 'SHOP', 'ALIEXPRESS');
   }
   checkFeedOut();
   /**
@@ -2773,8 +2812,9 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
    *   ① footer 부모 = body 또는 body 직속 div#root(앱 루트) ② footer 가 레이어 aside 안이 아님 ③ 문서의 모든 <main>·레이어 aside 가 footer 앞에서 닫힘(main 0 이면 FAIL)
    *   ④ p.ws-footer-copy(©)가 footer 직속 정확히 1개·마지막 요소 ⑤ note-f 의 바로 다음 요소 형제 = © (사이에 글자·태그 0 — 공백만).
    */
-  const checkFooterF = (fi, nfi) => {
+  const checkFooterF = (fi, noteIdx) => {
     const f = els[fi];
+    const nfi = noteIdx[0];
     const nf = els[nfi];
     const lf = lineOf(f.start);
     const p = f.parent;
@@ -2800,32 +2840,49 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     }
     const ci = copies[0];
     if (fk[fk.length - 1] !== ci) fail(lineOf(els[ci].start), '고지 F 자리: © 요소(p.ws-footer-copy)가 footer.ws-footer 의 마지막 요소가 아니다');
+    // 푸터 고지(쿠팡 F → 알리 순, 있는 것만)는 © 바로 앞에 붙어 있어야 한다.
     const pos = fk.indexOf(nfi);
-    if (fk[pos + 1] !== ci) {
+    const run = [...noteIdx, ci];
+    if (run.some((x, k) => fk[pos + k] !== x)) {
       fail(lineOf(nf.start), `고지 F 가 © 요소(p.ws-footer-copy) 바로 앞 형제가 아니다(${pos > fk.indexOf(ci) ? '© 뒤' : '© 앞 다른 요소 사이'}) — 로고·링크·의료 안내 다음, © 바로 위`);
     } else {
-      // 사이: note-f 닫는 태그와 공백만(글자·주석·다른 마크업 0). end = 닫는 태그 시작(elementTree).
-      const between = html.slice(nf.end, els[ci].start);
-      if (!/^<\/p\s*>\s*$/i.test(between)) fail(lineOf(nf.start), '고지 F 와 © 요소 사이에 글자·마크업이 있다 — 바로 앞 형제(공백만)');
+      // 사이: 고지 닫는 태그와 공백만(글자·주석·다른 마크업 0). end = 닫는 태그 시작(elementTree).
+      for (let k = 0; k < noteIdx.length; k++) {
+        const between = html.slice(els[run[k]].end, els[run[k + 1]].start);
+        if (!/^<\/p\s*>\s*$/i.test(between)) fail(lineOf(els[run[k]].start), '고지 F 와 © 요소 사이에 글자·마크업이 있다 — 바로 앞 형제(공백만)');
+      }
     }
   };
   // 고지 F(R4-3, R4 시안 affiliate_candidates) — 제휴 a 가 1개 이상인 문서는 페이지 하단 footer.ws-footer 직속에 정확히 1개, 원문·숨김 0.
-  if (affLinks.length > 0 || feedLinks.length > 0) {
+  const hasCoupang = affLinks.length > 0 || coupangFeedLinks.length > 0;
+  if (hasCoupang || hasAli) {
     const footers = [];
     for (let i = 0; i < n; i++) if (els[i].name === 'footer' && classesOf(els[i]).includes('ws-footer')) footers.push(i);
     const notesF = footers.flatMap((f) => kids(f).filter((x) => els[x].attrs['data-ws-aff'] === 'note-f'));
+    const notesAli = footers.flatMap((f) => kids(f).filter((x) => isAliShopNote(els[x])));
     if (footers.length !== 1) fail(null, `제휴 문서의 footer.ws-footer 가 정확히 1개여야 한다(현재 ${footers.length}) — 고지 F 자리`);
-    else if (notesF.length !== 1) fail(null, `고지 F(data-ws-aff="note-f")가 footer.ws-footer 직속에 정확히 1개여야 한다(현재 ${notesF.length})`);
+    else if (hasCoupang && notesF.length !== 1) fail(null, `고지 F(data-ws-aff="note-f")가 footer.ws-footer 직속에 정확히 1개여야 한다(현재 ${notesF.length})`);
+    else if (hasAli && notesAli.length !== 1) fail(null, `알리 제휴 링크 문서의 footer.ws-footer 직속 알리 고지(data-ws-shop-note="ALIEXPRESS")가 정확히 1개여야 한다(현재 ${notesAli.length})`);
     else {
-      noteCheck(notesF[0], 'F');
-      checkFooterF(footers[0], notesF[0]);
+      const run = [];
+      if (hasCoupang) {
+        noteCheck(notesF[0], 'F');
+        run.push(notesF[0]);
+      }
+      if (hasAli) {
+        noteCheck(notesAli[0], 'F', 'ALIEXPRESS');
+        run.push(notesAli[0]);
+      }
+      checkFooterF(footers[0], run);
     }
   }
+  // 알리 링크가 있는 문서의 나머지 알리 고지 줄(세트·목록 머리)도 같은 원문·숨김 0.
+  if (hasAli) for (let i = 0; i < n; i++) if (isAliShopNote(els[i]) && !usedNotes.has(i)) noteCheck(i, 'SHOP', 'ALIEXPRESS');
   // 고지·data-ws-aff 가 제휴 링크와 짝이 없으면(off 바이트 보존 위반) FAIL
   for (let i = 0; i < n; i++) {
     const v = els[i].attrs['data-ws-aff'];
     if (v === undefined) continue;
-    if (!['note-a', 'note-b', 'note-f', 'note-feed', 'card'].includes(v)) fail(lineOf(els[i].start), `data-ws-aff=${L(v)} — note-a·note-b·note-f·note-feed·card 만`);
+    if (!['note-a', 'note-b', 'note-f', 'note-feed', 'card'].includes(v) && !isAliShopNote(els[i])) fail(lineOf(els[i].start), `data-ws-aff=${L(v)} — note-a·note-b·note-f·note-feed·note-shop(알리)·card 만`);
     else if (v === 'card' && feedUp[i] < 0) fail(lineOf(els[i].start), '제휴 표식(data-ws-aff="card")이 피드 카드 밖');
     else if (!usedNotes.has(i)) fail(lineOf(els[i].start), `짝 없는 고지 ${v}(제휴 링크 0 인 블록·레이어에 고지 — 꺼짐은 HEAD 와 바이트 동일)`);
   }
@@ -3217,18 +3274,26 @@ function checkFeedJsonOut(text, rel, noprice, add, popularSorts = FEED_POPULAR_S
   }
   if (isObj(doc) && 'popular' in doc && (doc.popular !== true || !hasPopularSort(popularSorts))) fail('인기순 확인 sort 없이 피드 JSON popular');
   let urls = 0;
-  const walkV = (v, k) => {
+  // provider = 이 값이 속한 상품 행의 공급자 — 알리 값은 알리 행의 provider·url(제휴 링크 형식)·imageUrl(허용 호스트) 자리에만.
+  const walkV = (v, k, provider) => {
     if (typeof v === 'string') {
       if (k === 'title' && feedTitleHasPriceOrDate(v)) fail('피드 JSON title 에 가격·날짜 표기(373 D2 — FEED_TITLE_PRICE_DATE)');
+      if (provider === 'ALIEXPRESS') {
+        if (k === 'url') {
+          if (!FEED_LINK_RES.ALIEXPRESS.test(v)) fail('알리 행 url 이 알리 제휴 링크 형식이 아니다');
+          return;
+        }
+        if (k === 'provider' || (k === 'imageUrl' && feedImageOk('ALIEXPRESS', v))) return;
+      }
       if (k === 'url' && FEED_LINK_RES.COUPANG.test(v)) urls++;
-      else if (/aliexpress/i.test(v)) fail('피드 JSON 에 알리 값 — 알리 고지 문안 Kenny 결정 전(K2)');
+      else if (/aliexpress/i.test(v)) fail('피드 JSON 에 알리 행 자리 밖 알리 값');
       return;
     }
-    if (Array.isArray(v)) for (const x of v) walkV(x, k);
+    if (Array.isArray(v)) for (const x of v) walkV(x, k, provider);
     else if (isObj(v)) for (const [kk, x] of Object.entries(v)) {
       if (FORBIDDEN_JSON_KEYS.has(kk) || kk === 'aff' || SEED_AFF_KEY(kk)) fail(`피드 JSON 허용 밖 키 ${L(kk)}`);
       if (noprice && PRICE_KEYS.has(kk)) fail(`noprice 피드 JSON 에 가격 키 ${L(kk)}`);
-      walkV(x, kk);
+      walkV(x, kk, typeof v.provider === 'string' ? v.provider : provider);
     }
   };
   walkV(doc, '');

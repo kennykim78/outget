@@ -3,8 +3,10 @@
 import { feedCheckedParts, feedPriceText, type SetProductView, type SetShop } from '../../engine/index.js';
 import { COPY, feedCheckedText, formatCopy } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
-import { glyphSpan } from './common.js';
-import { FEED_REL, coupangOnly } from './feed.js';
+import { ALI_NOTE_MARK, aliNoteLine, glyphSpan } from './common.js';
+import { FEED_REL, feedNoteId, feedProvider } from './feed.js';
+
+export { ALI_NOTE_MARK, aliNoteLine };
 
 /** 세트 화면 쿠팡 제휴 고지 id(페이지당 1개). 피드 제휴 링크가 aria-describedby 로 잇는다. */
 export const SET_AFF_NOTE_ID = 'ws-aff-set';
@@ -12,26 +14,19 @@ export const NEW_WINDOW = `<span class="ws-visually-hidden">${h(` ${COPY.a11y.ne
 
 export const shopName = (s: SetShop): string => COPY.set.shops[s];
 
-/** 알리 고지 한 줄의 표지 — 이 표지가 있는 화면만 푸터 고지를 더한다(site.ts). */
-export const ALI_NOTE_MARK = 'data-ws-shop-note="ALIEXPRESS"';
-
-/** 알리 제휴 고지 한 줄(문안 = 설정 disclosure.ko). id 는 링크가 aria-describedby 로 가리킬 때만. */
-export const aliNoteLine = (note: string, id?: string): string =>
-  `<p class="ws-t-meta ws-aff-note"${id ? ` id="${a(id)}"` : ''} data-ws-aff="note-shop" ${ALI_NOTE_MARK}>${h(note)}</p>`;
-
-/** 링크의 제휴 속성 — 피드 행 = 쿠팡 고지(SET_AFF_NOTE_ID), 운영자 offers 의 제휴 = 알리 고지 한 줄(문안 없으면 링크 0, fail-closed). */
+/** 링크의 제휴 속성 — 피드 행 = 그 공급자의 화면 고지(SET_AFF_NOTE_ID · 알리는 -ali), 운영자 offers 의 제휴 = 알리 고지 한 줄(문안 없으면 링크 0, fail-closed). */
 function affiliateParts(p: SetProductView, aliNote: string | undefined, noteKey: string): { rel: string; desc: string; before: string } | null {
   if (!p.link!.affiliate) return { rel: 'noopener noreferrer', desc: '', before: '' };
-  if (p.source === 'FEED') return { rel: FEED_REL, desc: ` aria-describedby="${SET_AFF_NOTE_ID}"`, before: '' };
+  if (p.source === 'FEED') return { rel: FEED_REL, desc: ` aria-describedby="${feedNoteId(SET_AFF_NOTE_ID, feedProvider(p.provider ?? 'UNKNOWN', noteKey))}"`, before: '' };
   if (!aliNote) return null;
   const id = `ws-aff-ali-${noteKey}`;
   return { rel: FEED_REL, desc: ` aria-describedby="${a(id)}"`, before: aliNoteLine(aliNote, id) };
 }
 
-/** 몰 링크 하나. 알리 피드 행은 K4 전 빌드 오류(feed.ts coupangOnly). noteKey = 알리 고지 id 접미(페이지 안에서 유일). */
+/** 몰 링크 하나. 모르는 공급자의 피드 행은 빌드 오류(feed.ts feedProvider). noteKey = 알리 고지 id 접미(페이지 안에서 유일). */
 export function goLink(p: SetProductView, where: string, aliNote: string | undefined, noteKey: string, extra = '', tone: 'outline' | 'fill' = 'outline'): string {
   if (!p.link || p.fixture) return '';
-  if (p.source === 'FEED') coupangOnly(p.provider ?? 'UNKNOWN', where);
+  if (p.source === 'FEED') feedProvider(p.provider ?? 'UNKNOWN', where);
   const x = affiliateParts(p, aliNote, noteKey);
   if (!x) return '';
   return `${x.before}<a class="ws-btn ws-btn--${tone} ws-set-go" href="${a(p.link.url)}" target="_blank" rel="${x.rel}"${x.desc} data-ws-shop="${a(p.link.shop)}"${extra}>${h(formatCopy(COPY.set.goShop, { shop: shopName(p.link.shop) }))}${NEW_WINDOW}</a>`;
@@ -40,7 +35,7 @@ export function goLink(p: SetProductView, where: string, aliNote: string | undef
 /** 「다음 상품 열기 1/N」 — 첫 품목 링크(클라 S9 가 href·번호를 넘긴다). openOrder 품목은 링크가 늘 있다(엔진 계약). */
 export function openerLink(p: SetProductView, where: string, label: string, aliNote: string | undefined): string {
   if (!p.link || p.fixture) throw new Error(`pages/set: ${where} — 여는 순서 품목에 판매처 링크 없음`);
-  if (p.source === 'FEED') coupangOnly(p.provider ?? 'UNKNOWN', where);
+  if (p.source === 'FEED') feedProvider(p.provider ?? 'UNKNOWN', where);
   const x = affiliateParts(p, aliNote, 'open');
   if (!x) throw new Error(`pages/set: ${where} — 제휴 링크 고지 문안 없음`);
   const before = x.before ? `${x.before}\n` : '';

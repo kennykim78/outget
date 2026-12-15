@@ -250,3 +250,28 @@ describe('N12 피드 산출물(C11-FEED-OUT·C2-PRICE·C8)', () => {
     void HOME_FULL;
   });
 });
+
+describe('미확인 추천 홈 레일 카드(불변식 3 개정 12/15)', () => {
+  const rows = [...ROWS, row(G, 'cage', '햄스터 케이지')];
+  const card = (s: string): string => /<li class="ws-feed-card" data-ws-item="cage"[\s\S]*?<\/li>/.exec(s)?.[0] ?? '';
+  const onCard = (f: (c: string) => string) => edit('hamster/golden/index.feed.html', (s) => s.replace(card(s), () => f(card(s))));
+
+  it('통과 카드 뒤에 「규격 미확인」 카드 — 안내 한 줄, 통과·충족 낱말과 규격 줄 0, 두 스캐너 FAIL 0', () => {
+    let home = '';
+    expect(scanBuilt(GEN_MS + H, (f) => { home = f.get('hamster/golden/index.feed.html') ?? ''; }, { rows })).toEqual([]);
+    const c = card(home);
+    expect(c).toContain('ws-feed-badge--check');
+    expect(c).toContain('규격 미확인');
+    expect(c).toContain('몰에서 규격을 확인해 주세요');
+    expect(c).not.toMatch(/○|통과|충족|기준에 맞|ws-feed-spec/);
+    expect(home.indexOf('data-ws-item="wheel"')).toBeLessThan(home.indexOf('data-ws-item="cage"'));
+  });
+
+  it.each([
+    ['안내 줄 삭제', (c: string) => c.replace(/<p[^>]*ws-feed-unknown[^>]*>[^<]*<\/p>\n?/, '')],
+    ['통과 배지로 바꿈', (c: string) => c.replace(/<span class="ws-t-label ws-feed-badge ws-feed-badge--check">[\s\S]*?규격 미확인<\/span>/, '<span class="ws-t-label ws-feed-badge ws-feed-badge--listed">표기 규격 통과</span>').replace(/<p[^>]*ws-feed-unknown[^>]*>[^<]*<\/p>\n?/, '')],
+  ])('%s → FAIL', (_n, f) => {
+    const r = scanBuilt(GEN_MS + H, onCard(f), { rows });
+    expect(r.some((x) => x.rule.startsWith('C11-FEED-OUT')), JSON.stringify(r)).toBe(true);
+  });
+});

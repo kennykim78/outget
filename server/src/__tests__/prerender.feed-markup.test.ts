@@ -371,9 +371,20 @@ describe('N9 푸터 고지 F(D-5) — 피드 몰 링크가 그려진 문서만',
   });
 });
 
-describe('N9 알리 행(고지 문안 Kenny 결정 전)', () => {
-  it('ALIEXPRESS 행이 선택되면 빌드가 멈춘다', () => {
-    const ali = row(G, 'wheel', '햄스터 쳇바퀴 30cm 통면 AL-1', { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_Abcd1234' });
-    expect(() => buildSite(seed, opts(GEN_MS + H, [ali]))).toThrow(/알리 고지/);
+describe('N9 알리 행(12/15 고지 확정)', () => {
+  it('ALIEXPRESS 행 → 「알리에서 보기」 + 알리 고지(블록·레일·푸터 1회씩), 쿠팡 고지 0', () => {
+    const ali = row(G, 'wheel', '햄스터 쳇바퀴 30cm 통면 HW-1', { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_Abcd1234' });
+    const built = buildSite(seed, opts(GEN_MS + H, [ali]));
+    const pages = built.feedPages.filter((p) => p.route.typeId === G && p.data.data.feed!.items.length > 0 && (p.route.kind === 'TYPE' || p.route.itemId === 'wheel'));
+    expect(pages.length).toBeGreaterThan(0);
+    for (const p of pages) {
+      expect(p.html, p.file).toContain('알리에서 보기');
+      // 푸터 = 알리 고지 1회(쿠팡 고지 F 0).
+      const footer = p.html.slice(p.html.lastIndexOf('<footer'), p.html.lastIndexOf('</footer>'));
+      expect(count(footer, COPY.affiliate.aliexpress), p.file).toBe(1);
+      expect(count(p.html, 'data-ws-aff="note-f"'), p.file).toBe(0);
+      expect(p.html, p.file).not.toContain(COPY.affiliate.coupang);
+      expect(p.html, p.file).not.toContain('data-ws-merchant="COUPANG"');
+    }
   });
 });

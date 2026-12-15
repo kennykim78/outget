@@ -9,7 +9,7 @@ import { COPY, feedCheckedText } from '@ws/copy';
 import { feedCheckedParts, feedPriceText, type PublicPhoto } from '@ws/engine';
 import Glyph from '../ui/Glyph';
 import PhotoTile from '../ui/PhotoTile';
-import { feedDisclosure, feedGoLabel, feedLinkProps, type FeedProvider } from '../supply/feedLink';
+import { feedDisclosure, feedGoLabel, feedLinkProps, providerNoteId, type FeedProvider } from '../supply/feedLink';
 
 export { FEED_REL } from '../supply/feedLink';
 
@@ -73,19 +73,21 @@ const AffLabel = () => (
   </span>
 );
 
-function GoButton({ url, noteId, compact }: { url: string; noteId: string; compact: boolean }) {
+/** noteBase = 그 화면의 고지 id — 알리 링크는 -ali 고지를 가리킨다. */
+function GoButton({ provider, url, noteBase, compact }: { provider: FeedProvider; url: string; noteBase: string; compact: boolean }) {
   return (
     <a
       className={`ws-btn ws-btn--outline ws-feed-go${compact ? ' ws-feed-go--compact' : ''}`}
-      {...feedLinkProps('COUPANG', url, noteId)}
+      {...feedLinkProps(provider, url, providerNoteId(noteBase, provider))}
     >
-      {feedGoLabel('COUPANG')}
+      {feedGoLabel(provider)}
       <span className="ws-visually-hidden">{` ${COPY.a11y.newWindow}`}</span>
     </a>
   );
 }
 
 export interface FeedRowProps {
+  provider?: FeedProvider;
   title: string;
   url: string;
   imageUrl: string | null;
@@ -101,9 +103,9 @@ export interface FeedRowProps {
 }
 
 /** L4 아래층 행(§2.1): 썸네일 → 상품명 → 규격 줄(LISTED_PASS) → 배지·제휴 표시 → 가격 줄(full) → 몰 버튼. */
-export function FeedRow({ title, url, imageUrl, priceAmount, checkedLine, badge, specLine, fallbackPhoto, noteId }: FeedRowProps) {
+export function FeedRow({ provider = 'COUPANG', title, url, imageUrl, priceAmount, checkedLine, badge, specLine, fallbackPhoto, noteId }: FeedRowProps) {
   return (
-    <li className="ws-feed-row" data-ws-merchant="COUPANG">
+    <li className="ws-feed-row" data-ws-merchant={provider}>
       <FeedThumb imageUrl={imageUrl} fallback={fallbackPhoto} />
       <div className="ws-feed-body">
         <p className="ws-t-cta ws-feed-title">{title}</p>
@@ -118,13 +120,14 @@ export function FeedRow({ title, url, imageUrl, priceAmount, checkedLine, badge,
             <span className="ws-muted">{` · ${checkedLine} · ${COPY.feed.priceMayDiffer}`}</span>
           </p>
         ) : null}
-        <GoButton url={url} noteId={noteId} compact={false} />
+        <GoButton provider={provider} url={url} noteBase={noteId} compact={false} />
       </div>
     </li>
   );
 }
 
 export interface FeedCardProps {
+  provider?: FeedProvider;
   supplyItemId: string;
   itemName: string;
   title: string;
@@ -134,17 +137,31 @@ export interface FeedCardProps {
   checkedLine: string | null;
   specLine: string | null;
   fallbackPhoto: PublicPhoto | undefined;
+  /** 「규격 미확인」 카드(값을 다 못 읽은 행) — 통과 배지·규격 줄 대신 미확인 배지와 안내. */
+  unknown?: boolean;
 }
 
 /** 홈 B 레일 피드 카드(§2.2) — 품목명 → 상품명 → 규격 줄 → 배지(LISTED_PASS 만) → 가격·확인일(full) → 제휴 표시 → 몰 버튼. */
-export default function FeedCard({ supplyItemId, itemName, title, url, imageUrl, priceAmount, checkedLine, specLine, fallbackPhoto }: FeedCardProps) {
+export default function FeedCard({ provider = 'COUPANG', supplyItemId, itemName, title, url, imageUrl, priceAmount, checkedLine, specLine, fallbackPhoto, unknown = false }: FeedCardProps) {
   return (
-    <li className="ws-feed-card" data-ws-item={supplyItemId} data-ws-merchant="COUPANG">
+    <li className="ws-feed-card" data-ws-item={supplyItemId} data-ws-merchant={provider}>
       <FeedThumb imageUrl={imageUrl} fallback={fallbackPhoto} />
       <p className="ws-t-label ws-muted ws-feed-item">{itemName}</p>
       <p className="ws-t-cta ws-feed-title">{title}</p>
-      <SpecLine line={specLine} />
-      <FeedBadge kind="LISTED_PASS" />
+      {unknown ? (
+        <>
+          <span className="ws-t-label ws-feed-badge ws-feed-badge--check">
+            <Glyph kind="check" />
+            {COPY.feed.badgeUnknown}
+          </span>
+          <p className="ws-t-meta ws-muted ws-feed-unknown">{COPY.feed.unknownNote}</p>
+        </>
+      ) : (
+        <>
+          <SpecLine line={specLine} />
+          <FeedBadge kind="LISTED_PASS" />
+        </>
+      )}
       {priceAmount !== null && checkedLine !== null ? (
         <>
           <p className="ws-t-meta ws-feed-price">
@@ -154,7 +171,7 @@ export default function FeedCard({ supplyItemId, itemName, title, url, imageUrl,
         </>
       ) : null}
       <AffLabel />
-      <GoButton url={url} noteId={FEED_HOME_NOTE_ID} compact />
+      <GoButton provider={provider} url={url} noteBase={FEED_HOME_NOTE_ID} compact />
     </li>
   );
 }

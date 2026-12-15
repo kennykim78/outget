@@ -113,7 +113,7 @@ export function analyze({ engine, seed, picks, feeds, feedInput, asOf }) {
         category: item.category,
         pick: pickRows.length === 0 ? DASH : ref?.kind === 'CURATED' ? `CURATED:${ref.id}` : `FEED:${ref?.provider ?? '?'}`,
         shown: picked !== null,
-        spec: picked ? (picked.badge === 'MEETS_MIN' ? '○ 기준 충족' : '표기 규격 통과') : DASH,
+        spec: picked ? (picked.badge === 'MEETS_MIN' ? '○ 기준 충족' : picked.badge === 'LISTED_UNKNOWN' ? '규격 미확인' : '표기 규격 통과') : DASH,
         review: prod ? `${prod.reviewStatus}/${prod.reviewerType}${prod.status !== 'ACTIVE' ? `/${prod.status}` : ''}` : ref?.kind === 'FEED' ? '피드(검수 아님)' : DASH,
         link: picked ? (picked.link ? picked.link.shop : DASH) : DASH,
         candidates: vItem ? vItem.candidateTotal : 0,

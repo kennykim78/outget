@@ -13,7 +13,7 @@ import { reactionApi } from '../reaction/reactionStore';
 import { golden, pageOf, product, req } from '../test/fixtures';
 import LayerHost from '../ui/layer/LayerHost';
 import { layerStore } from '../ui/layer/useLayer';
-import { feedDeps, feedFooterOn, feedPathFor, isSameOriginPath, parseFeedBlock, resetFeedCacheForTest } from './feedBlock';
+import { feedDeps, feedFooterAli, feedFooterOn, feedPathFor, isSameOriginPath, parseFeedBlock, resetFeedCacheForTest } from './feedBlock';
 import { compatDeps } from './useCageCompat';
 
 const loadSpecCatalogMock = vi.hoisted(() => vi.fn());
@@ -147,7 +147,9 @@ describe('362 N10 feedBlock 순수 규칙', () => {
     expect(parseFeedBlock(blockNoprice(), ex)).toBeNull(); // full 인데 확인일 없음
     expect(parseFeedBlock(blockFull([rowFull(1, { url: 'https://www.coupang.com/vp/products/1' })]), ex)).toBeNull();
     expect(parseFeedBlock(blockFull([rowFull(1, { imageUrl: 'https://evil.example/a.jpg' })]), ex)).toBeNull();
-    expect(parseFeedBlock(blockFull([rowFull(1, { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_abcd1' })]), ex)).toBeNull();
+    // 알리 행은 고지 문안이 있어 통과(12/15). 링크 호스트가 공급자와 어긋나면 거부.
+    expect(parseFeedBlock(blockFull([rowFull(1, { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_abcd1' })]), ex)).not.toBeNull();
+    expect(parseFeedBlock(blockFull([rowFull(1, { provider: 'ALIEXPRESS' })]), ex)).toBeNull();
     expect(parseFeedBlock(blockFull([rowFull(1, { price: { amount: 12900, currency: 'USD' } })]), ex)).toBeNull();
     expect(parseFeedBlock(blockFull(undefined, { generalInfo: true }), ex)).toBeNull();
     expect(parseFeedBlock(blockFull(), { ...ex, generalInfo: true })).toBeNull();
@@ -171,6 +173,33 @@ describe('362 N10 feedBlock 순수 규칙', () => {
     expect(feedFooterOn(pageWith(FULL), { kind: 'L4', props: { typeId: golden.id, itemId: 'wheel' } })).toBe(true);
     expect(feedFooterOn(pageWith(FULL), { kind: 'L4', props: { typeId: golden.id, itemId: 'cage' } })).toBe(false);
     expect(feedFooterOn(pageWith(FULL), { kind: 'L7', props: { productId: 'p1' } })).toBe(false);
+  });
+});
+
+describe('알리 행(12/15 고지 확정)', () => {
+  const aliRow = () => rowFull(2, { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_abcd1' });
+
+  it('공급자별 고지 1회 · 알리 버튼은 알리 고지를 가리킨다', async () => {
+    fetchMock.mockResolvedValue(jsonRes(blockFull([rowFull(1), aliRow()])));
+    const d = openL4(pageWith(FULL));
+    await waitEl(() => feedSec(d)?.querySelector('li.ws-feed-row[data-ws-merchant="ALIEXPRESS"]'));
+    const a = feedSec(d)?.querySelector('li[data-ws-merchant="ALIEXPRESS"] a.ws-feed-go') as HTMLAnchorElement;
+    expect(a).toHaveTextContent(COPY.feed.goAli);
+    const note = document.getElementById(a.getAttribute('aria-describedby') ?? '');
+    expect(note?.textContent).toBe(COPY.affiliate.aliexpress);
+    expect(note?.id).toBe('ws-aff-feed-wheel-ali');
+    const coupang = feedSec(d)?.querySelector('li[data-ws-merchant="COUPANG"] a.ws-feed-go') as HTMLAnchorElement;
+    expect(document.getElementById(coupang.getAttribute('aria-describedby') ?? '')?.textContent).toBe(COPY.affiliate.coupang);
+    expect(feedSec(d)?.querySelectorAll('[data-ws-shop-note="ALIEXPRESS"], #ws-aff-feed-wheel-ali')).toHaveLength(1);
+  });
+
+  it('푸터: ali 품목은 알리 고지, aliOnly 품목은 쿠팡 고지 없음', () => {
+    const l4 = { kind: 'L4', props: { typeId: golden.id, itemId: 'wheel' } };
+    const both = pageWith({ ...FULL, ali: ['wheel'] });
+    expect([feedFooterOn(both, l4), feedFooterAli(both, l4)]).toEqual([true, true]);
+    const only = pageWith({ ...FULL, ali: ['wheel'], aliOnly: ['wheel'] });
+    expect([feedFooterOn(only, l4), feedFooterAli(only, l4)]).toEqual([false, true]);
+    expect([feedFooterOn(pageWith(FULL), l4), feedFooterAli(pageWith(FULL), l4)]).toEqual([true, false]);
   });
 });
 
