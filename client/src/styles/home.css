@@ -708,10 +708,6 @@ ul.ws-vet-rows > li {
   min-width: 0;
 }
 
-.ws-context-eyebrow {
-  margin-bottom: var(--ws-space-2);
-}
-
 .ws-context-note {
   margin-top: var(--ws-space-2);
 }
@@ -730,12 +726,12 @@ ul.ws-vet-rows > li {
 }
 
 .ws-home-b .ws-home-sec {
-  margin-top: var(--ws-section-gap-mobile);
+  margin-top: var(--ws-space-8);
 }
 
-/* 컨텍스트 헤더 바로 뒤 첫 섹션 — 구분선에서 32(PC 48). */
+/* 컨텍스트 헤더 바로 뒤 항목 칩 — 구분선에서 16. */
 .ws-home-b .ws-context + .ws-home-sec {
-  margin-top: var(--ws-space-8);
+  margin-top: var(--ws-space-4);
 }
 
 .ws-home-sec-title {
@@ -750,90 +746,22 @@ ul.ws-vet-rows > li {
   margin-bottom: var(--ws-space-6);
 }
 
-/* ① 지금 필요한 것 — ≤767: 요약 카드 + 이름 줄 / ≥768: 3열 그리드(요약 카드 + 남은 필수 항목 카드), 이름 줄 숨김. */
-ul.ws-now-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ws-space-8) var(--ws-grid-gutter);
-}
-
-.ws-now-item {
-  display: none;
-}
-
-.ws-now-lead,
-.ws-now-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.ws-now-card {
-  color: var(--ws-ink);
-  text-decoration: none;
-}
-
-.ws-now-photo {
-  aspect-ratio: 384 / 244;
-  margin-bottom: var(--ws-space-4);
-  border-radius: var(--ws-radius-md);
-}
-
-.ws-now-name {
-  display: flex;
-  align-items: baseline;
-  gap: var(--ws-space-2);
-  word-break: keep-all;
-}
-
-.ws-now-count,
-.ws-now-reason {
-  margin-top: var(--ws-space-2);
-}
-
-.ws-now-cta {
-  width: 100%;
-  min-height: var(--ws-btn-h);
-  margin-top: var(--ws-space-6);
-}
-
+/* ① 항목 칩 한 줄 — 넘치면 칩 줄 안에서만 가로 스크롤(페이지 넘침 0). 상태는 글리프 + 보이는 단어. */
 .ws-now-lines {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-space-2);
-  margin-top: var(--ws-space-6);
+  min-width: 0;
 }
 
-.ws-now-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--ws-space-3);
-  color: var(--ws-ink-body);
-}
-
-.ws-now-line-label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--ws-space-1);
-}
-
-/* ≤767 항목 링크 줄(R4-2b · qa MED-1): 이름마다 L4 링크(히트 44), 남은 항목은 글리프 + 보이는 단어. 구분점은 장식(읽지 않음). */
 ul.ws-now-links {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--ws-space-2);
+  gap: var(--ws-space-2);
+  overflow-x: auto;
+  margin: 0;
+  padding: var(--ws-space-1) 0;
+  list-style: none;
 }
 
 ul.ws-now-links > li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ws-space-2);
-}
-
-ul.ws-now-links > li + li::before {
-  content: "·" / "";
-  color: var(--ws-ink-muted);
+  flex: none;
 }
 
 .ws-now-link {
@@ -841,7 +769,27 @@ ul.ws-now-links > li + li::before {
   align-items: center;
   gap: var(--ws-space-2);
   min-height: var(--ws-touch);
+  padding: 0 var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-pill);
   color: var(--ws-ink);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.ws-now-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--ws-space-4);
+}
+
+button.ws-now-cta {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 /* 남은 필수 항목 상태(! 먼저 준비 · △ 확인 필요) — 글리프 색은 전역 data-ws-glyph 규칙, 단어는 본문색(색만으로 말하지 않는다). */
@@ -853,20 +801,20 @@ ul.ws-now-links > li + li::before {
   white-space: nowrap;
 }
 
-.ws-now-card .ws-now-state {
-  margin-top: var(--ws-space-1);
+/* ② 상품 격자 — 모바일 2열, ≥768 4열(카드 ≤200). 열은 minmax(0,…) 로 320px 넘침 0. */
+.ws-home-b .ws-products-sec > ul.ws-rail,
+.ws-home-b .ws-mall-sec > ul.ws-rail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ws-space-3);
+  overflow: visible;
 }
 
-@media (hover: hover) {
-  .ws-now-card:hover .ws-now-name {
-    text-decoration: underline;
-  }
-}
-
-/* ② 나중에 필요한 것 — 이름 + 시드 이유(notNowReason), 아래 구분선. */
-.ws-later {
-  padding-bottom: var(--ws-space-8);
-  border-bottom: 1px solid var(--ws-line);
+.ws-home-b .ws-products-sec > ul.ws-rail > li,
+.ws-home-b .ws-mall-sec > ul.ws-rail > li {
+  width: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 ul.ws-later-list {
@@ -881,40 +829,23 @@ ul.ws-later-list > li {
   gap: var(--ws-space-1);
 }
 
-/* ③ {용품} 규격 확인 — ≤767 세로(제목·기준 → 사진 → 숫자·링크) / ≥768 좌 글(6열)·우 사진(6열). */
-.ws-spec-sec {
+/* ③ {용품} 규격 확인(접힘) — ≤767 세로 / ≥768 좌 글·우 사진. */
+.ws-spec-sec-body {
   display: flex;
   flex-direction: column;
-}
-
-.ws-spec-sec-text {
-  display: contents;
-}
-
-.ws-spec-sec-text > .ws-home-sec-head {
-  order: 1;
-  margin-bottom: 0;
-}
-
-.ws-spec-sec-basis {
-  order: 2;
-  margin-top: var(--ws-space-2);
+  gap: var(--ws-space-4);
 }
 
 .ws-spec-sec-photo {
-  order: 3;
   aspect-ratio: 588 / 340;
-  margin-top: var(--ws-space-6);
   border-radius: var(--ws-radius-md);
 }
 
 .ws-spec-sec-label {
-  order: 4;
-  margin-top: var(--ws-space-6);
+  margin-top: var(--ws-space-4);
 }
 
 .ws-spec-sec-num {
-  order: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -941,9 +872,7 @@ ul.ws-later-list > li {
 }
 
 .ws-spec-sec .ws-home-link {
-  order: 6;
-  align-self: flex-start;
-  margin-top: var(--ws-space-4);
+  margin-top: var(--ws-space-2);
 }
 
 /* 처음 준비한다면 · 기준에 맞는 준비물 · 병원 레일(R4-2b, RailSection tone=home) — 머리는 다른 섹션과 같은 display 제목 + 리드,
@@ -965,20 +894,19 @@ ul.ws-later-list > li {
   margin-top: var(--ws-space-4);
 }
 
-/* ④ 병원 · ⑤ 저장 안내 */
-.ws-vet-sec .ws-home-sec-head {
-  margin-bottom: var(--ws-space-3);
+/* ④ 병원(접힘) · ⑤ 저장 안내 링크 */
+.ws-vet-sec .ws-home-sec-lead {
+  margin-top: 0;
 }
 
 .ws-vet-sec .ws-home-link {
-  margin-top: var(--ws-space-4);
+  margin-top: var(--ws-space-2);
 }
 
 .ws-save-sec {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--ws-space-2);
   margin-bottom: var(--ws-section-gap-mobile);
 }
 
@@ -987,38 +915,15 @@ ul.ws-later-list > li {
     padding-top: var(--ws-space-12);
     padding-bottom: var(--ws-space-8);
   }
-  .ws-home-b .ws-home-sec {
-    margin-top: var(--ws-section-gap);
+  .ws-home-b .ws-products-sec > ul.ws-rail,
+  .ws-home-b .ws-mall-sec > ul.ws-rail {
+    grid-template-columns: repeat(4, minmax(0, 200px));
   }
-  .ws-home-b .ws-context + .ws-home-sec {
-    margin-top: var(--ws-space-12);
-  }
-  ul.ws-now-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .ws-now-item {
-    display: block;
-  }
-  .ws-now-lines {
-    display: none;
-  }
-  .ws-spec-sec {
+  .ws-spec-sec-body {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--ws-grid-gutter);
     align-items: start;
-  }
-  .ws-spec-sec-text {
-    display: flex;
-    flex-direction: column;
-    grid-column: 1 / span 6;
-  }
-  .ws-spec-sec-photo {
-    grid-column: 7 / span 6;
-    margin-top: 0;
-  }
-  .ws-spec-sec-label {
-    margin-top: var(--ws-space-12);
   }
   .ws-spec-sec-value {
     font-size: calc(var(--ws-type-display-size) * 2);
@@ -1129,18 +1034,6 @@ ul.ws-bundles > li {
   flex: none;
 }
 
-/* S8(05 §3.1): 세트 카드 사진 슬롯 3:2 — 사진 없으면 bg-100 빈 블록(.ws-photo). */
-.ws-bundle-photo {
-  aspect-ratio: 3 / 2;
-  border-radius: var(--ws-radius-sm);
-}
-
-.ws-bundle-glyph {
-  color: var(--ws-brand-text);
-  font-size: var(--ws-type-title-size);
-  line-height: var(--ws-type-title-lh);
-}
-
 /* ── ProductCard(§2.7) ────────────────────────────── */
 li.ws-product > a {
   display: flex;
@@ -1228,6 +1121,7 @@ li.ws-product img,
   line-height: var(--ws-type-label-lh);
   font-weight: var(--ws-type-label-weight);
   letter-spacing: var(--ws-type-label-tracking);
+  white-space: nowrap;
 }
 
 /* 글리프 = 단어와 같은 색(status-ready 4.6:1 on status-ready-soft) — 전역 data-ws-glyph 색을 덮는다(R4-1 qa). */
@@ -1235,6 +1129,18 @@ li.ws-product img,
 .ws-badge .ws-glyph[data-ws-glyph] {
   min-width: 0;
   color: inherit;
+}
+
+/* 카드가 좁으면(2열 320px · 140px 레일) 배지는 한 줄로 두고 ♥ 를 아래 행으로 내린다. */
+li.ws-product {
+  container-type: inline-size;
+}
+
+@container (max-width: 150px) {
+  li.ws-product > a > .ws-product-foot {
+    padding-right: 0;
+    padding-bottom: var(--ws-touch);
+  }
 }
 
 /* ♥(스펙33 §2.4 · D-38): 링크의 형제 버튼, 카드 오른쪽 아래. 링크 바닥 행은 오른쪽 44px 를 비운다. */
@@ -1366,4 +1272,97 @@ li.ws-feed-card > .ws-feed-aff {
   padding: 0 var(--ws-space-2);
   font-size: var(--ws-type-meta-size);
   line-height: var(--ws-type-meta-lh);
+}
+
+/* ── 접힘(네이티브 details — JS 없이 열림). 홈 B 와 L4 공용, 기존 토큰만. */
+.ws-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+  min-height: var(--ws-touch);
+  cursor: pointer;
+  list-style: none;
+  border-top: 1px solid var(--ws-line);
+  color: var(--ws-ink);
+}
+
+.ws-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ws-fold > summary::after {
+  content: '+';
+  flex: none;
+  color: var(--ws-ink-muted);
+}
+
+.ws-fold[open] > summary::after {
+  content: '−';
+}
+
+.ws-fold > summary > h2 {
+  margin: 0;
+}
+
+.ws-fold[open] > :not(summary) {
+  margin-top: var(--ws-space-3);
+}
+
+/* ── 동물 홈 「전체 상품」 격자(시안 1214) — 품목 칩 한 줄(줄 안에서만 가로 스크롤) + 2열, ≥768 4열(카드 ≤200). */
+ul.ws-feed-chips {
+  display: flex;
+  gap: var(--ws-space-2);
+  overflow-x: auto;
+  margin: 0 0 var(--ws-space-3);
+  padding: var(--ws-space-1);
+  list-style: none;
+}
+
+ul.ws-feed-chips > li {
+  flex: none;
+}
+
+.ws-feed-chip {
+  min-width: var(--ws-touch);
+  min-height: var(--ws-touch);
+  padding: 0 var(--ws-space-4);
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+  font: inherit;
+  font-size: var(--ws-type-cta-size);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ws-feed-chip[aria-pressed='true'] {
+  border-color: var(--ws-ink);
+  background: var(--ws-ink);
+  color: var(--ws-surface);
+}
+
+.ws-home-feed .ws-catalog-head,
+.ws-home-feed .ws-aff-note {
+  margin-bottom: var(--ws-space-2);
+}
+
+.ws-home-feed .ws-catalog-more {
+  width: 100%;
+  margin-top: var(--ws-space-4);
+}
+
+.ws-home-feed .ws-home-feed-below {
+  margin-top: var(--ws-space-3);
+}
+
+@media (min-width: 768px) {
+  .ws-home-feed .ws-catalog-grid {
+    grid-template-columns: repeat(4, minmax(0, 200px));
+  }
+  .ws-home-feed .ws-catalog-more {
+    width: auto;
+    padding: 0 var(--ws-space-6);
+  }
 }

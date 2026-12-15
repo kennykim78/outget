@@ -97,7 +97,8 @@ function block(typeId: string, itemId: string, s: FeedSelection, withPrice: bool
 function catalogJson(typeId: string, itemId: string, c: FeedCatalog, withPrice: boolean, checkedOn: string): PublicFeedCatalog {
   const rows = c.rows.map((r): PublicFeedCatalogRow => {
     const base = { provider: r.provider, title: r.title, url: r.url, imageUrl: r.imageUrl };
-    return withPrice ? { ...base, price: r.price, fit: r.fit } : { ...base, fit: r.fit };
+    const tail = { fit: r.fit, tooSmall: r.tooSmall };
+    return withPrice ? { ...base, price: r.price, ...tail } : { ...base, ...tail };
   });
   return { v: 1, typeId, supplyItemId: itemId, generalInfo: false, ...(withPrice ? { priceCheckedOn: checkedOn } : {}), rows };
 }

@@ -1,7 +1,6 @@
-// 홈 B(R4-2 시안 톤 + R4-2b PRD US-003 섹션 복원 + S8): 컨텍스트 헤더(+ 준비물 찾기 폼) → [bundles?, now, later?, spec?, products?, vet, save]. 숫자·이름·이유는 ws-data 에서만(하드코딩 0).
-//   L3 전 숫자 0 · 항목 카드 = 필수(neutral) · L3 후 요약 카드 「필수 {total}가지 중 {n}가지가 남았어요.」 + 주 버튼 「남은 준비 {n}개 살펴보기」 → L2.
-//   남은 항목 = 글리프 + 보이는 단어(! 먼저 준비 · △ 확인 필요), ≤767 항목 줄은 이름마다 L4 링크 · 세트 카드(SET_TIERS) → 세트 상세 + bundle_viewed
-//   · 상품 레일(ws-data 순서, ○ 기준 충족, 가격 0) → L7 · 병원 = /vet 안내 + 링크(S8 정리, 카드 0) · /save 는 a(텍스트 링크).
+// 홈 B(12/14 시안 · info_table 「동물 홈」): 컨텍스트 헤더(+ 준비물 찾기 폼) → [now, products?, empty-items?, bundles?, later?, spec?, vet, save]. 숫자·이름은 ws-data 에서만(하드코딩 0).
+//   L3 전 숫자 0 · 칩 = 필수 전부(neutral) · L3 후 칩에 글리프 + 보이는 단어(✓ 준비 · ! 먼저 준비 · △ 확인 필요) + 텍스트 링크 「남은 준비 {n}개 살펴보기」 → L2.
+//   세트 카드(SET_TIERS) → 세트 상세 + bundle_viewed · 상품 격자(ws-data 순서, ○ 기준 충족, 가격 0) → L7 · 나중·규격·병원 = 접힘(details) · /save 는 a(텍스트 링크).
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
@@ -59,7 +58,8 @@ function sections(): string[] {
 }
 
 const now = () => document.querySelector('[data-ws-section="now"]') as HTMLElement;
-const cards = () => Array.from(now().querySelectorAll('li.ws-now-item a.ws-now-card'));
+const chips = () => links(now().querySelector('[data-ws-line="pending"]') ? 'pending' : 'all');
+const chipNames = () => chips().map((a) => a.querySelector('.ws-now-link-name')?.textContent);
 const links = (line: string) => Array.from(now().querySelectorAll(`[data-ws-line="${line}"] li[data-ws-now-link] a.ws-now-link`));
 
 function answer(checks: Record<string, { source: string; at: string }>, firstTime = true) {
@@ -76,12 +76,12 @@ afterEach(() => {
 });
 
 describe('홈 B(R4-2)', () => {
-  it('컨텍스트 헤더(눈썹 · h1 · 바꾸기) → S8 순서 [bundles, now, spec, products, vet, save] — 마스코트 없음', () => {
+  it('컨텍스트 헤더(h1 · 바꾸기) → 순서 [now, products, empty-items, bundles, spec, vet, save] — 눈썹·마스코트 없음', () => {
     render(<App page={typePage()} captured={NO_CAPTURE} />);
-    expect(sections()).toEqual(['context', 'bundles', 'now', 'spec', 'products', 'vet', 'save']);
+    expect(sections()).toEqual(['context', 'now', 'products', 'empty-items', 'bundles', 'spec', 'vet', 'save']);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('골든햄스터');
     const ctx = document.querySelector('.ws-context') as HTMLElement;
-    expect(ctx).toHaveTextContent(COPY.homeB.contextEyebrow);
+    expect(ctx).not.toHaveTextContent(COPY.homeB.contextEyebrow);
     expect(ctx.querySelector('img, .ws-avatar')).toBeNull();
     // 레일 섹션도 다른 섹션과 같은 머리(display 제목) · 같은 간격 클래스
     for (const id of ['bundles', 'products']) {
@@ -97,25 +97,20 @@ describe('홈 B(R4-2)', () => {
     expect(sections()).toEqual(['context', 'now', 'spec', 'vet', 'save']);
   });
 
-  it('L3 전: 숫자 0, 요약 줄 고정 문구, 항목 카드 = 필수 전부 neutral(글리프 없음, 입력 순서), 이유 = 시드 why 첫 문장', () => {
+  it('L3 전: 개수 숫자 0, 요약 줄 고정 문구, 칩 = 필수 전부 neutral(글리프 없음, 입력 순서) · 이유 문장 0', () => {
     render(<App page={typePage()} captured={NO_CAPTURE} />);
     for (const el of [now(), document.querySelector('.ws-context') as HTMLElement, document.querySelector('[data-ws-section="save"]') as HTMLElement]) {
       expect(el.textContent ?? '').not.toMatch(/\d+\s*(개|가지)/);
     }
     expect(now()).toHaveTextContent(COPY.homeB.nowBeforeSetup);
     expect(now().querySelector('.ws-now-cta')).toHaveTextContent(COPY.homeB.nowCtaStart);
-    expect(cards().map((c) => c.querySelector('.ws-now-name')?.textContent)).toEqual(['케이지', '쳇바퀴', '모래 목욕통']); // REQUIRED 만
-    for (const c of cards()) {
-      expect(c).toHaveAttribute('data-ws-state', 'neutral');
-      expect(c.querySelector('.ws-glyph')).toBeNull();
+    expect(chipNames()).toEqual(['케이지', '쳇바퀴', '모래 목욕통']); // REQUIRED 만
+    for (const a of chips()) {
+      expect(a).toHaveAttribute('data-ws-state', 'neutral');
+      expect(a.querySelector('.ws-glyph')).toBeNull();
     }
-    expect(cards()[0].querySelector('.ws-now-reason')).toHaveTextContent(/^바닥이 넓어야 해요\.$/);
-    expect(cards()[0]).toHaveAttribute('href', '/hamster/golden/supplies/cage');
-    expect(cards()[0].closest('li')).toHaveAttribute('data-ws-id', 'supplyRequirements#req-cage');
-    // ≤767 항목 줄(MED-1): 필수 전부, 이름마다 L4 링크 · neutral(상태 표시 없음)
-    expect(links('all').map((a) => a.textContent)).toEqual(['케이지', '쳇바퀴', '모래 목욕통']);
-    expect(links('all').map((a) => a.getAttribute('href'))).toEqual(['/hamster/golden/supplies/cage', '/hamster/golden/supplies/wheel', '/hamster/golden/supplies/bath']);
-    for (const a of links('all')) expect(a).toHaveAttribute('data-ws-state', 'neutral');
+    expect(now()).not.toHaveTextContent('바닥이 넓어야 해요');
+    expect(chips().map((a) => a.getAttribute('href'))).toEqual(['/hamster/golden/supplies/cage', '/hamster/golden/supplies/wheel', '/hamster/golden/supplies/bath']);
     expect(now().querySelector('.ws-now-state')).toBeNull();
   });
 
@@ -128,12 +123,12 @@ describe('홈 B(R4-2)', () => {
       const { container, unmount } = render(<App page={page} captured={NO_CAPTURE} />);
       expect(container.innerHTML).not.toMatch(/ph-\d\d\b/);
       expect(container.querySelectorAll('[data-ws-photo], img.ws-photo, .ws-photo-frame')).toHaveLength(0);
-      expect(container.querySelectorAll('main span.ws-photo[aria-hidden="true"]').length).toBeGreaterThanOrEqual(5); // now-lead + 카드 3 + 규격
+      expect(container.querySelectorAll('main span.ws-photo[aria-hidden="true"]').length).toBeGreaterThanOrEqual(1); // 규격
       unmount();
     }
   });
 
-  it('359 T15: photos.nowLead·spec·cage 요구사항 photo → 그 자리만 img(cage 카드 1장), 생성 이미지는 틀 + 표기 1', () => {
+  it('359 T15: photos.spec → 규격 접힘 안에만 img(생성 이미지는 틀), nowLead·요구사항 사진은 홈에서 쓰지 않는다', () => {
     const p = typePage();
     const photos = {
       nowLead: { photoId: 'ph-fx-now', asset: '/assets/photos/fx-now.webp' },
@@ -141,38 +136,21 @@ describe('홈 B(R4-2)', () => {
     };
     const reqs = p.data.requirements.map((r) => (r.supplyItemId === 'cage' ? { ...r, photo: { photoId: 'ph-fx-cage', asset: '/assets/items/fx-cage.webp' } } : r));
     render(<App page={{ ...p, data: { ...p.data, types: [{ ...golden, photos }], requirements: reqs } }} captured={NO_CAPTURE} />);
-    expect(now().querySelector('li.ws-now-lead > img.ws-photo.ws-now-photo')?.getAttribute('data-ws-photo')).toBe('ph-fx-now');
-    expect(cards().map((c) => c.querySelector('img.ws-photo.ws-now-photo')?.getAttribute('data-ws-photo') ?? null)).toEqual(['ph-fx-cage', null, null]);
+    expect(Array.from(document.querySelectorAll('main img[data-ws-photo]')).map((i) => i.getAttribute('data-ws-photo'))).toEqual(['ph-fx-spec']);
     const spec = document.querySelector('[data-ws-section="spec"]') as HTMLElement;
-    const frame = spec.querySelector('.ws-photo-frame.ws-spec-sec-photo') as HTMLElement;
-    expect(frame.querySelector('img.ws-photo')?.getAttribute('data-ws-photo')).toBe('ph-fx-spec');
-    expect(spec.querySelectorAll('.ws-photo-notice')).toHaveLength(0);
+    expect(spec.querySelector('.ws-photo-frame.ws-spec-sec-photo img.ws-photo')).not.toBeNull();
     expect(document.querySelectorAll('main .ws-photo-notice')).toHaveLength(0);
   });
 
-  it('L3 후: 요약 「필수 3가지 중 2가지가 남았어요.」, 주 버튼 「남은 준비 2개 살펴보기」 → L2, 카드 = 남은 필수(입력 순서, ! 먼저 준비), 줄 = ✓ 준비완료 / 아직 준비 중(링크)', () => {
+  it('L3 후: 「필수 3가지 중 2가지가 남았어요.」 + 「남은 준비 2개 살펴보기」 → L2, 칩 = 필수 전부(입력 순서, ✓ 준비 · ! 먼저 준비 글리프 + 단어)', () => {
     answer({ wheel: { source: 'UNKNOWN', at: T } }, false);
     render(<App page={typePage()} captured={NO_CAPTURE} />);
     expect(now()).toHaveTextContent('필수 3가지 중 2가지가 남았어요.');
-    expect(cards().map((c) => c.getAttribute('data-ws-state'))).toEqual(['first', 'first']);
-    expect(cards().map((c) => c.querySelector('.ws-now-name')?.textContent)).toEqual(['케이지', '모래 목욕통']);
-    // L-1: FIRST 카드 = ! 글리프 + 보이는 단어(R4-1 GLYPH 표 first)
-    for (const c of cards()) {
-      const tag = c.querySelector('.ws-now-state') as HTMLElement;
-      expect(tag.querySelector('[data-ws-glyph="first"]')).toHaveTextContent('!');
-      expect(tag).toHaveTextContent(`!${COPY.glyphLabel.first}`);
-      expect(tag.querySelector('.ws-visually-hidden')).toBeNull();
-    }
-    const ready = now().querySelector('[data-ws-line="ready"]') as HTMLElement;
-    expect(ready.querySelector('[data-ws-glyph="ready"]')).toHaveTextContent('✓');
-    expect(ready).toHaveTextContent('준비완료쳇바퀴');
-    expect(links('ready').map((a) => a.getAttribute('href'))).toEqual(['/hamster/golden/supplies/wheel']);
-    const pending = now().querySelector('[data-ws-line="pending"]') as HTMLElement;
-    expect(pending.querySelector('.ws-now-line-label')).toHaveTextContent(COPY.homeB.nowPendingLabel);
     expect(
-      links('pending').map((a) => [a.querySelector('.ws-now-link-name')?.textContent, a.getAttribute('data-ws-state'), a.querySelector('.ws-now-state')?.textContent]),
+      chips().map((a) => [a.querySelector('.ws-now-link-name')?.textContent, a.getAttribute('data-ws-state'), a.querySelector('.ws-now-state')?.textContent]),
     ).toEqual([
       ['케이지', 'first', `!${COPY.glyphLabel.first}`],
+      ['쳇바퀴', 'ready', `✓${COPY.glyphLabel.ready}`],
       ['모래 목욕통', 'first', `!${COPY.glyphLabel.first}`],
     ]);
     const cta = now().querySelector('.ws-now-cta') as HTMLElement;
@@ -182,12 +160,28 @@ describe('홈 B(R4-2)', () => {
     expect(layerStore.get()?.kind).toBe('L2');
   });
 
-  it('채운 CTA 는 페이지에 하나(요약 카드), /save 는 a(텍스트 링크) 1개', () => {
+  it('채운 버튼 0(홈 B 는 텍스트 링크만), /save 는 a(텍스트 링크) 1개', () => {
     render(<App page={typePage()} captured={NO_CAPTURE} />);
-    expect(document.querySelectorAll('main .ws-btn--fill')).toHaveLength(1);
+    expect(document.querySelectorAll('main .ws-btn--fill')).toHaveLength(0);
     const saves = document.querySelectorAll('a[href="/save"]');
     expect(saves).toHaveLength(1);
     expect(saves[0].tagName).toBe('A');
+  });
+
+  it('접힘: 나중·규격·병원 = 닫힌 details(제목 h2 가 summary), 내용은 DOM 에 있다 · 「아직 비어 있는 품목 n개」는 한 접힘(NOT_NOW·카드 있는 품목 제외)', () => {
+    const saucer: PublicRequirement = { ...req('saucer', 'NOT_NOW', '원반형 쳇바퀴'), notNowReason: '나중에 봐요.' };
+    render(<App page={typePage([saucer])} captured={NO_CAPTURE} />);
+    for (const id of ['later', 'spec', 'vet']) {
+      const d = document.querySelector(`[data-ws-section="${id}"] > details.ws-fold`) as HTMLDetailsElement;
+      expect(d.open).toBe(false);
+      expect(d.querySelector(':scope > summary > h2')).not.toBeNull();
+      expect(d.children.length).toBeGreaterThan(1);
+    }
+    const empty = document.querySelectorAll('[data-ws-section="empty-items"] > details.ws-fold');
+    expect(empty).toHaveLength(1);
+    expect(empty[0].querySelector('summary')).toHaveTextContent('아직 비어 있는 품목 2개');
+    expect(Array.from(empty[0].querySelectorAll('li a')).map((a) => a.getAttribute('href'))).toEqual(['/hamster/golden/supplies/bath', '/hamster/golden/supplies/toy']);
+    expect(document.querySelector('[data-ws-section="vet"]')).toHaveTextContent(COPY.find.note);
   });
 
   it('DR-5 MINOR-2: 연결 시 저장 링크 텍스트 = saveLinked(화살표·› 없음), href /save 유지', () => {
@@ -205,23 +199,22 @@ describe('홈 B(R4-2)', () => {
     expect(document.body.textContent).not.toContain(COPY.homeB.doneLine);
     expect(now()).toHaveTextContent(COPY.homeB.nowEmpty);
     expect(now().textContent ?? '').not.toMatch(/\d+\s*(개|가지)/);
-    expect(cards()).toHaveLength(0);
     expect(now().querySelector('.ws-now-lines')).toBeNull();
-    expect(sections()).toEqual(['context', 'bundles', 'now', 'products', 'vet', 'save']); // 규격 숫자 없음 → spec 섹션 없음
+    expect(sections()).toEqual(['context', 'now', 'products', 'empty-items', 'bundles', 'vet', 'save']); // 규격 숫자 없음 → spec 섹션 없음
   });
 
-  it('K1: L3 후 REQUIRED 전부 ✓ → 완료 줄 + 「권장 항목 보기」, 항목 카드 0', () => {
+  it('K1: L3 후 REQUIRED 전부 ✓ → 완료 줄 + 「권장 항목 보기」, 칩 전부 ✓', () => {
     answer({ cage: { source: 'UNKNOWN', at: T }, wheel: { source: 'UNKNOWN', at: T }, bath: { source: 'UNKNOWN', at: T } });
     render(<App page={typePage()} captured={NO_CAPTURE} />);
     expect(now()).toHaveTextContent(COPY.homeB.doneLine);
     expect(now().querySelector('.ws-now-cta')).toHaveTextContent(COPY.homeB.doneCta);
-    expect(cards()).toHaveLength(0);
+    expect(chips().map((a) => a.getAttribute('data-ws-state'))).toEqual(['ready', 'ready', 'ready']);
   });
 
   it('나중에 필요한 것: NOT_NOW 시드 레코드만(이름 + notNowReason), 없으면 섹션 없음', () => {
     const saucer: PublicRequirement = { ...req('saucer', 'NOT_NOW', '원반형 쳇바퀴'), notNowReason: '세워진 쳇바퀴를 먼저 갖춘 뒤 필요할 때 고려해요.' };
     render(<App page={typePage([saucer])} captured={NO_CAPTURE} />);
-    expect(sections()).toEqual(['context', 'bundles', 'now', 'later', 'spec', 'products', 'vet', 'save']);
+    expect(sections()).toEqual(['context', 'now', 'products', 'empty-items', 'bundles', 'later', 'spec', 'vet', 'save']);
     const later = document.querySelector('[data-ws-section="later"]') as HTMLElement;
     expect(Array.from(later.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['원반형 쳇바퀴세워진 쳇바퀴를 먼저 갖춘 뒤 필요할 때 고려해요.']);
     expect(later.querySelector('li')).toHaveAttribute('data-ws-id', 'supplyRequirements#req-saucer');
@@ -260,6 +253,7 @@ describe('홈 B(R4-2)', () => {
       expect(v).toHaveTextContent(COPY.vet.searchLead);
       expect(v).not.toHaveTextContent(COPY.homeB.vetEmpty);
       expect(v).not.toHaveTextContent(COPY.homeB.vetLead);
+      expect(v).toHaveTextContent(COPY.find.note);
       expect(v.querySelectorAll('li, .ws-vet')).toHaveLength(0);
       expect(Array.from(v.querySelectorAll('a')).map((a) => [a.getAttribute('href'), a.textContent])).toEqual([['/vet', `${COPY.homeB.vetLink} →`]]);
       unmount();
@@ -279,7 +273,7 @@ describe('홈 B(R4-2)', () => {
     const btn = form.querySelector('button[type="submit"]') as HTMLElement;
     expect(btn).toHaveTextContent(COPY.search.submit);
     expect(btn).toHaveClass('ws-btn--outline');
-    expect(document.querySelectorAll('main .ws-btn--fill')).toHaveLength(1); // 채움 1 = 지금 필요한 것 CTA
+    expect(document.querySelectorAll('main .ws-btn--fill')).toHaveLength(0);
   });
 
   it('S8 homeSetBundles: SET_TIERS 순(추천 → 가성비), USED_MIX 제외 · 홈 카드도 같은 순서', () => {
@@ -295,7 +289,7 @@ describe('홈 B(R4-2)', () => {
     expect(sections()).not.toContain('bundles'); // USED_MIX 만이면 섹션 없음
   });
 
-  it('처음 준비한다면: 노출 구성안 카드(이름·목적·개수·참고 범위+면책) = 세트 상세 링크, 레일 아래 /setup 링크 없음, 「세트」 0 · 노출 시 bundle_viewed{animalTypeId, tier} tier 별 1회', () => {
+  it('처음 준비한다면: 노출 구성안 카드(이름·개수·참고 범위+면책, 목적 문장 0) = 세트 상세 링크, 레일 아래 /setup 링크 없음, 「세트」 0 · 노출 시 bundle_viewed{animalTypeId, tier} tier 별 1회', () => {
     const observed: Element[] = [];
     let cb: IntersectionObserverCallback = () => undefined;
     class IO {
@@ -319,6 +313,7 @@ describe('홈 B(R4-2)', () => {
     expect(b.querySelectorAll('li[data-ws-tier]')).toHaveLength(1);
     expect(b).toHaveTextContent('구성 b1');
     expect(b).toHaveTextContent(COPY.setup.priceNote);
+    expect(b.querySelector('.ws-photo, .ws-photo-frame, .ws-glyph')).toBeNull();
     expect(b.querySelector('a.ws-rail-foot')).toBeNull();
     expect(b.querySelector('li.ws-bundle > a.ws-bundle-link')).toHaveAttribute('href', '/hamster/golden/setup/b1');
     expect(b.textContent).not.toContain('세트');
@@ -367,10 +362,10 @@ describe('홈 B(R4-2)', () => {
     expect(layerStore.get()?.kind).toBe('L1');
   });
 
-  it('항목 카드 → L4 · 규격 링크 → L5 · 저장 링크 → L8(SPA push, URL 갱신)', () => {
+  it('항목 칩 → L4 · 규격 링크 → L5 · 저장 링크 → L8(SPA push, URL 갱신)', () => {
     window.history.replaceState(null, '', '/hamster/golden');
     render(<App page={typePage()} captured={NO_CAPTURE} />);
-    fireEvent.click(document.querySelector('[data-ws-section="now"] a.ws-now-card[href="/hamster/golden/supplies/cage"]') as Element);
+    fireEvent.click(document.querySelector('[data-ws-section="now"] a.ws-now-link[href="/hamster/golden/supplies/cage"]') as Element);
     expect(layerStore.get()).toMatchObject({ kind: 'L4', props: { typeId: golden.id, itemId: 'cage' } });
     expect(window.location.pathname).toBe('/hamster/golden/supplies/cage');
     act(() => layerStore.resetForTest());

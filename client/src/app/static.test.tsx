@@ -290,10 +290,10 @@ describe('R5 SPA push(C-R5-5)', () => {
     expect(readLayerState(window.history.state)).toBeNull();
   });
 
-  it('홈 B 항목 카드 → L4 push, ✕ = 부모로(레이어 state 없음)', async () => {
+  it('홈 B 항목 칩 → L4 push, ✕ = 부모로(레이어 state 없음)', async () => {
     window.history.replaceState(null, '', '/hamster/golden');
     mount(page, typeMain);
-    const card = document.querySelector('a.ws-now-card[href="/hamster/golden/supplies/wheel"]') as HTMLElement;
+    const card = document.querySelector('a.ws-now-link[href="/hamster/golden/supplies/wheel"]') as HTMLElement;
     expect(card).not.toBeNull();
     fireEvent.click(card);
     expect(window.location.pathname).toBe('/hamster/golden/supplies/wheel');

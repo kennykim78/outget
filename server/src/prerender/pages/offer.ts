@@ -29,12 +29,12 @@ function affiliateParts(p: SetProductView, aliNote: string | undefined, noteKey:
 }
 
 /** 몰 링크 하나. 알리 피드 행은 K4 전 빌드 오류(feed.ts coupangOnly). noteKey = 알리 고지 id 접미(페이지 안에서 유일). */
-export function goLink(p: SetProductView, where: string, aliNote: string | undefined, noteKey: string, extra = ''): string {
+export function goLink(p: SetProductView, where: string, aliNote: string | undefined, noteKey: string, extra = '', tone: 'outline' | 'fill' = 'outline'): string {
   if (!p.link || p.fixture) return '';
   if (p.source === 'FEED') coupangOnly(p.provider ?? 'UNKNOWN', where);
   const x = affiliateParts(p, aliNote, noteKey);
   if (!x) return '';
-  return `${x.before}<a class="ws-btn ws-btn--outline ws-set-go" href="${a(p.link.url)}" target="_blank" rel="${x.rel}"${x.desc} data-ws-shop="${a(p.link.shop)}"${extra}>${h(formatCopy(COPY.set.goShop, { shop: shopName(p.link.shop) }))}${NEW_WINDOW}</a>`;
+  return `${x.before}<a class="ws-btn ws-btn--${tone} ws-set-go" href="${a(p.link.url)}" target="_blank" rel="${x.rel}"${x.desc} data-ws-shop="${a(p.link.shop)}"${extra}>${h(formatCopy(COPY.set.goShop, { shop: shopName(p.link.shop) }))}${NEW_WINDOW}</a>`;
 }
 
 /** 「다음 상품 열기 1/N」 — 첫 품목 링크(클라 S9 가 href·번호를 넘긴다). openOrder 품목은 링크가 늘 있다(엔진 계약). */

@@ -12,7 +12,7 @@ import { specLine, type PublicProduct, type PublicRequirement } from '@ws/engine
 import { useLayerPage } from '../app/layerPage';
 import { toUserContext, useCage, CAGE_ITEM_ID } from '../context/cageStore';
 import { track } from '../events/track';
-import { safeProductImage } from '../home/ProductCard';
+import ProductCard, { safeProductImage } from '../home/ProductCard';
 import LikeToggle from '../reaction/LikeToggle';
 import { reactionCounts } from '../reaction/reactionStore';
 import AffNote from '../supply/AffNote';
@@ -27,6 +27,8 @@ import type { LayerContentProps } from '../ui/layer/LayerHost';
 import '../styles/layers.css';
 
 const EMPTY_SPEC: PublicProduct['specValues'] = {};
+/** 「같은 항목 다른 상품」 상한 — 프리렌더 SAME_ITEM_MAX 와 같은 값. */
+const SAME_ITEM_MAX = 6;
 
 export interface ReasonLine {
   glyph: GlyphKind;
@@ -100,8 +102,23 @@ export default function ProductLayer({ props, close }: LayerContentProps) {
   const spec = specLine(r.item.specSchema, p.specValues);
   const lm = yearMonth(p.specVerifiedAt);
   const reasons = productReasons(p, r, type.displayName, compat);
+  const core = spec.split(' · ')[0] ?? '';
+  // 판매처 버튼이 있으면 검색 블록은 접고 꼬리 채움 버튼도 없다(채움 CTA = 판매처 버튼 하나). 제휴 검색 링크·고지는 접지 않는다.
+  const hasShop = Boolean(p.offer && (!p.offer.affiliate || p.offer.note));
+  const foldSearch = hasShop && !affiliateDisclosureOn(r.searchLinks);
+  // 노출 상품만(ws-data = VERIFIED ∧ 최소 규격, 순서 그대로). 몰 피드 행은 넣지 않는다(불변식 ③).
+  const others = page.data.products.filter((x) => x.supplyItemId === p.supplyItemId && x.id !== p.id).slice(0, SAME_ITEM_MAX);
+  // 케이지와 맞지 않거나 확인이 필요한 결과가 있으면 「자세히 보기」를 펼친 채로 낸다.
+  const warn = reasons.some((x) => x.glyph !== 'ok');
+  const search = (
+    <div className="ws-supply-part">
+      <SearchBlock requirement={r} headingId={searchHeadId} />
+      <p className="ws-t-meta">{COPY.product.priceNote}</p>
+    </div>
+  );
   const goSearch = () => {
     const head = document.getElementById(searchHeadId);
+    head?.closest('details')?.setAttribute('open', '');
     head?.scrollIntoView?.({ block: 'start' });
     head?.focus();
   };
@@ -129,41 +146,67 @@ export default function ProductLayer({ props, close }: LayerContentProps) {
             </span>
             <LikeToggle productId={p.id} count={count} />
           </div>
-          {spec ? <p className="ws-t-body ws-product-detail-spec">{spec}</p> : null}
-          {lm ? <p className="ws-t-meta ws-product-detail-verified">{`${COPY.supplyLayer.lastVerified} ${lm}`}</p> : null}
+          {core ? <p className="ws-t-body ws-product-detail-spec">{core}</p> : null}
           {p.offer ? <ProductOffer offer={p.offer} /> : null}
-          <section className="ws-supply-part" data-ws-part="reasons">
-            <h3 className="ws-t-label ws-supply-head">{COPY.product.reasonsTitle}</h3>
-            <ul className="ws-reasons">
-              {reasons.map((x, i) => (
-                <li key={i} className="ws-t-body" data-ws-reason={x.glyph}>
-                  <Glyph kind={x.glyph} />
-                  {x.text}
-                </li>
-              ))}
-            </ul>
-            {compat.state === 'result'
-              ? compat.reasons.map((x, i) => (
-                  <p key={i} className="ws-t-meta" data-ws-reason-note="compat">
-                    {x.message}
-                  </p>
-                ))
-              : null}
-          </section>
-          <a className="ws-compat-link" href={encodeURI(`/${type.slug}/supplies/${r.supplyItemId}`)}>
-            {formatCopy(COPY.product.supplyBasisLink, { name: r.item.name })}
-          </a>
-          <div className="ws-supply-part">
-            <SearchBlock requirement={r} headingId={searchHeadId} />
-            <p className="ws-t-meta">{COPY.product.priceNote}</p>
-          </div>
+          <details className="ws-fold" data-ws-fold="detail" open={warn || undefined}>
+            <summary className="ws-t-label">{COPY.product.foldDetail}</summary>
+            {spec && spec !== core ? <p className="ws-t-body ws-product-detail-spec-full">{spec}</p> : null}
+            {lm ? <p className="ws-t-meta ws-product-detail-verified">{`${COPY.supplyLayer.lastVerified} ${lm}`}</p> : null}
+            <section className="ws-supply-part" data-ws-part="reasons">
+              <h3 className="ws-t-label ws-supply-head">{COPY.product.reasonsTitle}</h3>
+              <ul className="ws-reasons">
+                {reasons.map((x, i) => (
+                  <li key={i} className="ws-t-body" data-ws-reason={x.glyph}>
+                    <Glyph kind={x.glyph} />
+                    {x.text}
+                  </li>
+                ))}
+              </ul>
+              {compat.state === 'result'
+                ? compat.reasons.map((x, i) => (
+                    <p key={i} className="ws-t-meta" data-ws-reason-note="compat">
+                      {x.message}
+                    </p>
+                  ))
+                : null}
+            </section>
+            <a className="ws-compat-link" href={encodeURI(`/${type.slug}/supplies/${r.supplyItemId}`)}>
+              {formatCopy(COPY.product.supplyBasisLink, { name: r.item.name })}
+            </a>
+          </details>
+          {foldSearch ? (
+            <details className="ws-fold" data-ws-fold="search">
+              <summary className="ws-t-label">{COPY.supplyLayer.findWithCondition}</summary>
+              {search}
+            </details>
+          ) : (
+            search
+          )}
+          {others.length ? (
+            <section className="ws-supply-part" data-ws-part="products">
+              <h3 className="ws-t-label ws-supply-head">{formatCopy(COPY.product.sameItem, { name: r.item.name })}</h3>
+              <ul className="ws-supply-products" role="list">
+                {others.map((x) => (
+                  <ProductCard
+                    key={x.id}
+                    product={x}
+                    href={encodeURI(`/${type.slug}/products/${x.id}`)}
+                    specLine={specLine(r.item.specSchema, x.specValues).split(' · ')[0] || null}
+                    glyph={r.item.glyph}
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
       </LayerBody>
-      <LayerFoot>
-        <button type="button" className="ws-btn ws-btn--fill ws-product-detail-find" onClick={goSearch}>
-          {COPY.product.findWithCondition}
-        </button>
-      </LayerFoot>
+      {hasShop ? null : (
+        <LayerFoot>
+          <button type="button" className="ws-btn ws-btn--fill ws-product-detail-find" onClick={goSearch}>
+            {COPY.product.findWithCondition}
+          </button>
+        </LayerFoot>
+      )}
     </>
   );
 }

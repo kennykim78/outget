@@ -83,7 +83,8 @@ describe('옛 full 문서를 만료 뒤에 그림', () => {
     expect(document.body.textContent).not.toContain(COPY.feed.homeLead);
     openL4();
     await vi.waitFor(() => expect(l4()?.querySelector('li.ws-feed-row')).toBeTruthy());
-    expect(paths).toEqual(['/hamster/golden/feed/wheel.noprice.json']);
+    // 전체 상품 파일(noprice 판)을 먼저 읽고, 이 모의 응답은 그 형식이 아니라 종전 블록 파일로 폴백한다.
+    expect(paths).toEqual(['/hamster/golden/feed/wheel.all.noprice.json', '/hamster/golden/feed/wheel.noprice.json']);
     expect(document.body.textContent).not.toMatch(PRICE_OR_DATE);
   });
 

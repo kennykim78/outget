@@ -34,10 +34,8 @@ const build = (s: SeedBundle): SiteBuild => buildSite(s, baseOptions(FIXTURE_AS_
 const typePage = (b: SiteBuild, typeId: string) => b.pages.find((p) => p.route.kind === 'TYPE' && p.route.typeId === typeId)!;
 const wireReqs = (html: string): Rec[] => ((JSON.parse(WS_RE.exec(html)![1]) as Rec).data as Rec).requirements as Rec[];
 const reqById = (rs: Rec[], id: string): Rec => rs.find((r) => r.requirementId === id)!;
-const nowReason = (html: string, item: string): string | null => {
-  const m = new RegExp(`<li class="ws-now-item" data-ws-item="${item}"[^>]*>[\\s\\S]*?<span class="ws-t-body ws-muted ws-now-reason">([^<]*)</span>`).exec(html);
-  return m ? m[1] : null;
-};
+/** 홈 「지금 필요한 것」 구획 — 12/14 부터 칩(이름)만, 이유 줄 없음. */
+const nowSection = (html: string): string => /data-ws-section="now"[\s\S]*?<\/section>/.exec(html)![0];
 const SHORT_SAUCER = '쳇바퀴부터 갖추고 나서 봐도 돼요.'; // 테스트 전용 가짜 값(NOT_NOW)
 const laterReason = (html: string, item: string): string | null => {
   const m = new RegExp(`<li data-ws-item="${item}"[^>]*><span class="ws-t-cta ws-later-name">[^<]*</span><span class="ws-t-body ws-muted ws-later-reason">([^<]*)</span>`).exec(html);
@@ -63,16 +61,15 @@ describe('값 없음 — 키 부재(실시드에서 whyShort 만 뺀 승격 픽�
     const withKey = (REAL.catalog as unknown as { supplyRequirements: Rec[] }).supplyRequirements.filter((r) => Object.prototype.hasOwnProperty.call(r, 'whyShort')).map((r) => r.id);
     expect(withKey).toEqual(['req-syrian-wheel', SECOND.requirementIds[1]]);
   });
-  it('실시드 값(채택 whyShort, 승격 메모리 사본)은 이유 줄에 그대로 — 골든 쳇바퀴', () => {
+  it('홈 B 지금 필요한 것 = 항목 칩(이름)만 — why·whyShort 문장 0', () => {
     const wheel = realSeed().supplyRequirements.find((r) => r.id === 'req-syrian-wheel')!;
     expect(typeof wheel.whyShort).toBe('string');
-    expect(nowReason(typePage(REAL, 'hamster-golden').html, 'wheel')).toBe(wheel.whyShort);
-    expect(nowReason(typePage(OFF, 'hamster-golden').html, 'wheel')).toBe(firstSentence(wheel.why));
-  });
-  it('이유 줄 = firstSentence(why)(D9 ① 동작 보존)', () => {
-    const p = typePage(OFF, 'hamster-golden');
-    const cage = reqById(p.data.data.requirements as unknown as Rec[], 'req-syrian-cage');
-    expect(nowReason(p.html, 'cage')).toBe(firstSentence(cage.why as string));
+    for (const b of [REAL, OFF]) {
+      const now = nowSection(typePage(b, 'hamster-golden').html);
+      expect(now).toContain('data-ws-now-link="wheel"');
+      expect(now).not.toContain(wheel.whyShort as string);
+      expect(now).not.toContain(firstSentence(wheel.why));
+    }
   });
 });
 
@@ -103,11 +100,13 @@ describe('값 있음 — 있는 행만 키, 이유 줄 = whyShort', () => {
     expect(page).toEqual(golden.data);
   });
 
-  it('홈 B 지금 필요한 것 카드: whyShort 행은 whyShort, 다른 타입(같은 why, whyShort 없음)은 firstSentence', () => {
-    expect(nowReason(golden.html, 'cage')).toBe(SHORT_CAGE);
-    expect(nowReason(golden.html, 'wheel')).toBe(SHORT_WHEEL);
-    const why = (reqById(second.data.data.requirements as unknown as Rec[], 'req-fixture-cage').why as string);
-    expect(nowReason(second.html, 'cage')).toBe(firstSentence(why));
+  it('홈 B 지금 필요한 것 칩: whyShort 값이 있어도 이유 문장 0', () => {
+    for (const p of [golden, second]) {
+      const now = nowSection(p.html);
+      expect(now).toContain('data-ws-now-link="cage"');
+      expect(now).not.toContain(SHORT_CAGE);
+      expect(now).not.toContain(SHORT_WHEEL);
+    }
   });
 
   it('나중에 필요한 것(NOT_NOW): notNowReason 없는 행은 whyShort, notNowReason 있는 행은 notNowReason(client HomeB 와 같은 우선순위)', () => {
@@ -148,8 +147,6 @@ describe('값 있음 — 있는 행만 키, 이유 줄 = whyShort', () => {
     expect(changed.length).toBeGreaterThan(0);
     expect(ON.catalogFile).not.toBe(OFF.catalogFile);
     expect(changed).toContain(golden.route.file);
-    // 이유 줄은 HTML 본문에도 바뀐다(ws-data 밖).
-    expect(golden.html.replace(WS_RE, '')).not.toBe(typePage(OFF, 'hamster-golden').html.replace(WS_RE, ''));
     // 두 번째 타입 본문(ws-data 밖)은 그대로 — catalogUrl 만 ws-data 안에서 바뀐다.
     expect(second.html.replace(WS_RE, '')).toBe(typePage(OFF, SECOND.typeId).html.replace(WS_RE, ''));
   });

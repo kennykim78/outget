@@ -4,7 +4,7 @@
 //   응답 검사는 fail-closed(형식이 하나라도 어긋나면 블록 전체를 버린다 — 「실패」 상태, 행 0):
 //     키 집합 정확 · 단계(noprice 면 priceCheckedOn·price 키 자체가 없어야) · 링크 isFeedLink · 이미지 isFeedImageUrl ·
 //     GENERAL_INFO(398 불변식 7 — 블록·요구사항·타입 중 하나라도)면 블록 거부(배지 무관, 362 D-7 폐기)·요청 0 · 알리 행 거부(고지 문안 Kenny 결정 전, 프리렌더 feed.ts 와 같은 막음).
-//   이 파일은 HomeB(클라 순서 모듈)가 import 하지 않는다 — 홈 레일 데이터는 pageData isWsFeedData 가 이미 검사했다.
+//   이 파일은 HomeB(클라 순서 모듈)가 import 하지 않는다(홈 상품 격자는 HomeBFeed 가 읽는다) — 홈 레일 데이터는 pageData isWsFeedData 가 이미 검사했다.
 import { useCallback, useEffect, useState } from 'react';
 import {
   FEED_EXCLUDED_CATEGORIES,
@@ -15,10 +15,13 @@ import {
   isFeedLink,
   type PublicAnimalType,
   type PublicFeedBlock,
+  type PublicFeedCatalog,
+  type PublicFeedCatalogRow,
   type PublicFeedRow,
   type PublicRequirement,
   type WsPageData,
 } from '@ws/engine';
+import { feedDisclosure, type FeedProvider } from './feedLink';
 import { resetFeedTitleForTest } from './feedTitle';
 
 type Stage = 'full' | 'noprice';
@@ -89,6 +92,39 @@ export function parseFeedBlock(raw: unknown, ex: FeedExpect): PublicFeedBlock | 
   return raw as unknown as PublicFeedBlock;
 }
 
+const CAT_ROW_KEYS = ['provider', 'title', 'url', 'imageUrl', 'fit', 'tooSmall'] as const;
+const CAT_ROW_KEYS_PRICE = ['provider', 'title', 'url', 'imageUrl', 'price', 'fit', 'tooSmall'] as const;
+const CAT_KEYS = ['v', 'typeId', 'supplyItemId', 'generalInfo', 'rows'] as const;
+const CAT_KEYS_FULL = ['v', 'typeId', 'supplyItemId', 'generalInfo', 'priceCheckedOn', 'rows'] as const;
+const FITS: readonly unknown[] = ['MET', 'PARTIAL', 'UNKNOWN', 'BELOW'];
+
+function isCatalogRow(v: unknown, full: boolean): v is PublicFeedCatalogRow {
+  if (!isRecord(v) || !exactKeys(v, full ? CAT_ROW_KEYS_PRICE : CAT_ROW_KEYS)) return false;
+  if (v.provider !== 'COUPANG' && v.provider !== 'ALIEXPRESS') return false;
+  const provider: FeedProvider = v.provider;
+  // 고지 문안이 없는 공급자 행이 섞이면 목록 전체를 버린다(지금의 거부 동작).
+  if (!feedDisclosure[provider]) return false;
+  if (typeof v.title !== 'string' || v.title.trim() === '') return false;
+  if (!isFeedLink(provider, v.url)) return false;
+  if (v.imageUrl !== null && !isFeedImageUrl(provider, v.imageUrl)) return false;
+  if (full && !isPrice(v.price)) return false;
+  // 「작아요」 표시는 BELOW 행에만 있을 수 있다.
+  return FITS.includes(v.fit) && typeof v.tooSmall === 'boolean' && (!v.tooSmall || v.fit === 'BELOW');
+}
+
+/** 「전체 상품」 파일 검사(fail-closed, 키 집합 정확) — 행 순서는 파일 그대로, 행 수 상한 없음. */
+export function parseFeedCatalog(raw: unknown, ex: FeedExpect): PublicFeedCatalog | null {
+  if (!isRecord(raw) || raw.v !== 1) return null;
+  const full = ex.stage === 'full';
+  if (!exactKeys(raw, full ? CAT_KEYS_FULL : CAT_KEYS)) return null;
+  if (raw.typeId !== ex.typeId || raw.supplyItemId !== ex.itemId) return null;
+  if (raw.generalInfo !== false || ex.generalInfo) return null;
+  if (full && feedCheckedParts(raw.priceCheckedOn) === null) return null;
+  const rows = raw.rows;
+  if (!Array.isArray(rows) || !rows.every((r) => isCatalogRow(r, full))) return null;
+  return raw as unknown as PublicFeedCatalog;
+}
+
 /** 같은 오리진 상대 경로만(「/」 하나로 시작, 스킴·「//」·역슬래시 0). feedJsonPath 결과를 한 번 더 확인한다. */
 export function isSameOriginPath(p: string): boolean {
   return /^\/[a-z0-9][a-z0-9/._-]*\.json$/.test(p) && !p.includes('//') && !p.includes('..');
@@ -105,35 +141,47 @@ export function feedPathFor(page: WsPageData, type: PublicAnimalType | null, r: 
   return isSameOriginPath(p) ? p : null;
 }
 
-/** 푸터 고지 F 의 피드 몫(서버 feedLinksOn 과 같은 규칙): 홈 레일 카드 ≥ 1, 또는 열린 L4 품목이 data.feed.items 에 있음. */
+/** 「전체 상품」 파일 경로 — data.feed.all 에 있는 품목만. 그 밖의 조건은 추천 블록과 같다(아니면 null, fetch 0). */
+export function feedCatalogPathFor(page: WsPageData, type: PublicAnimalType | null, r: PublicRequirement | null): string | null {
+  const feed = page.data.feed;
+  if (!feed || !type || !r) return null;
+  if (type.generalInfo || r.generalInfo) return null;
+  if (!feed.all.includes(r.supplyItemId)) return null;
+  if (FEED_EXCLUDED_CATEGORIES.includes(r.item.category)) return null;
+  const p = feedJsonPath(type.slug, `${r.supplyItemId}.all`, feed.stage);
+  return isSameOriginPath(p) ? p : null;
+}
+
+/** 푸터 고지 F 의 피드 몫: 홈 레일 카드 ≥ 1, 또는 열린 L4 품목이 data.feed.items(추천 블록)·all(전체 상품 목록)에 있음. */
 export function feedFooterOn(page: WsPageData, open: { kind: string; props: Readonly<Record<string, unknown>> } | null): boolean {
   const feed = page.data.feed;
   if (!feed) return false;
   if (feed.rail.length > 0) return true;
-  return open !== null && open.kind === 'L4' && typeof open.props.itemId === 'string' && feed.items.includes(open.props.itemId);
+  return open !== null && open.kind === 'L4' && typeof open.props.itemId === 'string' && (feed.items.includes(open.props.itemId) || feed.all.includes(open.props.itemId));
 }
 
-export type FeedState = { kind: 'none' } | { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; block: PublicFeedBlock };
-
-type Outcome = { kind: 'none' } | { kind: 'error' } | { kind: 'ready'; block: PublicFeedBlock };
+type Outcome<T> = { kind: 'none' } | { kind: 'error' } | { kind: 'ready'; block: T };
+export type FeedState<T = PublicFeedBlock> = Outcome<T> | { kind: 'loading' };
 
 /** 시험 주입 지점(네트워크 모의). 기본 = 전역 fetch(같은 오리진 상대 경로만 넘어온다). */
 export const feedDeps = {
   fetch: (path: string): Promise<Response> => fetch(path, { credentials: 'same-origin' }),
 };
 
-const cache = new Map<string, Promise<Outcome>>();
+const cache = new Map<string, Promise<Outcome<unknown>>>();
 
 export function resetFeedCacheForTest(): void {
   cache.clear();
   resetFeedTitleForTest();
 }
 
-function load(path: string, ex: FeedExpect): Promise<Outcome> {
+type Parse<T> = (raw: unknown, ex: FeedExpect) => T | null;
+
+function load<T extends { rows: readonly unknown[] }>(path: string, ex: FeedExpect, parse: Parse<T>): Promise<Outcome<T>> {
   const key = `${path}|${ex.generalInfo ? 1 : 0}`;
-  const hit = cache.get(key);
+  const hit = cache.get(key) as Promise<Outcome<T>> | undefined;
   if (hit) return hit;
-  const p = (async (): Promise<Outcome> => {
+  const p = (async (): Promise<Outcome<T>> => {
     let res: Response;
     try {
       res = await feedDeps.fetch(path);
@@ -149,7 +197,7 @@ function load(path: string, ex: FeedExpect): Promise<Outcome> {
     } catch {
       return { kind: 'error' };
     }
-    const block = parseFeedBlock(raw, ex);
+    const block = parse(raw, ex);
     if (block === null) return { kind: 'error' };
     return block.rows.length === 0 ? { kind: 'none' } : { kind: 'ready', block };
   })();
@@ -161,9 +209,10 @@ function load(path: string, ex: FeedExpect): Promise<Outcome> {
   return p;
 }
 
-/** L4 피드 상태. path 가 null 이면 항상 none(요청 안 함). */
-export function useFeedBlock(path: string | null, ex: Omit<FeedExpect, 'stage'> & { stage: Stage | null }): { state: FeedState; retry(): void } {
-  const [state, setState] = useState<FeedState>(path === null ? { kind: 'none' } : { kind: 'loading' });
+type FeedHookExpect = Omit<FeedExpect, 'stage'> & { stage: Stage | null };
+
+function useFeedFile<T extends { rows: readonly unknown[] }>(path: string | null, ex: FeedHookExpect, parse: Parse<T>): { state: FeedState<T>; retry(): void } {
+  const [state, setState] = useState<FeedState<T>>(path === null ? { kind: 'none' } : { kind: 'loading' });
   const [nonce, setNonce] = useState(0);
   const { typeId, itemId, stage, generalInfo } = ex;
   useEffect(() => {
@@ -173,13 +222,48 @@ export function useFeedBlock(path: string | null, ex: Omit<FeedExpect, 'stage'> 
     }
     let live = true;
     setState({ kind: 'loading' });
-    void load(path, { typeId, itemId, stage, generalInfo }).then((o) => {
+    void load(path, { typeId, itemId, stage, generalInfo }, parse).then((o) => {
       if (live) setState(o);
     });
     return () => {
       live = false;
     };
-  }, [path, typeId, itemId, stage, generalInfo, nonce]);
+  }, [path, typeId, itemId, stage, generalInfo, parse, nonce]);
   const retry = useCallback(() => setNonce((n) => n + 1), []);
   return { state, retry };
+}
+
+/**
+ * 동물 홈 상품 격자 — 여러 품목의 「전체 상품」 파일을 한 번에 읽는다. 실패·404·형식 오류 품목은 그 품목만 빠진다.
+ *   null = 아직(첫 렌더 포함 — 프리렌더와 같은 출력). 결과 순서 = targets 순서.
+ */
+export function useFeedCatalogs(
+  targets: readonly { itemId: string; path: string }[],
+  ex: Omit<FeedHookExpect, 'itemId'>,
+): PublicFeedCatalog[] | null {
+  const { typeId, stage, generalInfo } = ex;
+  const key = JSON.stringify([typeId, stage, generalInfo, targets.map((t) => [t.itemId, t.path])]);
+  const [result, setResult] = useState<{ key: string; catalogs: PublicFeedCatalog[] } | null>(null);
+  useEffect(() => {
+    if (stage === null || targets.length === 0) return;
+    let live = true;
+    void Promise.all(targets.map((t) => load(t.path, { typeId, itemId: t.itemId, stage, generalInfo }, parseFeedCatalog))).then((all) => {
+      if (live) setResult({ key, catalogs: all.flatMap((o) => (o.kind === 'ready' ? [o.block] : [])) });
+    });
+    return () => {
+      live = false;
+    };
+    // targets 는 key 에 들어 있다.
+  }, [key]);
+  return result !== null && result.key === key ? result.catalogs : null;
+}
+
+/** L4 피드 상태. path 가 null 이면 항상 none(요청 안 함). */
+export function useFeedBlock(path: string | null, ex: FeedHookExpect): { state: FeedState; retry(): void } {
+  return useFeedFile(path, ex, parseFeedBlock);
+}
+
+/** L4 「전체 상품」 상태. 실패는 호출부가 목록을 버린다. */
+export function useFeedCatalog(path: string | null, ex: FeedHookExpect): FeedState<PublicFeedCatalog> {
+  return useFeedFile(path, ex, parseFeedCatalog).state;
 }

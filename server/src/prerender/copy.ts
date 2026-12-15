@@ -131,6 +131,8 @@ export const COPY = deepFreeze({
     nowCtaStart: '지금 필요한 것 보기',
     /** 모바일 줄 — 아직 준비 중인 필수 항목 이름 앞 라벨(준비완료 줄은 ✓ 글리프 + 숨김 라벨). */
     nowPendingLabel: '아직 준비 중',
+    /** 시안 1단계: 상품 격자에 카드가 없는 항목 접힘의 제목. */
+    emptyItems: '아직 비어 있는 품목 {n}개',
     nowEmpty: sent('검수를 마친 준비 목록을 정리하고 있어요'),
     laterTitle: '나중에 필요한 것',
     /** 홈 B 구성안 레일 제목 · 구성안 페이지(/setup) 제목(R4-2b — PRD US-003 ③ 복원). */
@@ -228,6 +230,8 @@ export const COPY = deepFreeze({
     avoid: '피할 것',
     alternatives: '대안',
     checkSpec: '규격 확인',
+    /** 「전체 상품」 목록이 있을 때 접힌 설명 묶음의 제목. */
+    foldWhy: '왜 필요한지·주의할 점',
     findWithCondition: '이 조건으로 찾기',
     findCoupang: '이 조건으로 쿠팡에서 찾기',
     findNaver: '이 조건으로 네이버에서 찾기',
@@ -397,6 +401,8 @@ export const COPY = deepFreeze({
     reasonCageBelowMin: '내 케이지 조건에서 최소 요구 미충족',
     likeAria: '마음에 들어요',
     supplyBasisLink: '{name} 기준 보기 ›',
+    foldDetail: '자세히 보기',
+    sameItem: '같은 {name} 다른 상품',
     priceNote: sent('가격·판매처는 검색 결과에서 확인해요'),
   },
   /**
@@ -429,6 +435,17 @@ export const COPY = deepFreeze({
     errorTitle: sent('상품 목록을 불러오지 못했어요'),
     errorBody: sent('아래 「이 조건으로 찾기」로 몰에서 바로 찾아볼 수 있어요.'),
     retry: '다시 시도하기',
+    /** 「전체 상품」 목록(불변식 3·7 개정 12/14) — 판정 배지가 아니라 표기 값 분류. */
+    allTitle: '전체 상품',
+    allCount: '{n}개',
+    /** 동물 홈 상품 격자의 품목 칩 — 거르지 않음. */
+    chipAll: '전체',
+    /** 동물 홈 격자에서 뺀 미달 행 수(0 이면 줄 없음). 크기 밖 사유도 있어 「작아요」라고 쓰지 않는다. */
+    homeBelow: '최소 규격 미달 {n}개는 여기서 뺐어요',
+    more: '더 보기',
+    fitUnknown: '미확인',
+    /** 치수 사유 미달이 확실할 때만. */
+    tooSmall: '이 동물엔 작아요',
   },
   /** UX §4 L8 — /save 는 SPA 셸. PRD US-025 고정 문구 3개 + R5 상태 문구(스펙33 §7). */
   save: {
@@ -615,6 +632,7 @@ export const COPY = deepFreeze({
     reasonLabel: '이 제품을 넣은 이유',
     candidates: '다른 후보 {n}개',
     candidatesAll: '{item} 전체 보기 ›',
+    findItem: '찾기',
     owned: '이미 있어요',
     ownedNote: '가진 것 · 합계에서 빠져요',
     emptySlot: sent('아직 고른 상품이 없어요'),

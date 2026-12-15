@@ -3,7 +3,7 @@
 //   레이어 딥링크(L4·L5·L7 URL, /save)는 ws-data 로 같은 React 레이어를 마운트(app/deepLink) — 정적 aside 는 레이어 마운트와
 //   같은 useLayoutEffect 에서 걷힌다(이중 aside 0). 문서 안 레이어 URL 링크는 app/layerLinks 가 push 로 가로챈다.
 //   데이터는 page(ws-data)만 — 재노출·재정렬 없음(불변식 ③). 인증 컨텍스트 없음(D10).
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { WsPageData } from '@ws/engine';
 import { useAnimalSelection } from './animal/selection';
 import { deepLinkFor } from './app/deepLink';
@@ -15,7 +15,7 @@ import { routeView } from './app/routeView';
 import StaticMain from './app/StaticMain';
 import type { CapturedStatic } from './app/staticCapture';
 import HomeA from './home/HomeA';
-import HomeB from './home/HomeB';
+import HomeBFeed from './home/HomeBFeed';
 import { tipsFromCaptured } from './home/tipsCapture';
 import Footer from './shell/Footer';
 import { feedFooterOn } from './supply/feedBlock';
@@ -52,6 +52,8 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   const type = pickShellType(page.data.types, page.route.typeId, stored);
   const continueType = pickShellType(page.data.types, null, stored);
   const current = navCurrentFor(page.route.kind);
+  // 동물 홈 격자만 제휴 상품을 보이는 경우의 푸터 고지(레일·L4 와 같은 문안).
+  const [gridAff, setGridAff] = useState(false);
   const rv = routeView(page);
   // S14 참고 글: 팁은 ws-data 밖(302 r2) — 같은 문서 프리렌더 main 의 목록에서 1회 읽는다(home/tipsCapture). TYPE 문서에만 있다.
   const capturedTips = useMemo(() => (page.route.kind === 'TYPE' ? tipsFromCaptured(captured.main) : []), [page.route.kind, captured.main]);
@@ -87,7 +89,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   if (rv.view === 'homeA') {
     view = <HomeA page={page} continueType={continueType} onPick={openL1} />;
   } else if (rv.view === 'homeB') {
-    view = <HomeB page={livePage} type={rv.type} tips={capturedTips} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
+    view = <HomeBFeed page={livePage} type={rv.type} tips={capturedTips} onGridAffiliate={setGridAff} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
   } else if (rv.view === 'vet') {
     const fallback = <StaticMain kind={page.route.kind} html={captured.main} />;
     view = (
@@ -113,7 +115,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
       />
       {view}
       <Footer
-        affNote={layerAffiliateOn(page, open) || feedFooterOn(livePage, open)}
+        affNote={layerAffiliateOn(page, open) || feedFooterOn(livePage, open) || gridAff}
         aliNote={openOffer?.note ?? (rv.view === 'static' && mainAliNote ? unescapeText(mainAliNote) : undefined)}
       />
       <LayerPageProvider page={livePage}>

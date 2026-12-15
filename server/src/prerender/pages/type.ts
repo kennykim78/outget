@@ -56,11 +56,13 @@ export function crumbsOf(t: TypeModel): Crumb[] {
 type ItemOf = RequirementModel['item'];
 
 /** 스펙22 §2.7 — li.ws-product > a > img|span.ws-tile, .ws-product-title, .ws-spec(비면 생략), .ws-badge(○ 기준 충족, R4-1). 가격·판매처 없음. */
-function productCard(t: TypeModel, p: PublicProduct, item: ItemOf | undefined): string {
+/** brief = 홈 격자(규격 핵심 1개만 — client HomeB 와 같은 자름). */
+function productCard(t: TypeModel, p: PublicProduct, item: ItemOf | undefined, brief = false): string {
   const img = p.imageAsset
     ? `<img src="${a(p.imageAsset)}" alt="${a(p.title)}" loading="lazy" decoding="async" width="160" height="160">`
     : imageTile(item?.glyph);
-  const spec = item ? specLine(item.specSchema, p.specValues) : '';
+  const line = item ? specLine(item.specSchema, p.specValues) : '';
+  const spec = brief ? line.split(' · ')[0] : line;
   return [
     `<li class="ws-product" data-ws-id="curatedProducts#${a(p.id)}">`,
     `<a href="${a(hrefOf(`${base(t)}/products/${p.id}`))}">`,
@@ -79,9 +81,6 @@ function productCard(t: TypeModel, p: PublicProduct, item: ItemOf | undefined): 
 function itemFor(t: TypeModel, itemId: string): ItemOf | undefined {
   return t.requirements.find((r) => r.item.id === itemId)?.item;
 }
-
-/** 구성안 글리프(client home/BundleCard.tsx TIER_GLYPH 와 같은 표). */
-const TIER_GLYPH: Readonly<Record<string, string>> = { BUDGET: '\u{1F33F}', BALANCED: '☁', USED_MIX: '♻' };
 
 /**
  * S8(05 spec §3.1·§4.1, D-S1·D-S3): 홈 B 세트 카드 = 노출 구성안 중 SET_TIERS(추천 → 가성비) 순, USED_MIX 제외.
@@ -102,15 +101,11 @@ function bundleCard(t: TypeModel, b: TypeModel['bundles'][number]): string {
   return [
     `<li class="ws-bundle" data-ws-id="setupBundles#${a(b.id)}" data-ws-tier="${a(b.tier)}">`,
     `<a class="ws-bundle-link" href="${a(hrefOf(`${base(t)}/setup/${b.id}`))}">`,
-    photoTile(b.photo, 'ws-bundle-photo'),
-    `<span class="ws-bundle-glyph" aria-hidden="true">${h(TIER_GLYPH[b.tier] ?? '')}</span>`,
     `<h3 class="ws-t-section">${h(b.name)}</h3>`,
-    `<p class="ws-t-meta ws-muted">${h(b.purpose)}</p>`,
     `<p class="ws-t-spec">${h(formatCopy(COPY.bundle.itemCount, { n: b.itemIds.length }))}</p>`,
     b.estimatedRangeText
       ? `<p class="ws-range ws-t-meta ws-muted">${h(b.estimatedRangeText)}</p><p class="ws-range-note ws-t-meta ws-muted">${h(COPY.setup.priceNote)}</p>`
       : '',
-    b.hasItems ? '' : `<p class="ws-bundle-unsigned ws-t-meta ws-muted">${h(COPY.set.unsigned)}</p>`,
     '</a>',
     '</li>',
   ]
@@ -147,6 +142,18 @@ function homeSecHead(id: string, title: string, lead?: string | null): string {
   }</div>`;
 }
 
+/** 접히는 섹션 — client HomeB FoldSection 과 같은 마크업. */
+function foldSection(o: { section: string; className: string; titleId: string; title: string; dataId?: string; body: readonly string[] }): string[] {
+  return [
+    `<section class="ws-home-sec ${o.className}" data-ws-section="${a(o.section)}"${o.dataId ? ` data-ws-id="${a(o.dataId)}"` : ''} aria-labelledby="${a(o.titleId)}">`,
+    '<details class="ws-fold">',
+    `<summary><h2 id="${a(o.titleId)}" class="ws-t-section ws-home-sec-title">${h(o.title)}</h2></summary>`,
+    ...o.body,
+    '</details>',
+    '</section>',
+  ];
+}
+
 /**
  * 「{용품} 규격 확인」 대상 — t.requirements(= ws-data 순서)에서 처음 나오는 REQUIRED 중 최소 규격 숫자(엔진 minSpecFigure)가 있는 것.
  *   client home/HomeB.tsx specTarget 과 같은 규칙. 없으면 null(섹션 없음 — 숫자를 만들지 않는다, 불변식 ⑥·⑦).
@@ -162,12 +169,11 @@ function specTarget(t: TypeModel): { r: RequirementModel; figure: MinSpecFigure 
 
 /**
  * 타입 홈 본문(부모 페이지, R4 시안 home_selected 톤 · R4-2b PRD US-003 섹션 복원) — client home/HomeB.tsx 의 빈 저장소(2질문 전·내 케이지 없음·이메일 미연결)
- *   출력과 같은 태그·클래스·id·aria. 컨텍스트 헤더(+ S8 준비물 찾기 폼) → 처음 준비한다면(S8: 세트 카드 레일 맨 위, 05 §4.1 — K7 문서 개정 대기)
- *   → 지금 필요한 것(요약 카드 + 필수 항목 카드 neutral + 모바일 항목 링크 줄) → 나중에 필요한 것(NOT_NOW)
- *   → {용품} 규격 확인(엔진 minSpecFigure) → 기준에 맞는 준비물(상품 레일, 노출 순서 그대로 — 불변식 ③)
- *   → 병원(S8 정리: /vet 지도 검색 안내 + 링크) → 저장 안내.
- *   데이터 없는 나중에·처음 준비·규격·준비물은 섹션 없음.
- *   하이드레이션 후에만 동작하는 버튼(① 주 버튼 → L2)은 정적에서 같은 클래스의 링크(첫 필수 항목 L4 문서).
+ *   출력과 같은 태그·클래스·id·aria. 12/14 홈 시안 순서: 컨텍스트 헤더(+ S8 준비물 찾기 폼) → 지금 필요한 것(항목 칩 + 텍스트 링크)
+ *   → 기준에 맞는 준비물(상품 레일, 노출 순서 그대로 — 불변식 ③) → 몰 상품 → 아직 빈 품목(접힘) → 처음 준비한다면(간략 세트 카드)
+ *   → 나중에 필요한 것(접힘) → {용품} 규격 확인(접힘, 엔진 minSpecFigure) → 참고 팁 → 병원(접힘) → 저장 링크.
+ *   데이터 없는 구획은 섹션 없음. 접힘은 네이티브 details — JS 없이 열리고 내용은 HTML 에 있다.
+ *   하이드레이션 후에만 동작하는 버튼(① → L2)은 정적에서 같은 클래스의 링크(첫 필수 항목 L4 문서).
  */
 /**
  * 356(Kenny 11/23 예외 2 · K4): 일반 참고 정보 고지 — 타입 표지(pub.generalInfo)가 있으면 종 페이지 머리(h1 다음) 1회, 없으면 ''(바이트 동일).
@@ -181,74 +187,62 @@ function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): s
   const required = t.requirements.filter((r) => r.pub.priority === 'REQUIRED');
   const later = t.requirements.filter((r) => r.pub.priority === 'NOT_NOW');
   const itemHref = (r: RequirementModel): string => hrefOf(`${base(t)}/supplies/${r.item.id}`);
-  const nowCard = (r: RequirementModel): string => {
-    // D9 ②: 이유 한 줄 = whyShort ?? firstSentence(why) (engine reasonLine 단일 소스 — client HomeB 와 같은 함수).
-    const reason = reasonLine(r.pub);
-    return [
-      `<li class="ws-now-item" data-ws-item="${a(r.item.id)}" data-ws-id="supplyRequirements#${a(r.requirementId)}">`,
-      `<a class="ws-now-card" href="${a(itemHref(r))}" data-ws-state="neutral">`,
-      // 사진 자리 — 품목 자리 사진(engine resolvePhoto use=item, 359). 사용 가능 사진이 없으면 지금 그대로 빈 블록.
-      photoTile(r.pub.photo, 'ws-now-photo'),
-      `<span class="ws-t-title ws-now-name">${h(r.item.name)}</span>`,
-      reason ? `<span class="ws-t-body ws-muted ws-now-reason">${h(reason)}</span>` : '',
-      '</a></li>',
-    ].join('');
-  };
-  const lead = [
-    '<li class="ws-now-lead">',
-    photoTile(t.pub.photos?.nowLead, 'ws-now-photo'),
-    `<h3 class="ws-t-title ws-now-name">${h(COPY.homeB.nowCardTitle)}</h3>`,
-    `<p class="ws-t-body ws-muted ws-now-count">${h(required.length ? COPY.homeB.nowBeforeSetup : COPY.homeB.nowEmpty)}</p>`,
-    // React 는 L2 를 여는 button. 정적(무JS)은 첫 필수 항목 문서(L4) — 없으면 타입 홈.
-    `<a class="ws-btn ws-btn--fill ws-now-cta" data-ws-action="open-checklist" href="${a(required.length ? itemHref(required[0]) : hrefOf(base(t)))}">${h(COPY.homeB.nowCtaStart)}</a>`,
-    '</li>',
-  ].join('');
+  const chip = (r: RequirementModel): string =>
+    `<li data-ws-now-link="${a(r.item.id)}"><a class="ws-now-link" href="${a(itemHref(r))}" data-ws-state="neutral"><span class="ws-now-link-name">${h(r.item.name)}</span></a></li>`;
   const nowSection = [
     '<section class="ws-home-sec ws-now" data-ws-section="now" data-ws-answered="0" aria-labelledby="ws-sec-now-title">',
-    homeSecHead('ws-sec-now-title', COPY.homeB.nowTitle, COPY.homeB.nowLead),
-    `<ul class="ws-now-grid" role="list">${lead}${required.map(nowCard).join('')}</ul>`,
-    // ≤767 항목 줄(MED-1): 이름마다 L4 링크(비링크 이름 줄 금지). 정적 = L3 전 → 상태 표시 없음(neutral).
+    `<h2 id="ws-sec-now-title" class="ws-visually-hidden">${h(COPY.homeB.nowTitle)}</h2>`,
+    // 항목 칩 한 줄. 정적 = L3 전 → 상태 표시 없음(neutral).
     required.length
-      ? `<div class="ws-now-lines"><div class="ws-t-body ws-now-line" data-ws-line="all"><ul class="ws-now-links" role="list">${required
-          .map(
-            (r) =>
-              `<li data-ws-now-link="${a(r.item.id)}"><a class="ws-now-link" href="${a(itemHref(r))}" data-ws-state="neutral"><span class="ws-now-link-name">${h(r.item.name)}</span></a></li>`,
-          )
-          .join('')}</ul></div></div>`
+      ? `<div class="ws-now-lines"><div class="ws-t-body ws-now-line" data-ws-line="all"><ul class="ws-now-links" role="list">${required.map(chip).join('')}</ul></div></div>`
       : '',
+    '<div class="ws-now-foot">',
+    `<p class="ws-t-meta ws-muted ws-now-count">${h(required.length ? COPY.homeB.nowBeforeSetup : COPY.homeB.nowEmpty)}</p>`,
+    // React 는 L2 를 여는 button. 정적(무JS)은 첫 필수 항목 문서(L4) — 없으면 타입 홈.
+    `<a class="ws-home-link ws-now-cta" data-ws-action="open-checklist" href="${a(required.length ? itemHref(required[0]) : hrefOf(base(t)))}">${h(COPY.homeB.nowCtaStart)}${ARROW}</a>`,
+    '</div>',
     '</section>',
   ];
   const laterSection = later.length
-    ? [
-        '<section class="ws-home-sec ws-later" data-ws-section="later" aria-labelledby="ws-sec-later-title">',
-        homeSecHead('ws-sec-later-title', COPY.homeB.laterTitle),
-        '<ul class="ws-later-list" role="list">',
-        ...later.map((r) => {
-          const reason = r.pub.notNowReason ?? reasonLine(r.pub);
-          return `<li data-ws-item="${a(r.item.id)}" data-ws-id="supplyRequirements#${a(r.requirementId)}"><span class="ws-t-cta ws-later-name">${h(r.item.name)}</span>${
-            reason ? `<span class="ws-t-body ws-muted ws-later-reason">${h(reason)}</span>` : ''
-          }</li>`;
-        }),
-        '</ul>',
-        '</section>',
-      ]
+    ? foldSection({
+        section: 'later',
+        className: 'ws-later',
+        titleId: 'ws-sec-later-title',
+        title: COPY.homeB.laterTitle,
+        body: [
+          '<ul class="ws-later-list" role="list">',
+          ...later.map((r) => {
+            const reason = r.pub.notNowReason ?? reasonLine(r.pub);
+            return `<li data-ws-item="${a(r.item.id)}" data-ws-id="supplyRequirements#${a(r.requirementId)}"><span class="ws-t-cta ws-later-name">${h(r.item.name)}</span>${
+              reason ? `<span class="ws-t-body ws-muted ws-later-reason">${h(reason)}</span>` : ''
+            }</li>`;
+          }),
+          '</ul>',
+        ],
+      })
     : [];
   const spec = specTarget(t);
   const specSection = spec
-    ? [
-        `<section class="ws-home-sec ws-spec-sec" data-ws-section="spec" data-ws-id="supplyRequirements#${a(spec.r.requirementId)}" aria-labelledby="ws-sec-spec-title">`,
-        '<div class="ws-spec-sec-text">',
-        homeSecHead('ws-sec-spec-title', formatCopy(COPY.homeB.specTitle, { name: spec.r.item.name })),
-        `<p class="ws-t-meta ws-muted ws-spec-sec-basis">${h(formatCopy(COPY.homeB.specBasis, { animal: t.pub.displayName }))}</p>`,
-        `<p class="ws-t-section ws-spec-sec-label">${h(spec.figure.base !== null ? formatCopy(COPY.verdict.minOf, { name: spec.figure.base }) : COPY.verdict.minSpecLabel)}</p>`,
-        `<p class="ws-spec-sec-num"><span class="ws-spec-sec-value">${h(figureValueText(spec.figure))}</span>${
-          spec.figure.unit ? `<span class="ws-spec-sec-unit">${h(spec.figure.unit)}</span>` : ''
-        }</p>`,
-        `<a class="ws-home-link" href="${a(hrefOf(`${base(t)}/check/${spec.r.item.id}`))}">${h(formatCopy(COPY.homeB.specMine, { name: spec.r.item.name }))}${ARROW}</a>`,
-        '</div>',
-        photoTile(t.pub.photos?.spec, 'ws-spec-sec-photo'),
-        '</section>',
-      ]
+    ? foldSection({
+        section: 'spec',
+        className: 'ws-spec-sec',
+        titleId: 'ws-sec-spec-title',
+        title: formatCopy(COPY.homeB.specTitle, { name: spec.r.item.name }),
+        dataId: `supplyRequirements#${spec.r.requirementId}`,
+        body: [
+          '<div class="ws-spec-sec-body">',
+          '<div class="ws-spec-sec-text">',
+          `<p class="ws-t-meta ws-muted ws-spec-sec-basis">${h(formatCopy(COPY.homeB.specBasis, { animal: t.pub.displayName }))}</p>`,
+          `<p class="ws-t-section ws-spec-sec-label">${h(spec.figure.base !== null ? formatCopy(COPY.verdict.minOf, { name: spec.figure.base }) : COPY.verdict.minSpecLabel)}</p>`,
+          `<p class="ws-spec-sec-num"><span class="ws-spec-sec-value">${h(figureValueText(spec.figure))}</span>${
+            spec.figure.unit ? `<span class="ws-spec-sec-unit">${h(spec.figure.unit)}</span>` : ''
+          }</p>`,
+          `<a class="ws-home-link" href="${a(hrefOf(`${base(t)}/check/${spec.r.item.id}`))}">${h(formatCopy(COPY.homeB.specMine, { name: spec.r.item.name }))}${ARROW}</a>`,
+          '</div>',
+          photoTile(t.pub.photos?.spec, 'ws-spec-sec-photo'),
+          '</div>',
+        ],
+      })
     : [];
   // 처음 준비한다면 — S8(05 §4.1, D-S2): 컨텍스트 헤더 바로 아래로 옮긴 세트 카드 레일. 노출 구성안 중 SET_TIERS(추천 → 가성비)만,
   //   카드 자체가 세트 상세 링크라 레일 아래 「구성안 자세히 보기」 링크는 없다(/setup 3안 비교 페이지는 그대로 생성 — routes.ts). 0 이면 섹션 없음.
@@ -270,7 +264,7 @@ function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): s
         kind: 'product',
         tone: 'home',
         titleHtml: h(COPY.homeB.productsTitle),
-        items: t.products.map((p) => productCard(t, p, itemFor(t, p.supplyItemId))),
+        items: t.products.map((p) => productCard(t, p, itemFor(t, p.supplyItemId), true)),
       })
     : '';
   // 362 N9(D-2) · 380 S2: 피드 변형이면 상품 레일 바로 아래 「몰에 올라온 상품」 레일(품목당 1장, LISTED_PASS 만 — GENERAL_INFO 종 0장).
@@ -291,29 +285,48 @@ function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): s
   // 병원 — S8 정리(S15 「병원은 지도 분리」와 맞춤): /vet 이 시·군·구 → 네이버 지도 검색 페이지가 되어 홈의 병원 카드 레일·「확인된 병원」 문장을 걷어낸다.
   //   제목 + /vet 안내 한 줄(COPY.vet.searchLead) + /vet 링크만. 병원 데이터(ws-data vets)는 그대로 둔다(데이터 보존 — S15 와 같은 방침).
   const vetTitle = formatCopy(COPY.homeB.vetTitle, { animal: objectParticle(t.pub.displayName) });
-  const vetSection = [
-    '<section class="ws-home-sec ws-vet-sec" data-ws-section="vet" aria-labelledby="ws-sec-vet-title">',
-    homeSecHead('ws-sec-vet-title', vetTitle, COPY.vet.searchLead),
-    `<a class="ws-home-link" href="/vet">${h(COPY.homeB.vetLink)}${ARROW}</a>`,
-    '</section>',
-  ].join('\n');
+  const vetSection = foldSection({
+    section: 'vet',
+    className: 'ws-vet-sec',
+    titleId: 'ws-sec-vet-title',
+    title: vetTitle,
+    body: [
+      `<p class="ws-t-body ws-muted ws-home-sec-lead">${h(COPY.vet.searchLead)}</p>`,
+      `<p class="ws-t-meta ws-muted">${h(COPY.find.note)}</p>`,
+      `<a class="ws-home-link" href="/vet">${h(COPY.homeB.vetLink)}${ARROW}</a>`,
+    ],
+  });
+  // 격자에 카드가 하나라도 있을 때만 「아직 비어 있는 품목」(접힘) — client HomeB 와 같은 규칙.
+  const carded = new Set([...t.products.map((p) => p.supplyItemId), ...feedCards.map((c) => c.supplyItemId)]);
+  const emptyReqs = carded.size > 0 ? t.requirements.filter((r) => r.pub.priority !== 'NOT_NOW' && !carded.has(r.item.id)) : [];
+  const emptySection = emptyReqs.length
+    ? [
+        '<section class="ws-home-sec ws-empty-items" data-ws-section="empty-items">',
+        '<details class="ws-fold">',
+        `<summary class="ws-t-body">${h(formatCopy(COPY.homeB.emptyItems, { n: emptyReqs.length }))}</summary>`,
+        `<ul class="ws-now-links" role="list">${emptyReqs.map((r) => `<li><a class="ws-now-link" href="${a(itemHref(r))}">${h(r.item.name)}</a></li>`).join('')}</ul>`,
+        '</details>',
+        '</section>',
+      ]
+    : [];
   return [
     mainOpen(ctx, t.id, {}, 'ws-home-b'),
     `<section class="ws-context" data-ws-id="animalTypes#${a(t.id)}" aria-labelledby="ws-context-title">`,
-    `<div class="ws-context-text"><p class="ws-t-meta ws-muted ws-context-eyebrow">${h(COPY.homeB.contextEyebrow)}</p><h1 id="ws-context-title" class="ws-t-display">${h(t.pub.displayName)}</h1>${generalInfoNote(t)}</div>`,
+    `<div class="ws-context-text"><h1 id="ws-context-title" class="ws-t-display">${h(t.pub.displayName)}</h1>${generalInfoNote(t)}</div>`,
     `<a class="ws-context-change" data-ws-action="change-animal" href="${PICK_PATH}" aria-label="${a(COPY.nav.changeFriend)}">${h(COPY.homeB.change)}</a>`,
     homeSearch(),
     '</section>',
-    bundlesSection,
     ...nowSection,
-    ...laterSection,
-    ...specSection,
     productsSection,
     mallSection,
+    ...emptySection,
+    bundlesSection,
+    ...laterSection,
+    ...specSection,
     tipListSection(t, 'home'),
-    vetSection,
+    ...vetSection,
     '<section class="ws-home-sec ws-save-sec" data-ws-section="save" aria-labelledby="ws-save-title">',
-    `<h2 id="ws-save-title" class="ws-t-display ws-home-sec-title">${h(COPY.homeB.saveTitle)}</h2>`,
+    `<h2 id="ws-save-title" class="ws-visually-hidden">${h(COPY.homeB.saveTitle)}</h2>`,
     `<a class="ws-home-link ws-save-link" href="/save">${h(COPY.homeB.saveLink)}${ARROW}</a>`,
     '</section>',
     '</main>',
@@ -387,16 +400,17 @@ export function layerL4(t: TypeModel, r: RequirementModel, parentPath: string = 
     .map((id) => t.requirements.find((x) => x.item.id === id))
     .filter((x): x is RequirementModel => x !== undefined);
   const lm = yearMonth(p.lastVerifiedAt);
-  return [
-    `<aside class="ws-layer" id="ws-layer" data-ws-layer="L4" role="dialog" aria-labelledby="ws-layer-title" data-ws-id="supplyRequirements#${a(r.requirementId)}">`,
-    `<h2 id="ws-layer-title" data-ws-id="supplyItems#${a(r.item.id)}">${h(r.item.name)}</h2>`,
-    layerClose(parentPath),
-    affNoteB(r),
-    `<p class="ws-supply-eyebrow">${h(t.pub.displayName)} · ${h(r.item.name)}</p>`,
-    `<p class="ws-meta">${h(COPY.priority[p.priority])} · ${h(COPY.orderHint[p.orderHint])}</p>`,
-    // 사진 자리 — 품목 자리 사진(engine resolvePhoto use=item, 359). 사용 가능 사진이 없으면 지금 그대로 빈 블록.
-    photoTile(p.photo, 'ws-supply-photo'),
-    p.priority === 'NOT_NOW' ? `<p>${h(COPY.supplyLayer.notNow)}${p.notNowReason ? ` — ${h(p.notNowReason)}` : ''}</p>` : '',
+  // 「전체 상품」이 있는 품목(data.feed.all — client SupplyLayer listOn 과 같은 조건): 상품 먼저, 설명·출처·검색은 접힘.
+  //   전체 목록 행은 HTML 에 싣지 않는다(feed-out 계약) — 그 자리에는 추천 블록을 둔다(무JS 의 몰 상품).
+  const listOn = !p.generalInfo && feed?.data.all.includes(r.item.id) === true;
+  const fold = (id: string, title: string, body: readonly string[]): string[] =>
+    listOn
+      ? [`<details class="ws-fold" data-ws-fold="${a(id)}">`, `<summary class="ws-t-label">${h(title)}</summary>`, ...body.filter((x) => x !== ''), '</details>']
+      : [...body];
+  const minChip = listOn ? chipSpecText(schema, p.minSpec) : null;
+  const photo = photoTile(p.photo, 'ws-supply-photo');
+  const notNow = p.priority === 'NOT_NOW' ? `<p>${h(COPY.supplyLayer.notNow)}${p.notNowReason ? ` — ${h(p.notNowReason)}` : ''}</p>` : '';
+  const info = [
     `<section data-ws-part="why"><h3>${h(COPY.supplyLayer.why)}</h3><p>${h(p.why)}</p></section>`,
     ...(minRules || recommendedRules
       ? [`<section data-ws-part="conditions"><h3>${h(COPY.supplyLayer.conditions)}</h3>`, minRules, recommendedRules, '</section>']
@@ -408,22 +422,21 @@ export function layerL4(t: TypeModel, r: RequirementModel, parentPath: string = 
           .map((x) => `<li data-ws-id="supplyItems#${a(x.item.id)}"><a href="${a(hrefOf(`${base(t)}/supplies/${x.item.id}`))}">${h(x.item.name)}</a></li>`)
           .join('\n')}\n</ul></section>`
       : '',
-    r.products.length
-      ? `<section data-ws-part="products"><h3>${h(COPY.supplyLayer.matchingProducts)}</h3><ul>\n${r.products
-          .slice(0, 3)
-          .map((x) => productCard(t, x, r.item))
-          .join('\n')}\n</ul></section>`
-      : '',
-    // 362 N9 아래층 「많이 찾는 상품」 — 항상 products 뒤(products 0 이어도 같은 자리). 피드 변형이 아니거나 블록·행 0 이면 ''.
-    feedBlockL4(r, feed),
-    // 356 K4: 일반 참고 정보 요구사항 — 「검수 내용」·마지막 검수 대신 「출처」 + 「관련 참고 링크」(실제 출처가 있으면 뒤에). 고지 문장은 main 머리 1회.
-    p.generalInfo
-      ? [
-          `<section data-ws-part="verified"><h3>${h(COPY.supplyLayer.source)}</h3>`,
-          `<p class="ws-source" data-ws-source="general-info">${h(p.source.length ? COPY.generalInfo.sourceLabel : COPY.generalInfo.sourceLabelNone)}${p.source.length ? ` · ${p.source.map((s) => externalLink(s.url, s.title)).join(' · ')}` : ''}</p>`,
-          '</section>',
-        ].join('\n')
-      : lm || p.source.length
+  ];
+  const products = r.products.length
+    ? `<section data-ws-part="products"><h3>${h(COPY.supplyLayer.matchingProducts)}</h3><ul>\n${r.products
+        .slice(0, 3)
+        .map((x) => productCard(t, x, r.item))
+        .join('\n')}\n</ul></section>`
+    : '';
+  // 356 K4: 일반 참고 정보 요구사항 — 「검수 내용」·마지막 검수 대신 「출처」 + 「관련 참고 링크」(실제 출처가 있으면 뒤에). 고지 문장은 main 머리 1회.
+  const verified = p.generalInfo
+    ? [
+        `<section data-ws-part="verified"><h3>${h(COPY.supplyLayer.source)}</h3>`,
+        `<p class="ws-source" data-ws-source="general-info">${h(p.source.length ? COPY.generalInfo.sourceLabel : COPY.generalInfo.sourceLabelNone)}${p.source.length ? ` · ${p.source.map((s) => externalLink(s.url, s.title)).join(' · ')}` : ''}</p>`,
+        '</section>',
+      ].join('\n')
+    : lm || p.source.length
       ? [
           `<section data-ws-part="verified"><h3>${h(COPY.supplyLayer.reviewTitle)}</h3>`,
           lm ? `<p class="ws-verified">${h(COPY.supplyLayer.lastVerified)} ${h(lm)}</p>` : '',
@@ -434,10 +447,37 @@ export function layerL4(t: TypeModel, r: RequirementModel, parentPath: string = 
         ]
           .filter((x) => x !== '')
           .join('\n')
-      : '',
+      : '';
+  // 제휴 검색 링크·고지가 그려지는 검색 블록은 접지 않는다(고지·제휴 링크는 접힘 금지 — compliance C10-AFF).
+  const search = searchBlock(r);
+  return [
+    `<aside class="ws-layer" id="ws-layer" data-ws-layer="L4" role="dialog" aria-labelledby="ws-layer-title" data-ws-id="supplyRequirements#${a(r.requirementId)}">`,
+    `<h2 id="ws-layer-title" data-ws-id="supplyItems#${a(r.item.id)}">${h(r.item.name)}</h2>`,
+    layerClose(parentPath),
+    affNoteB(r),
+    `<p class="ws-supply-eyebrow">${h(t.pub.displayName)} · ${h(r.item.name)}</p>`,
+    `<p class="ws-meta">${h(COPY.priority[p.priority])} · ${h(COPY.orderHint[p.orderHint])}</p>`,
+    // 사진 자리 — 품목 자리 사진(engine resolvePhoto use=item, 359). 사용 가능 사진이 없으면 지금 그대로 빈 블록.
+    ...(listOn
+      ? [
+          minChip ? `<p class="ws-supply-min" data-ws-part="min">${h(`${COPY.supplyLayer.min} ${minChip}`)}</p>` : '',
+          notNow,
+          products,
+          feedBlockL4(r, feed),
+          ...fold('why', COPY.supplyLayer.foldWhy, [photo, ...info]),
+        ]
+      : [
+          photo,
+          notNow,
+          ...info,
+          products,
+          // 362 N9 아래층 「많이 찾는 상품」 — 항상 products 뒤(products 0 이어도 같은 자리). 피드 변형이 아니거나 블록·행 0 이면 ''.
+          feedBlockL4(r, feed),
+        ]),
+    ...(verified ? fold('source', COPY.supplyLayer.source, [verified]) : []),
     '<div class="ws-actions">',
     `<a href="${a(hrefOf(`${base(t)}/check/${r.item.id}`))}">${h(COPY.supplyLayer.checkSpec)}</a>`,
-    searchBlock(r),
+    ...(search ? (affiliateDisclosureOn(r.pub.searchLinks) ? [search] : fold('search', COPY.supplyLayer.findWithCondition, [search])) : []),
     '</div>',
     '</aside>',
   ]
@@ -526,8 +566,12 @@ function offerLines(p: PublicProduct, where: string): string[] {
     price: o.priceKrw !== null && o.checkedOn !== null ? { amountKrw: o.priceKrw, checkedOn: o.checkedOn, stale: o.stale } : null,
     fixture: false,
   };
-  return [priceLine(view, false), goLink(view, where, o.note, 'l7'), view.price && !view.price.stale ? `<p class="ws-t-meta">${h(COPY.set.finalDiffers)}</p>` : ''];
+  const go = goLink(view, where, o.note, 'l7', '', 'fill');
+  return [priceLine(view, false), go, go ? `<p class="ws-t-meta">${h(COPY.set.payAtShop)}</p>` : '', view.price && !view.price.stale ? `<p class="ws-t-meta">${h(COPY.set.finalDiffers)}</p>` : ''];
 }
+
+/** L7 「같은 항목 다른 상품」 상한 — client ProductLayer 와 같은 값. */
+const SAME_ITEM_MAX = 6;
 
 /**
  * L7 상품 상세 — R4-9(client ProductLayer 와 같은 순서, L4 시안의 규격 → 검수 → 상인 링크 짜임): 제목(상품명) → (고지 B) → 「{동물} · {용품}」
@@ -542,7 +586,15 @@ function layerL7(t: TypeModel, p: PublicProduct): string {
       ? formatCopy(p.verdict === 'OK' ? COPY.product.reasonSpecRecommended : COPY.product.reasonSpecMinimum, { animal: t.pub.displayName })
       : formatCopy(COPY.product.reasonProfileTpl, { name: r.item.name }),
   );
+  // 늘 보임 = 핵심 규격 1개(첫 항목). 전체 규격·검수일·추천 이유·기준 보기는 「자세히 보기」.
   const spec = specLine(r.item.specSchema, p.specValues);
+  const core = spec.split(' · ')[0] ?? '';
+  // 판매처 버튼이 있으면 검색 블록은 접는다. 없으면 늘 보임. 제휴 검색 링크·고지는 접지 않는다(compliance C10-AFF).
+  const offer = offerLines(p, `${t.id}/${p.supplyItemId} 상품 상세`);
+  const search = searchBlock(r);
+  const foldSearch = Boolean(p.offer) && !affiliateDisclosureOn(r.pub.searchLinks);
+  // 같은 항목 다른 상품 — 이 타입의 노출 상품(VERIFIED ∧ 최소 규격, 규격 → 검수 → 선호 순 그대로, 불변식 ③). 몰 피드 행은 넣지 않는다.
+  const others = t.products.filter((x) => x.supplyItemId === p.supplyItemId && x.id !== p.id).slice(0, SAME_ITEM_MAX);
   return [
     `<aside class="ws-layer" id="ws-layer" data-ws-layer="L7" role="dialog" aria-labelledby="ws-layer-title" data-ws-id="curatedProducts#${a(p.id)}">`,
     `<h2 id="ws-layer-title">${h(p.title)}</h2>`,
@@ -551,13 +603,24 @@ function layerL7(t: TypeModel, p: PublicProduct): string {
     `<p class="ws-supply-eyebrow" data-ws-id="supplyItems#${a(r.item.id)}">${h(t.pub.displayName)} · ${h(r.item.name)}</p>`,
     p.imageAsset ? `<img src="${a(p.imageAsset)}" alt="${a(p.title)}" decoding="async" width="160" height="160">` : imageTile(r.item.glyph),
     `<p>${meetsBadge()}</p>`,
-    spec ? `<p class="ws-spec">${h(spec)}</p>` : '',
+    core ? `<p class="ws-spec">${h(core)}</p>` : '',
+    ...offer,
+    '<details class="ws-fold" data-ws-fold="detail">',
+    `<summary class="ws-t-label">${h(COPY.product.foldDetail)}</summary>`,
+    spec && spec !== core ? `<p class="ws-spec ws-spec-full">${h(spec)}</p>` : '',
     lm ? `<p class="ws-verified">${h(COPY.supplyLayer.lastVerified)} ${h(lm)}</p>` : '',
-    ...offerLines(p, `${t.id}/${p.supplyItemId} 상품 상세`),
     `<h3>${h(COPY.product.reasonsTitle)}</h3>`,
     `<ul class="ws-reasons">${reasons.map((x) => `<li>${glyphSpan('ok')}${h(x)}</li>`).join('')}</ul>`,
     `<p><a href="${a(hrefOf(`${base(t)}/supplies/${r.item.id}`))}">${h(formatCopy(COPY.product.supplyBasisLink, { name: r.item.name }))}</a></p>`,
-    searchBlock(r),
+    '</details>',
+    ...(search && foldSearch
+      ? ['<details class="ws-fold" data-ws-fold="search">', `<summary class="ws-t-label">${h(COPY.supplyLayer.findWithCondition)}</summary>`, search, '</details>']
+      : [search]),
+    others.length
+      ? `<section data-ws-part="products"><h3>${h(formatCopy(COPY.product.sameItem, { name: r.item.name }))}</h3><ul class="ws-supply-products" role="list">\n${others
+          .map((x) => productCard(t, x, r.item, true))
+          .join('\n')}\n</ul></section>`
+      : '',
     '</aside>',
   ]
     .filter((x) => x !== '')

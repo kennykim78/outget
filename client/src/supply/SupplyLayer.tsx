@@ -2,6 +2,8 @@
 //   R4-4(R4 시안 l4_supply — 규격 → 검수 → 상인 링크): (고지 B) → 「{동물} · {용품}」 → 메타 행 → 사진 자리(PhotoTile, 사용 가능 사진 없으면 빈 블록)
 //   → (NOT_NOW 이유) → 왜 → 조건(최소|권장 표 + ruleText 목록) → 주의 → 피할 것 → 대안 → 내 케이지 서브카드 → [준비했어요]
 //   → 이 항목에 맞는 준비물(ws-data 순서 앞 3) → 검수 내용(마지막 검수 · 출처 · 👍⚠) → 이 조건으로 찾기(SearchBlock, 상인 링크).
+//   「전체 상품」(시안 1단계): data.feed.all 품목이면 .all 파일을 읽어 최소 규격 한 줄 → 운영자 상품 → 전체 상품 격자 → [준비했어요]를 위에 두고,
+//     왜·조건·주의·피할 것·대안 / 출처 / 내 케이지·검색은 details 로 접는다. 파일이 없거나 검사 실패면 목록을 버리고 종전 화면.
 //   꼬리: [규격 확인](채움, → L5) | [이 조건으로 찾기](아웃라인, → SearchBlock 스크롤·머리 포커스, D-36).
 //   가격·판매처명·"구매"·마스코트 0(불변식 ③⑤). 규격 문장은 엔진 ruleText·chipSpecText·specLine 단일 소스(C-R5-8).
 //   사진은 ws-data 의 requirement.photo(서버 엔진 resolvePhoto 가 고른 PublicPhoto, 없으면 빈 블록) — 프리렌더 layerL4 와 같은 자리(363).
@@ -9,6 +11,7 @@ import { useId, useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { COPY } from '@ws/copy';
 import { SPEC_WORDS, chipSpecText, ruleText, specLine, type PublicRequirement, type SpecSchema, type SpecRule } from '@ws/engine';
 import { useLayerPage } from '../app/layerPage';
+import { useLivePage } from '../app/feedClock';
 import { toDeriveOptions, useCageCompatState as useChecklistCompat } from '../checklist/cageCompat';
 import { deriveChecklist, type ItemState } from '../checklist/derive';
 import { useSetup } from '../checklist/setupStore';
@@ -20,6 +23,8 @@ import PhotoTile from '../ui/PhotoTile';
 import { LayerBody, LayerFoot, useLayerChrome } from '../ui/layer/Layer';
 import type { LayerContentProps } from '../ui/layer/LayerHost';
 import AffNote from './AffNote';
+import { feedCatalogPathFor, useFeedCatalog } from './feedBlock';
+import FeedCatalog from './FeedCatalog';
 import FeedSection from './FeedSection';
 import SearchBlock from './SearchBlock';
 import { affiliateDisclosureOn } from './searchLinks';
@@ -174,6 +179,18 @@ function CompatSubcard({ compat, checkHref }: { compat: CageCompat; checkHref: s
   );
 }
 
+/** 목록이 있을 때만 접는다(네이티브 details — 내용은 DOM 에 그대로). 없으면 종전처럼 펼친 채. */
+function Fold({ on, fold, title, children }: { on: boolean; fold: string; title: string; children: ReactNode }) {
+  return on ? (
+    <details className="ws-fold" data-ws-fold={fold}>
+      <summary className="ws-t-label">{title}</summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
+  );
+}
+
 export default function SupplyLayer({ props, close }: LayerContentProps) {
   const page = useLayerPage();
   const chrome = useLayerChrome();
@@ -206,8 +223,22 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
     return row.state;
   }, [requirement, setup, checklistCompat]);
 
+  // 「전체 상품」 — 지금 시각 단계로 경로·가격을 정한다(72h 뒤 noprice, 168h 뒤 없음).
+  const live = useLivePage(page);
+  const catalogPath = feedCatalogPathFor(live, type, requirement);
+  const catalogState = useFeedCatalog(catalogPath, {
+    typeId,
+    itemId,
+    stage: live.data.feed?.stage ?? null,
+    generalInfo: Boolean(requirement?.generalInfo || type?.generalInfo),
+  });
+
   if (!requirement || !type) return null;
   const r = requirement;
+  const listOn = catalogPath !== null && catalogState.kind !== 'none' && catalogState.kind !== 'error';
+  const catalog =
+    catalogState.kind === 'ready' && catalogState.block.typeId === typeId && catalogState.block.supplyItemId === itemId ? catalogState.block : null;
+  const minChip = chipSpecText(r.item.specSchema, r.minSpec);
   const base = `/${type.slug}`;
   const href = (p: string) => encodeURI(`${base}${p}`);
   const checkHref = href(`/check/${r.supplyItemId}`);
@@ -221,28 +252,20 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
 
   const goSearch = () => {
     const head = document.getElementById(searchHeadId);
+    head?.closest('details')?.setAttribute('open', '');
     head?.scrollIntoView?.({ block: 'start' });
     head?.focus();
   };
 
-  return (
+  const photoPart = (
     <>
-      <LayerBody>
-        <div className="ws-supply" data-ws-id={`supplyItems#${r.supplyItemId}`}>
-          {affiliateDisclosureOn(r.searchLinks) ? <AffNote kind="b" /> : null}
-          <p className="ws-t-label ws-supply-eyebrow">{`${type.displayName} · ${r.item.name}`}</p>
-          <div className="ws-supply-meta">
-            {state ? (
-              <span className={`ws-state-chip ws-state-chip--${STATE_KEY[state]} ws-t-label`}>
-                {STATE_GLYPH[state] ? <Glyph kind={STATE_GLYPH[state]} /> : null}
-                {COPY.glyphLabel[STATE_KEY[state]]}
-              </span>
-            ) : null}
-            <span className="ws-t-meta">{`${COPY.priority[r.priority]} · ${COPY.orderHint[r.orderHint]}`}</span>
-          </div>
           {/* 사진 = requirement.photo(ws-data, 359 단계 5 — 프리렌더 layerL4 와 같은 값). 고정 표·대체 id 0(감사 356r M2). */}
           <PhotoTile photo={r.photo} className="ws-supply-photo" />
 
+    </>
+  );
+  const notNowPart = (
+    <>
           {r.priority === 'NOT_NOW' ? (
             <section className="ws-supply-part ws-supply-notnow" data-ws-part="notNow">
               <p className="ws-t-body">
@@ -251,6 +274,10 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
             </section>
           ) : null}
 
+    </>
+  );
+  const infoParts = (
+    <>
           <Part part="why" title={COPY.supplyLayer.why}>
             <p className="ws-t-body">{r.why}</p>
           </Part>
@@ -277,8 +304,15 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
               </ul>
             </Part>
           ) : null}
+    </>
+  );
+  const compatPart = (
+    <>
           <CompatSubcard compat={compat} checkHref={checkHref} />
-
+    </>
+  );
+  const readyPart = (
+    <>
           <div className="ws-supply-part" data-ws-part="ready">
             <button
               type="button"
@@ -291,6 +325,10 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
             </button>
           </div>
 
+    </>
+  );
+  const productsPart = (
+    <>
           {products.length ? (
             <Part part="products" title={COPY.supplyLayer.matchingProducts}>
               <ul className="ws-supply-products" role="list">
@@ -307,9 +345,10 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
             </Part>
           ) : null}
 
-          {/* 362 N10 아래층 「많이 찾는 상품」 — 항상 products 뒤(products 0 이어도 같은 자리). 피드 변형 문서 ∧ data.feed.items ∋ 품목일 때만 같은 오리진 JSON 을 읽는다. */}
-          <FeedSection page={page} type={type} requirement={r} />
-
+    </>
+  );
+  const verifiedPart = (
+    <>
           <section className="ws-supply-part ws-supply-verified" data-ws-part="verified">
             {/* 356 K4: 일반 참고 정보면 「검수 내용」·마지막 검수 대신 출처 라벨(고지 문장은 종 페이지 헤더 1회 — 여기 중복 0). */}
             <h3 className="ws-t-label ws-supply-head">{r.generalInfo ? COPY.supplyLayer.source : COPY.supplyLayer.reviewTitle}</h3>
@@ -338,9 +377,66 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
             <ReactionBar targetType="SUPPLY_ITEM" targetId={r.supplyItemId} />
           </section>
 
+    </>
+  );
+  const searchPart = (
+    <>
           <div className="ws-supply-part">
             <SearchBlock requirement={r} headingId={searchHeadId} />
           </div>
+    </>
+  );
+
+  return (
+    <>
+      <LayerBody>
+        <div className="ws-supply" data-ws-id={`supplyItems#${r.supplyItemId}`}>
+          {affiliateDisclosureOn(r.searchLinks) ? <AffNote kind="b" /> : null}
+          <p className="ws-t-label ws-supply-eyebrow">{`${type.displayName} · ${r.item.name}`}</p>
+          <div className="ws-supply-meta">
+            {state ? (
+              <span className={`ws-state-chip ws-state-chip--${STATE_KEY[state]} ws-t-label`}>
+                {STATE_GLYPH[state] ? <Glyph kind={STATE_GLYPH[state]} /> : null}
+                {COPY.glyphLabel[STATE_KEY[state]]}
+              </span>
+            ) : null}
+            <span className="ws-t-meta">{`${COPY.priority[r.priority]} · ${COPY.orderHint[r.orderHint]}`}</span>
+          </div>
+          {listOn ? (
+            <>
+              {minChip ? <p className="ws-t-body ws-supply-min" data-ws-part="min">{`${COPY.supplyLayer.min} ${minChip}`}</p> : null}
+              {notNowPart}
+              {productsPart}
+              <FeedCatalog key={itemId} requirement={r} catalog={catalog} showPrice={live.data.feed?.stage === 'full'} />
+              {readyPart}
+            </>
+          ) : (
+            <>
+              {photoPart}
+              {notNowPart}
+            </>
+          )}
+          <Fold on={listOn} fold="why" title={COPY.supplyLayer.foldWhy}>
+            {listOn ? photoPart : null}
+            {infoParts}
+          </Fold>
+          {listOn ? null : (
+            <>
+              {compatPart}
+              {readyPart}
+              {productsPart}
+              {/* 362 N10 아래층 「많이 찾는 상품」 — 항상 products 뒤(products 0 이어도 같은 자리). 「전체 상품」 목록이 뜨면 겹치므로 그리지 않는다. */}
+              <FeedSection page={page} type={type} requirement={r} />
+            </>
+          )}
+          <Fold on={listOn} fold="source" title={COPY.supplyLayer.source}>
+            {verifiedPart}
+          </Fold>
+          {/* 제휴 검색 링크·고지가 그려지는 블록은 접지 않는다(프리렌더 layerL4 와 같은 규칙). */}
+          <Fold on={listOn && !affiliateDisclosureOn(r.searchLinks)} fold="search" title={COPY.supplyLayer.findWithCondition}>
+            {listOn ? compatPart : null}
+            {searchPart}
+          </Fold>
         </div>
       </LayerBody>
       <LayerFoot>

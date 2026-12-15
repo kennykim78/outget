@@ -92,6 +92,15 @@ main.ws-page[data-ws-route='SET_DETAIL'] h2.ws-set-row-item {
   font-weight: var(--ws-type-label-weight);
 }
 
+/* 빈 품목 접힘 — 한 줄(품목 · 찾기). */
+.ws-set-empties .ws-set-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--ws-space-1);
+}
+
 .ws-set-glyph {
   margin-right: var(--ws-space-1);
 }

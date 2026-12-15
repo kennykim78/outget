@@ -50,14 +50,14 @@ test('no-JS /hamster/golden 본문 — 타입명 · 필수 항목 카드 · 규�
   expect(res?.status()).toBe(200);
   await expect(page.locator('h1#ws-context-title')).toHaveText(TYPE.name);
   const now = page.locator('section[data-ws-section="now"]');
-  // 필수 항목(데모 시드: 케이지·쳇바퀴) 카드 — 정적은 neutral.
+  // 필수 항목(데모 시드: 케이지·쳇바퀴) 칩 — 정적은 neutral.
   for (const [item, name] of [
     ['cage', '케이지'],
     ['wheel', '쳇바퀴'],
   ] as const) {
-    const card = now.locator(`li[data-ws-item="${item}"]`);
-    await expect(card).toContainText(name);
-    await expect(card.locator('a.ws-now-card')).toHaveAttribute('data-ws-state', 'neutral');
+    const chip = now.locator(`li[data-ws-now-link="${item}"]`);
+    await expect(chip).toContainText(name);
+    await expect(chip.locator('a.ws-now-link')).toHaveAttribute('data-ws-state', 'neutral');
   }
   // 규격 숫자 = 시드 최소 규격(BE92: 골든 케이지 100×50×50, Kenny 2026-10-25) — 엔진 minSpecFigure.
   await expect(page.locator('section[data-ws-section="spec"] .ws-spec-sec-value')).toHaveText('100×50×50');
@@ -66,11 +66,9 @@ test('no-JS /hamster/golden 본문 — 타입명 · 필수 항목 카드 · 규�
   await expect(page.locator('section[data-ws-section="vet"] li.ws-vet')).toHaveCount(0);
   await expect(page.locator('section[data-ws-section="products"] li.ws-product')).toHaveCount(1);
   await expect(page.locator('section[data-ws-section="bundles"] li[data-ws-tier]').first()).toBeVisible();
-  // qa MED-1: 정적에서도 보이는 항목 링크(390 = 링크 줄, 1280 = 카드) — 이름만 있는 비링크 줄 0.
+  // qa MED-1: 정적에서도 항목 칩이 L4 링크 — 이름만 있는 비링크 줄 0.
   for (const item of ['cage', 'wheel']) {
-    await expect(
-      now.locator(`li[data-ws-item="${item}"] a.ws-now-card:visible, li[data-ws-now-link="${item}"] a.ws-now-link:visible`),
-    ).toHaveAttribute('href', `${TYPE.home}/supplies/${item}`);
+    await expect(now.locator(`li[data-ws-now-link="${item}"] a.ws-now-link`)).toHaveAttribute('href', `${TYPE.home}/supplies/${item}`);
   }
   await assertScreen(page, 'no-JS /hamster/golden');
 });
@@ -115,9 +113,9 @@ test('/privacy 390 — 표 폭 ≤ 부모 폭 · 문서 가로 넘침 0', async 
   expect(m.doc.scroll, '문서 가로 넘침 0').toBeLessThanOrEqual(m.doc.client);
 });
 
-// R4-2(이월 R4-1 qa MED-1): 홈 B 「지금 필요한 것」은 가로 레일이 아니라 카드 그리드 — 재정렬 없이 derive 순서 고정.
-//   케이지 체크 ✓ → 호환 판정 뒤 △ 로 바뀌면 카드가 제자리(입력 순서)에 나타날 뿐, 앞 카드 순서는 흔들리지 않는다.
-test('홈 B 항목 카드 — 판정 뒤에도 derive 순서(케이지 → 쳇바퀴)를 지킨다(390 · 1280)', async ({ page }) => {
+// R4-2(이월 R4-1 qa MED-1) · 12/14 칩 줄: 홈 B 「지금 필요한 것」은 재정렬 없이 derive 순서 고정(✓ 도 자리를 지킨다).
+//   케이지 체크 ✓ → 호환 판정 뒤 쳇바퀴 칩이 △ 로 바뀌어도 순서는 흔들리지 않는다.
+test('홈 B 항목 칩 — 판정 뒤에도 derive 순서(케이지 → 쳇바퀴)를 지킨다(390 · 1280)', async ({ page }) => {
   await page.addInitScript((typeId) => {
     if (sessionStorage.getItem('ws.e2e.seeded')) return;
     sessionStorage.setItem('ws.e2e.seeded', '1');
@@ -130,10 +128,10 @@ test('홈 B 항목 카드 — 판정 뒤에도 derive 순서(케이지 → 쳇�
     localStorage.setItem(`ws.context.${typeId}.cage`, JSON.stringify({ v: 1, type: 'LIVING_BOX', floorWcm: 60, floorDcm: 40, heightCm: 35, updatedAt: now }));
   }, TYPE.id);
   await gotoHydrated(page, TYPE.home);
-  const items = page.locator('section[data-ws-section="now"] li.ws-now-item');
-  await expect(items.first()).toHaveAttribute('data-ws-item', 'cage');
-  await expect(items.first().locator('a.ws-now-card')).toHaveAttribute('data-ws-state', 'check');
-  const ids = await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-ws-item')));
+  const items = page.locator('section[data-ws-section="now"] li[data-ws-now-link]');
+  await expect(items.first()).toHaveAttribute('data-ws-now-link', 'cage');
+  await expect(items.locator('a.ws-now-link[href$="/supplies/wheel"]')).toHaveAttribute('data-ws-state', 'check');
+  const ids = await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-ws-now-link')));
   expect(ids.indexOf('cage')).toBeLessThan(ids.indexOf('wheel'));
   const doc = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
   expect(doc.scroll, '문서 가로 넘침 0').toBeLessThanOrEqual(doc.client);

@@ -413,6 +413,8 @@ export interface FeedCatalogRow {
   price: FeedPrice | null;
   fetchedAt: string;
   fit: FeedFit;
+  /** fit 이 BELOW 이고 크기 하한(cm 「이상」) 조건에서 미달일 때만 참 — 「이 동물엔 작아요」 표시 근거. */
+  tooSmall: boolean;
 }
 
 export interface FeedCatalog {
@@ -436,6 +438,14 @@ function feedFit(r: ResolvedRequirement, minRules: ResolvedRequirement['minSpec'
   const has = (k: string): boolean => readSpecValue(r.item.specSchema, parsed, k).ok;
   if (min === 'OK' && needKeys.every(has) && !hitsNotInWord(r, title, [r.recommendedSpec])) return 'MET';
   return minRules.some((rule) => has(rule.key)) ? 'PARTIAL' : 'UNKNOWN';
+}
+
+/** 크기 하한(길이·폭·높이·지름·바닥 = cm 값의 gte) 규칙만 따로 평가해 미달인가. 간격 상한·형태 등은 보지 않는다. */
+function feedTooSmall(r: ResolvedRequirement, minRules: ResolvedRequirement['minSpec']['rules'], title: string): boolean {
+  const sizeRules = minRules.filter((rule) => rule.op === 'gte' && /Cm$/.test(rule.key));
+  if (sizeRules.length === 0) return false;
+  const parsed = parseTitleSpec(r.supplyItemId, title);
+  return parsed !== null && evaluateRuleSet(r.item.specSchema, { ...r.minSpec, rules: sizeRules }, parsed, 'MIN').verdict === 'BELOW_MIN';
 }
 
 /**
@@ -462,6 +472,7 @@ export function selectFeedCatalog(
       dropped[why] = (dropped[why] ?? 0) + 1;
       continue;
     }
+    const fit = feedFit(gate.r, gate.minRules, gate.needKeys, row.title);
     out.push({
       provider: row.provider,
       rank: row.rank,
@@ -470,7 +481,8 @@ export function selectFeedCatalog(
       imageUrl: row.imageUrl,
       price: gate.showPrice && row.price ? { amount: row.price.amount, currency: 'KRW' } : null,
       fetchedAt: row.fetchedAt,
-      fit: feedFit(gate.r, gate.minRules, gate.needKeys, row.title),
+      fit,
+      tooSmall: fit === 'BELOW' && feedTooSmall(gate.r, gate.minRules, row.title),
     });
   }
   out.sort(

@@ -9,9 +9,10 @@ import { COPY, feedCheckedText } from '@ws/copy';
 import { feedCheckedParts, feedPriceText, type PublicPhoto } from '@ws/engine';
 import Glyph from '../ui/Glyph';
 import PhotoTile from '../ui/PhotoTile';
+import { feedDisclosure, feedGoLabel, feedLinkProps, type FeedProvider } from '../supply/feedLink';
 
-/** 피드 몰 링크 rel — 프리렌더 FEED_REL 과 같은 토큰(sponsored 포함). */
-export const FEED_REL = 'sponsored nofollow noopener noreferrer';
+export { FEED_REL } from '../supply/feedLink';
+
 /** 홈 레일 고지 id(페이지당 1 — 프리렌더 FEED_HOME_NOTE_ID). */
 export const FEED_HOME_NOTE_ID = 'ws-aff-feed-home';
 /** L4 블록 고지 id. */
@@ -25,11 +26,12 @@ export function feedCheckedLine(checkedOn: string | undefined): string | null {
   return p === null ? null : feedCheckedText(p.month, p.day);
 }
 
-/** 블록·레일 고지(쿠팡 권장 원문 — 공급자별 1회). */
-export function FeedNote({ id }: { id: string }) {
-  return (
+/** 블록·레일 고지(공급자별 1회) — 문안이 없는 공급자(null)는 그리지 않는다. */
+export function FeedNote({ id, provider = 'COUPANG' }: { id: string; provider?: FeedProvider }) {
+  const text = feedDisclosure[provider];
+  return text === null ? null : (
     <p className="ws-t-meta ws-aff-note" id={id} data-ws-aff="note-feed">
-      {COPY.affiliate.coupang}
+      {text}
     </p>
   );
 }
@@ -45,7 +47,7 @@ function FeedBadge({ kind }: { kind: FeedBadgeKind }) {
   );
 }
 
-function FeedThumb({ imageUrl, fallback }: { imageUrl: string | null; fallback: PublicPhoto | undefined }) {
+export function FeedThumb({ imageUrl, fallback }: { imageUrl: string | null; fallback: PublicPhoto | undefined }) {
   const [failed, setFailed] = useState(false);
   if (!imageUrl || failed) return <PhotoTile photo={fallback} className="ws-feed-photo" />;
   return (
@@ -75,13 +77,9 @@ function GoButton({ url, noteId, compact }: { url: string; noteId: string; compa
   return (
     <a
       className={`ws-btn ws-btn--outline ws-feed-go${compact ? ' ws-feed-go--compact' : ''}`}
-      href={url}
-      target="_blank"
-      rel={FEED_REL}
-      aria-describedby={noteId}
-      data-ws-merchant="COUPANG"
+      {...feedLinkProps('COUPANG', url, noteId)}
     >
-      {COPY.feed.goCoupang}
+      {feedGoLabel('COUPANG')}
       <span className="ws-visually-hidden">{` ${COPY.a11y.newWindow}`}</span>
     </a>
   );
