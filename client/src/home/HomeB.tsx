@@ -10,7 +10,7 @@
 //   서버 프리렌더 server/src/prerender/pages/type.ts typeMain 이 빈 저장소(L3 전·케이지 없음·미연결) 출력과 같은 태그·클래스·id·aria.
 //   route.typeId ≠ 저장된 ws.animalType 이면 저장 + species_selected{via:'url'} 1회(selection 이 같은 값이면 생략).
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { FEED_EXCLUDED_CATEGORIES, SET_TIERS, figureValueText, minSpecFigure, reasonLine, specLine, type PublicAnimalType, type PublicRequirement, type WsPageData } from '@ws/engine';
+import { FEED_EXCLUDED_CATEGORIES, FEED_PROVIDERS, SET_TIERS, figureValueText, minSpecFigure, reasonLine, specLine, type PublicAnimalType, type PublicRequirement, type WsPageData } from '@ws/engine';
 import { COPY, formatCopy, objectParticle } from '@ws/copy';
 import { useAnimalSelection } from '../animal/selection';
 import { deriveChecklist, type ChecklistRow, type ItemState } from '../checklist/derive';
@@ -27,6 +27,7 @@ import { copyAt, copyFmt } from '../ui/copyText';
 import { NO_FILTER, vetFilterSearch } from '../vet/filters';
 import BundleCard from './BundleCard';
 import FeedCard, { FEED_HOME_NOTE_ID, FeedNote, feedCheckedLine } from './FeedCard';
+import { feedDisclosure, providerNoteId } from '../supply/feedLink';
 import HomeSearch from './HomeSearch';
 import ProductCard from './ProductCard';
 import TipList from './TipList';
@@ -187,7 +188,7 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
   const feed = page.data.feed;
   const feedCards = feed && !type.generalInfo ? feed.rail.filter((c) => {
     const r = reqs.find((x) => x.supplyItemId === c.supplyItemId);
-    return c.provider === 'COUPANG' && r !== undefined && !r.generalInfo && !FEED_EXCLUDED_CATEGORIES.includes(r.item.category);
+    return feedDisclosure[c.provider] !== null && r !== undefined && !r.generalInfo && !FEED_EXCLUDED_CATEGORIES.includes(r.item.category);
   }) : [];
   const inGrid = feedGrid?.itemIds ?? NO_ITEMS;
   // 몰 레일의 품목이 전부 격자에 있으면 같은 상품을 두 번 보이지 않는다(읽기 실패 품목이 있으면 레일 유지).
@@ -322,7 +323,9 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
           tone="home"
           title={COPY.homeB.mallTitle}
           lead={feed?.stage === 'full' ? [COPY.feed.homeLead] : []}
-          leadExtra={<FeedNote id={FEED_HOME_NOTE_ID} />}
+          leadExtra={FEED_PROVIDERS.filter((p) => mallCards.some((c) => c.provider === p)).map((p) => (
+            <FeedNote key={p} id={providerNoteId(FEED_HOME_NOTE_ID, p)} provider={p} />
+          ))}
           prevLabel={prev}
           nextLabel={next}
         >
@@ -331,6 +334,7 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
             return (
               <FeedCard
                 key={`feed-${c.supplyItemId}`}
+                provider={c.provider}
                 supplyItemId={c.supplyItemId}
                 itemName={r.item.name}
                 title={c.title}

@@ -60,6 +60,7 @@ function page(
     mainClass?: string;
     /** R4-3: 레이어 aside 에 제휴 링크가 그려지면 true — 푸터 고지 F. 생략 = 꺼짐(바이트 동일). */
     footerAff?: boolean;
+    footerAli?: boolean;
     data: WsPageData['data'];
   },
 ): RenderedPage {
@@ -72,7 +73,7 @@ function page(
       '</main>',
       o.aside ? `${SCRIM}
 ${o.aside}` : '',
-      renderFooter(o.footerAff === true, ctx.privacyPage !== false),
+      renderFooter(o.footerAff === true, ctx.privacyPage !== false, o.footerAli === true),
     ]
       .filter((x) => x !== '')
       .join('\n'),
@@ -496,6 +497,7 @@ export function renderSupplyItem(m: SiteModel, ctx: PageContext): RenderedPage {
   let typeId: string | undefined;
   let header: TypeModel | undefined;
   let footerAff = false;
+  let footerAli = false;
   const data: WsPageData['data'] = { ...emptyData(), types: allTypes(m) };
   if (ctx.route.kind === 'SUPPLY_ITEM_TYPE') {
     const t = ts.find((x) => x.id === ctx.route.typeId);
@@ -503,6 +505,7 @@ export function renderSupplyItem(m: SiteModel, ctx: PageContext): RenderedPage {
     if (!t || !r) throw new Error(`pages: ${ctx.route.typeId} × ${it.id} 노출 요구사항 없음`);
     aside = layerL4(t, r, `/supplies/${it.id}`, ctx.feed);
     footerAff = affiliateDisclosureOn(r.pub.searchLinks) || feedLinksOn(ctx.feed, it.id);
+    footerAli = feedLinksOn(ctx.feed, it.id, 'ALIEXPRESS');
     typeId = t.id;
     header = t;
     crumbs.push({ name: t.pub.displayName, path: ctx.route.path });
@@ -540,6 +543,7 @@ export function renderSupplyItem(m: SiteModel, ctx: PageContext): RenderedPage {
     typeId,
     header,
     footerAff,
+    footerAli,
     data,
   });
 }

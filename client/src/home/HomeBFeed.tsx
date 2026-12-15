@@ -7,10 +7,12 @@ import HomeFeedGrid, { gridBelow, gridGroups } from './HomeFeedGrid';
 
 export default function HomeBFeed({
   onGridAffiliate,
+  onGridAli,
   ...props
 }: Omit<HomeBProps, 'feedGrid'> & {
   /** 격자에 쿠팡 카드가 보이는 동안 true — 푸터 제휴 고지(App). */
   onGridAffiliate?(on: boolean): void;
+  onGridAli?(on: boolean): void;
 }) {
   const { page, type } = props;
   const reqs = useMemo(() => page.data.requirements.filter((r) => r.animalTypeId === type.id), [page.data.requirements, type.id]);
@@ -29,6 +31,11 @@ export default function HomeBFeed({
     };
   }, [catalogs, reqs, type.id, stage]);
   const affiliate = gridGroups(catalogs ?? [], reqs).some((g) => g.rows.some((r) => r.provider === 'COUPANG'));
+  const ali = gridGroups(catalogs ?? [], reqs).some((g) => g.rows.some((r) => r.provider === 'ALIEXPRESS'));
+  useEffect(() => {
+    onGridAli?.(ali);
+    return () => onGridAli?.(false);
+  }, [ali, onGridAli]);
   useEffect(() => {
     onGridAffiliate?.(affiliate);
     return () => onGridAffiliate?.(false);

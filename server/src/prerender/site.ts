@@ -18,7 +18,7 @@ import { ALI_AFFILIATE_GATE,
   type WsLayer,
   type WsPageData,
 } from '../engine/index.js';
-import { FEED_MANIFEST_FILE, buildFeedOutputs, type FeedOutput, type ProductFeedInput } from './feed-out.js';
+import { feedAliItems, FEED_MANIFEST_FILE, buildFeedOutputs, type FeedOutput, type ProductFeedInput } from './feed-out.js';
 import type { PageFeed } from './pages/feed.js';
 import { jsonForScript } from './html.js';
 import { projectSite, type SiteModel } from './project.js';
@@ -180,10 +180,11 @@ function pageFeedFor(page: BuiltPage, feed: FeedOutput, stage: FeedLiveStage): P
     const all = data.all.filter((id) => included.has(id));
     if (blocks.size === 0 && all.length === 0) return null;
     const items = [...blocks.keys()];
+    const ali = feedAliItems(data.ali ?? [], data.aliOnly ?? [], new Set([...items, ...all]));
     const sit: WsFeedData =
       stage === 'full' && data.priceCheckedOn !== undefined
-        ? { v: 1, stage, freshMs: data.freshMs, priceCheckedOn: data.priceCheckedOn, items, all, rail: [] }
-        : { v: 1, stage, freshMs: data.freshMs, items, all, rail: [] };
+        ? { v: 1, stage, freshMs: data.freshMs, priceCheckedOn: data.priceCheckedOn, items, all, rail: [], ...ali }
+        : { v: 1, stage, freshMs: data.freshMs, items, all, rail: [], ...ali };
     return { blocks, data: sit };
   }
   return null;
@@ -288,7 +289,7 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
     const html = injectTemplate(opts.template, {
       head: templateHasColorScheme ? p.head.replace(`${COLOR_SCHEME_META}\n`, '') : p.head,
       // 알리 제휴 링크가 실린 화면(링크 옆 고지가 나온 화면)만 푸터에도 고지(© 바로 앞, 고지 F 자리). 그 밖은 body 그대로.
-      body: aliNote && p.body.includes(ALI_NOTE_MARK) ? p.body.replace('<p class="ws-footer-copy">', () => `${aliNoteLine(aliNote)}\n<p class="ws-footer-copy">`) : p.body,
+      body: aliNote && p.body.includes(ALI_NOTE_MARK) && !p.body.slice(p.body.lastIndexOf('<footer')).includes(ALI_NOTE_MARK) ? p.body.replace('<p class="ws-footer-copy">', () => `${aliNoteLine(aliNote)}\n<p class="ws-footer-copy">`) : p.body,
       rootAttrs: privacyPage ? { 'data-ws-prerendered': '1' } : { 'data-ws-prerendered': '1', [PRIVACY_OFF_ATTR]: PRIVACY_OFF_VALUE },
       afterRoot: `<script id="ws-data" type="application/json">${json}</script>`,
     });

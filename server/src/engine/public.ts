@@ -298,6 +298,10 @@ export interface WsFeedData {
   items: string[];
   all: string[];
   rail: PublicFeedRailCard[];
+  /** 알리 행이 있는 품목 id(items·all 안) — 푸터 알리 고지 판정. 없으면 키 자체가 없다(쿠팡뿐이면 바이트 불변). */
+  ali?: string[];
+  /** ali 중 쿠팡 행이 하나도 없는 품목 — 이 품목 화면에는 쿠팡 고지를 두지 않는다. */
+  aliOnly?: string[];
 }
 
 /**

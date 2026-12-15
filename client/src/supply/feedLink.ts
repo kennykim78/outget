@@ -8,17 +8,19 @@ export type FeedProvider = 'COUPANG' | 'ALIEXPRESS';
 export const FEED_REL = 'sponsored nofollow noopener noreferrer';
 
 /**
- * 공급자별 제휴 고지 문안. 알리 문안은 Kenny 미확정 — null 인 동안 알리 행은 화면에 내지 않는다(지어 넣지 않는다).
- *   시험만 값을 주입한다.
+ * 공급자별 제휴 고지 문안(원문은 copy.ts 한 곳). 문안이 null 인 공급자 행은 화면에 내지 않는다(fail-closed).
  */
 export const feedDisclosure: Record<FeedProvider, string | null> = {
   COUPANG: COPY.affiliate.coupang,
-  ALIEXPRESS: null,
+  ALIEXPRESS: COPY.affiliate.aliexpress,
 };
 
 export function feedGoLabel(provider: FeedProvider): string {
   return provider === 'COUPANG' ? COPY.feed.goCoupang : COPY.feed.goAli;
 }
+
+/** 고지 id — 쿠팡은 접미 없음. 프리렌더 pages/feed.ts feedNoteId 와 같은 규칙. */
+export const providerNoteId = (base: string, provider: FeedProvider): string => (provider === 'COUPANG' ? base : `${base}-ali`);
 
 /** 몰 링크 a 태그 속성(새 창 · sponsored · 고지 연결). */
 export function feedLinkProps(provider: FeedProvider, url: string, noteId: string) {

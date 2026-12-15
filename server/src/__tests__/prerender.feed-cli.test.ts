@@ -80,7 +80,7 @@ const wheelRow = (rank: number, title: string) => ({
   price: { amount: 15900, currency: 'KRW' },
   fetchedAt: GEN,
 });
-// 362 N9: 알리 행은 고지 문안(Kenny 결정 K2) 전까지 마크업이 빌드를 멈춘다 → 유효 피드 픽스처는 쿠팡 행.
+// 쿠팡 행 픽스처(알리 행 ALI 와 고지가 섞이지 않는지 따로 본다).
 const coupangWheelRow = (rank: number, title: string) => ({ ...wheelRow(rank, title), url: `https://link.coupang.com/a/Fz${rank}abcd` });
 const VALID = feedDir([], '{}', [coupangWheelRow(1, '햄스터 쳇바퀴 30cm 통면')]);
 const ALI = feedDir([wheelRow(1, '햄스터 쳇바퀴 30cm 통면')]);
@@ -139,12 +139,16 @@ describe('CLI 상품 피드 게이트', () => {
     expect(files(out)).toContain('hamster/golden/supplies/wheel/index.html');
   });
 
-  it('알리 행 → exit 1(알리 고지 문안 결정 전), 산출물 쓰기 0', async () => {
+  it('알리 행 → exit 0, 피드 HTML 변형에 알리 고지만(쿠팡 고지 0)', async () => {
     const out = outDir();
     const r = await run(['--out', out, '--seed-dir', seedDir, '--product-feed-dir', ALI], PROD_ON);
-    expect(r.code).toBe(1);
-    expect(r.err.join(' ')).toMatch(/알리 고지 문안 Kenny 결정 전/);
-    expect(files(out).filter((f) => f.includes('/feed/') || f === 'feed-manifest.json')).toEqual([]);
+    expect(r.err).toEqual([]);
+    expect(r.code).toBe(0);
+    const html = readFileSync(join(out, 'hamster/golden/supplies/wheel/index.feed.html'), 'utf8');
+    expect(html).toContain('알리익스프레스 제휴 링크예요. 구매가 이루어지면 위드스몰이 수수료를 받아요.');
+    expect(html).toContain('data-ws-merchant="ALIEXPRESS"');
+    expect(html).not.toContain('data-ws-merchant="COUPANG"');
+    expect(html).not.toContain('쿠팡 파트너스');
   });
 
   it('−80h → full 미생성, noprice 에 price 키 0', async () => {

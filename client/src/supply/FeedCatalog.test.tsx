@@ -72,7 +72,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   act(() => layerStore.resetForTest());
-  feedDisclosure.ALIEXPRESS = null;
+  feedDisclosure.ALIEXPRESS = COPY.affiliate.aliexpress;
   vi.restoreAllMocks();
 });
 
@@ -204,18 +204,18 @@ describe('L4 「전체 상품」 화면', () => {
   const ALI = () => full([row(1), row(2, 'MET', { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_abcd1' })]);
 
   it('알리 고지 문안 없음(null): 알리 행이 든 목록은 거부', () => {
-    expect(feedDisclosure.ALIEXPRESS).toBeNull();
+    feedDisclosure.ALIEXPRESS = null;
     expect(parseFeedCatalog(ALI(), EX)).toBeNull();
   });
 
-  it('알리 고지 문안 주입(시험): 행·고지·버튼 문구가 그려진다', async () => {
-    feedDisclosure.ALIEXPRESS = '시험용 고지 문장';
+  it('알리 행: 확정 고지·버튼 문구가 그려진다(쿠팡 고지와 따로)', async () => {
+    expect(feedDisclosure.ALIEXPRESS).toBe('알리익스프레스 제휴 링크예요. 구매가 이루어지면 위드스몰이 수수료를 받아요.');
     serve(ALI());
     const d = openL4(FULL);
     await loaded(2);
     const a = cards(d)[1].querySelector('a') as HTMLAnchorElement;
     expect(a.getAttribute('data-ws-merchant')).toBe('ALIEXPRESS');
     expect(a).toHaveTextContent(COPY.feed.goAli);
-    expect(document.getElementById(a.getAttribute('aria-describedby') ?? '')).toHaveTextContent('시험용 고지 문장');
+    expect(document.getElementById(a.getAttribute('aria-describedby') ?? '')).toHaveTextContent(COPY.affiliate.aliexpress);
   });
 });

@@ -29,7 +29,8 @@ import {
   type RenderedPage,
 } from './common.js';
 import { badge as feedBadge } from './feed.js';
-import { NEW_WINDOW, SET_AFF_NOTE_ID, goLink, openerLink, priceLine, shopName } from './offer.js';
+import { ALI_NOTE_MARK, NEW_WINDOW, SET_AFF_NOTE_ID, aliNoteLine, goLink, openerLink, priceLine, shopName } from './offer.js';
+import { feedNoteId } from './feed.js';
 import { vetSearchUrl } from './misc.js';
 import { base, crumbsOf, generalInfoNote, tipListSection, tipsEntry, typeData } from './type.js';
 
@@ -172,9 +173,21 @@ function shopNoteLines(m: SiteModel, products: ReadonlyArray<SetProductView | nu
   return [...shown].sort().map((id) => `<p class="ws-t-meta ws-aff-note" data-ws-aff="note-shop" data-ws-shop-note="${a(id)}">${h(notes[id] ?? '')}</p>`);
 }
 
-function anyAffiliate(v: ResolvedSetView): boolean {
-  // 쿠팡 고지 A·F 대상 = 피드 제휴 링크만. 운영자 offers 의 알리 제휴는 링크 옆 고지(offer.ts)가 따로 있다.
-  return v.items.some((it) => [it.picked, ...it.candidates].some((p) => p !== null && !p.fixture && p.source === 'FEED' && p.link?.affiliate === true));
+/** 피드 제휴 링크가 있는 공급자 — 화면 고지·푸터 고지 대상(공급자별 1회). 운영자 offers 의 알리 제휴는 링크 옆 고지(offer.ts)가 따로 있다. */
+function feedAffiliates(products: ReadonlyArray<SetProductView | null | undefined>): { coupang: boolean; ali: boolean } {
+  const has = (provider: 'COUPANG' | 'ALIEXPRESS'): boolean =>
+    products.some((p) => !!p && !p.fixture && p.source === 'FEED' && p.provider === provider && p.link?.affiliate === true);
+  return { coupang: has('COUPANG'), ali: has('ALIEXPRESS') };
+}
+
+/** 세트·구매 목록 머리의 피드 고지(쿠팡 → 알리). 알리 피드 고지가 있으면 같은 판매처의 설정 고지 줄은 겹쳐 쓰지 않는다. */
+function headNotes(m: SiteModel, aff: { coupang: boolean; ali: boolean }, products: ReadonlyArray<SetProductView | null | undefined>): string[] {
+  const shopNotes = shopNoteLines(m, products);
+  return [
+    aff.coupang ? affNote('a', SET_AFF_NOTE_ID) : '',
+    aff.ali ? aliNoteLine(COPY.affiliate.aliexpress, feedNoteId(SET_AFF_NOTE_ID, 'ALIEXPRESS')) : '',
+    ...(aff.ali ? shopNotes.filter((x) => !x.includes(ALI_NOTE_MARK)) : shopNotes),
+  ].filter((x) => x !== '');
 }
 
 function nearbyFind(): string {
@@ -191,11 +204,11 @@ function nearbyFind(): string {
 }
 
 /** 하단 공통(헤더·푸터·ws-data) — 세트·리스트는 타입 ws-data(상품 0, /setup 과 같은 규칙). */
-function typePage(m: SiteModel, ctx: PageContext, t: TypeModel, o: { title: string; description: string; crumbName: string; main: string[]; aff: boolean }): RenderedPage {
+function typePage(m: SiteModel, ctx: PageContext, t: TypeModel, o: { title: string; description: string; crumbName: string; main: string[]; aff: { coupang: boolean; ali: boolean } }): RenderedPage {
   const data = { ...typeData(m, t), products: [] };
   return {
     head: renderHead(ctx, { title: o.title, description: o.description, crumbs: [...crumbsOf(t), { name: o.crumbName, path: ctx.route.path }] }),
-    body: [renderHeader(t.pub, navCurrent(ctx.route), data), ...o.main, renderFooter(o.aff, ctx.privacyPage !== false)].join('\n'),
+    body: [renderHeader(t.pub, navCurrent(ctx.route), data), ...o.main, renderFooter(o.aff.coupang, ctx.privacyPage !== false, o.aff.ali)].join('\n'),
     data: wsData(ctx, data),
   };
 }
@@ -206,7 +219,7 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
   const s = setOf(m, ctx, t);
   const b = s.bundle;
   const v = s.view;
-  const aff = anyAffiliate(v);
+  const aff = feedAffiliates(v.items.flatMap((it) => [it.picked, ...it.candidates]));
   const buyHref = hrefOf(`${base(t)}/setup/${b.id}/buy`);
   // 담긴 품목 먼저, 빈 품목은 한 접힘(네이티브 details — 내용은 HTML 에 남는다).
   const rows = (items: readonly SetItemView[]): string =>
@@ -223,8 +236,7 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
       ? `<p class="ws-set-range"><span class="ws-t-label">${h(COPY.setup.rangeTitle)}</span> ${h(b.estimatedRangeText)}</p><p class="ws-range-note">${h(COPY.setup.priceNote)}</p>`
       : '',
     totalsBlock(v, true),
-    aff ? affNote('a', SET_AFF_NOTE_ID) : '',
-    ...shopNoteLines(m, v.items.flatMap((it) => (it.picked ? [it.picked, ...it.candidates] : []))), // 빈자리 행은 후보를 그리지 않는다 — 실제 렌더되는 행만
+    ...headNotes(m, aff, v.items.flatMap((it) => (it.picked ? [it.picked, ...it.candidates] : []))), // 빈자리 행은 후보를 그리지 않는다 — 실제 렌더되는 행만
     rows(v.items.filter((it) => it.picked)),
     empties.length
       ? `<details class="ws-fold ws-set-empties">\n<summary class="ws-t-body">${h(formatCopy(COPY.homeB.emptyItems, { n: empties.length }))}</summary>\n${rows(empties)}\n</details>`
@@ -260,7 +272,7 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
   };
   const back = `<p class="ws-buy-back"><a href="${a(hrefOf(`${base(t)}/setup/${b.id}`))}">${h(formatCopy(COPY.buy.back, { name: b.name }))}</a></p>`;
   const n = tt.openOrder.length;
-  const aff = tt.openOrder.some((id) => at(id).picked?.source === 'FEED' && at(id).picked?.link?.affiliate === true);
+  const aff = feedAffiliates(tt.openOrder.map((id) => at(id).picked));
   const nameList = (ids: readonly string[], cls: string, title: string): string =>
     ids.length === 0
       ? ''
@@ -312,8 +324,7 @@ export function renderSetBuy(m: SiteModel, ctx: PageContext): RenderedPage {
       ].join('\n');
     });
     main = [
-      aff ? affNote('a', SET_AFF_NOTE_ID) : '',
-      ...shopNoteLines(m, tt.openOrder.map((id) => at(id).picked)),
+      ...headNotes(m, aff, tt.openOrder.map((id) => at(id).picked)),
       opener,
       ...groups,
       nameList(tt.unlinkedItemIds, 'ws-buy-group--unlinked', COPY.buy.unlinkedGroup),
@@ -383,7 +394,7 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     plainSearch(r),
     '</main>',
   ].filter((x) => x !== '');
-  return typePage(m, ctx, t, { title: `${title}${COPY.site.titleSuffix}`, description: r.pub.why, crumbName: r.item.name, main, aff: false }); // 리스트 행은 운영자 offers 만 — 쿠팡 제휴 고지 대상 0
+  return typePage(m, ctx, t, { title: `${title}${COPY.site.titleSuffix}`, description: r.pub.why, crumbName: r.item.name, main, aff: { coupang: false, ali: false } }); // 리스트 행은 운영자 offers 만 — 피드 고지 대상 0
 }
 
 /** /search — 준비물 찾기(05 §4.4). 정적 파일 하나: 폼(GET /search?q=) + 타입별 준비물 → 공용 리스트 링크. 결과 거르기는 클라(S9). */

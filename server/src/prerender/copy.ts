@@ -411,10 +411,12 @@ export const COPY = deepFreeze({
    */
   affiliate: {
     coupang: '이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.',
+    /** 알리 제휴 고지(Kenny 12/15 확정 원문 — compliance ALI_DISCLOSURE · affiliate-shops.json disclosure.ko 와 바이트 일치). */
+    aliexpress: '알리익스프레스 제휴 링크예요. 구매가 이루어지면 위드스몰이 수수료를 받아요.',
   },
   /**
    * 362 N9 「많이 찾는 상품」 아래층(364 스펙 §5). 몰 상품명은 개작하지 않는다(selectFeedRows 가 금지어 행을 버림).
-   *   알리 고지 문안은 Kenny 결정 전 — 알리 행은 마크업에서 빌드 오류(prerender/pages/feed.ts).
+   *   행의 고지·버튼 문구는 공급자를 따른다(쿠팡·알리 섞지 않음).
    */
   feed: {
     /** 380 S3: title 은 블록 popular(인기순 확인 sort — engine FEED_POPULAR_SORTS)일 때만, 그 밖은 titleFallback. */

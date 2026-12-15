@@ -55,7 +55,13 @@
         "imageHosts": ["ae01.alicdn.com", "ae-pic-a1.aliexpress-media.com"],
         "imageRehost": false
       },
-      "disclosure": null,
+      "disclosure": {
+        "ko": "알리익스프레스 제휴 링크예요. 구매가 이루어지면 위드스몰이 수수료를 받아요.",
+        "source": "copy.ts affiliate.aliexpress",
+        "checkedAt": "",
+        "approvedBy": "Kenny",
+        "approvedAt": "2026-12-15"
+      },
       "firstOn": null
     },
     {

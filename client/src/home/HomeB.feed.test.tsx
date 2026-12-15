@@ -9,6 +9,7 @@ import { feedClock } from '../app/feedClock';
 import { NO_CAPTURE } from '../app/staticCapture';
 import { golden, pageOf, product, req } from '../test/fixtures';
 import { layerStore } from '../ui/layer/useLayer';
+import { feedDisclosure } from '../supply/feedLink';
 
 function card(itemId: string, over: Partial<PublicFeedRailCard> = {}): PublicFeedRailCard {
   return {
@@ -114,7 +115,9 @@ describe('362 N10 홈 B 피드 카드', () => {
     expect(mall()?.querySelectorAll('li.ws-feed-card')).toHaveLength(1);
   });
 
-  it('요구사항 밖·FOOD/HEALTH·알리 카드는 그리지 않는다 — 남는 카드 0 이면 lead·고지 0', () => {
+  it('요구사항 밖·FOOD/HEALTH·고지 문안 없는 알리 카드는 그리지 않는다 — 남는 카드 0 이면 lead·고지 0', () => {
+    const saved = feedDisclosure.ALIEXPRESS;
+    feedDisclosure.ALIEXPRESS = null;
     const rail = [card('ghost'), card('pellet'), card('wheel', { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_abcd1' })];
     render(<App page={page({ v: 1, stage: 'full', freshMs: FRESH, priceCheckedOn: '2026-11-23', items: [], all: [], rail })} captured={NO_CAPTURE} />);
     const s = sec() as HTMLElement;
@@ -123,6 +126,21 @@ describe('362 N10 홈 B 피드 카드', () => {
     expect(document.body.textContent).not.toContain(COPY.homeB.mallTitle);
     expect(s.textContent).not.toContain(COPY.feed.homeLead);
     expect(document.querySelector('[data-ws-aff="note-feed"]')).toBeNull();
+    feedDisclosure.ALIEXPRESS = saved;
+  });
+
+  it('알리 카드: 「알리에서 보기」 + 알리 고지 1회 · 푸터 알리 고지 · 쿠팡 고지 0', () => {
+    const rail = [card('wheel', { provider: 'ALIEXPRESS', url: 'https://s.click.aliexpress.com/e/_abcd1' })];
+    render(<App page={page(FULL(rail))} captured={NO_CAPTURE} />);
+    const s = mall() as HTMLElement;
+    const a = s.querySelector('li.ws-feed-card[data-ws-merchant="ALIEXPRESS"] a.ws-feed-go') as HTMLAnchorElement;
+    expect(a).toHaveTextContent(COPY.feed.goAli);
+    expect(a).toHaveAttribute('aria-describedby', 'ws-aff-feed-home-ali');
+    expect(document.querySelectorAll('#ws-aff-feed-home-ali')).toHaveLength(1);
+    expect(document.getElementById('ws-aff-feed-home-ali')?.textContent).toBe(COPY.affiliate.aliexpress);
+    expect(document.querySelector('#ws-aff-feed-home')).toBeNull();
+    expect(document.querySelector('footer')?.textContent).toContain(COPY.affiliate.aliexpress);
+    expect(document.body.textContent).not.toContain(COPY.affiliate.coupang);
   });
 
   it('GENERAL_INFO 종: 레일 카드 0장(「표기 규격 통과」 0)', () => {

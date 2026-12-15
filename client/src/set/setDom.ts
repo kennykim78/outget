@@ -326,7 +326,7 @@ export function enhanceSetBuy(main: HTMLElement, o: EnhanceOptions = {}): () => 
     a.href = link.url;
     a.target = '_blank';
     a.rel = link.affiliate ? FEED_REL : 'noopener noreferrer';
-    if (link.affiliate) a.setAttribute('aria-describedby', ali ? ALI_OPEN_NOTE_ID : SET_AFF_NOTE_ID);
+    if (link.affiliate) a.setAttribute('aria-describedby', ali ? ALI_OPEN_NOTE_ID : link.shop === 'ALIEXPRESS' ? `${SET_AFF_NOTE_ID}-ali` : SET_AFF_NOTE_ID);
     a.setAttribute('data-ws-shop', link.shop);
     a.setAttribute('data-ws-open-index', String(done));
     a.innerHTML = `${esc(formatCopy(COPY.buy.openNext, { n: done + 1, total: order.length }))}${NEW_WINDOW_HTML}`;

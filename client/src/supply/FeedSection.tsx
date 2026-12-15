@@ -3,11 +3,12 @@
 //   GENERAL_INFO(398 불변식 7, 362 D-7 폐기): 블록 0 — feedPathFor 가 null(fetch 0), 응답이 와도 parseFeedBlock 이 거부.
 import { useEffect, type ReactNode } from 'react';
 import { COPY } from '@ws/copy';
-import { specLine, type PublicAnimalType, type PublicRequirement, type WsPageData } from '@ws/engine';
+import { FEED_PROVIDERS, specLine, type PublicAnimalType, type PublicRequirement, type WsPageData } from '@ws/engine';
 import { useLivePage } from '../app/feedClock';
 import { FeedNote, FeedRow, feedCheckedLine, feedNoteId } from '../home/FeedCard';
 import StateBlock from '../ui/StateBlock';
 import { feedPathFor, useFeedBlock } from './feedBlock';
+import { providerNoteId } from './feedLink';
 import { rememberedFeedPopular, rememberFeedPopular } from './feedTitle';
 
 const TITLE_ID = 'ws-feed-title';
@@ -63,11 +64,14 @@ export default function FeedSection({ page, type, requirement }: { page: WsPageD
   return (
     <Shell popular={b.popular === true}>
       <p className="ws-t-meta ws-muted ws-feed-sub">{COPY.feed.sub}</p>
-      <FeedNote id={noteId} />
+      {FEED_PROVIDERS.filter((p) => b.rows.some((x) => x.provider === p)).map((p) => (
+        <FeedNote key={p} id={providerNoteId(noteId, p)} provider={p} />
+      ))}
       <ul className="ws-feed-rows" role="list">
         {b.rows.map((row) => (
           <FeedRow
             key={row.url}
+            provider={row.provider}
             title={row.title}
             url={row.url}
             imageUrl={row.imageUrl}

@@ -76,11 +76,18 @@ export function isWsFeedData(v: unknown): v is WsFeedData {
   if (!isRecord(v) || v.v !== 1) return false;
   const full = v.stage === 'full';
   if (!full && v.stage !== 'noprice') return false;
-  if (!exactKeys(v, full ? ['v', 'stage', 'freshMs', 'priceCheckedOn', 'items', 'all', 'rail'] : ['v', 'stage', 'freshMs', 'items', 'all', 'rail'])) return false;
+  const base = full ? ['v', 'stage', 'freshMs', 'priceCheckedOn', 'items', 'all', 'rail'] : ['v', 'stage', 'freshMs', 'items', 'all', 'rail'];
+  // 알리 키는 있을 때만(빈 배열 금지). aliOnly 는 ali 의 부분집합.
+  if (!exactKeys(v, [...base, ...['ali', 'aliOnly'].filter((k) => Object.prototype.hasOwnProperty.call(v, k))])) return false;
   if (!Number.isSafeInteger(v.freshMs) || (v.freshMs as number) <= 0) return false;
   if (full && feedCheckedParts(v.priceCheckedOn) === null) return false;
   const items = v.items;
   if (!isItemIds(items) || !isItemIds(v.all)) return false;
+  const known = new Set([...items, ...v.all]);
+  const ali = v.ali;
+  if (ali !== undefined && !(isItemIds(ali) && ali.length > 0 && ali.every((x) => known.has(x)))) return false;
+  const aliOnly = v.aliOnly;
+  if (aliOnly !== undefined && !(isItemIds(aliOnly) && aliOnly.length > 0 && isItemIds(ali) && aliOnly.every((x) => ali.includes(x)))) return false;
   const rail = v.rail;
   if (!Array.isArray(rail) || rail.length > items.length) return false;
   const seen = new Set<string>();

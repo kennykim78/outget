@@ -217,7 +217,7 @@ export function renderHeader(
  *   꺼짐이면 이전과 바이트 동일(off 기준선 불변).
  *   294(Kenny 2026-11-16): privacyOn=false(운영 빌드 ∧ 처리방침 자리표시 남음 → /privacy 비노출)면 처리방침 링크만 뺀다 — client Footer 와 같은 규칙.
  */
-export function renderFooter(affOn = false, privacyOn = true): string {
+export function renderFooter(affOn = false, privacyOn = true, aliOn = false): string {
   const privacyLink = privacyOn ? `<a href="/privacy">${h(COPY.footer.privacy)}</a> ` : '';
   return [
     '<footer class="ws-footer">',
@@ -225,6 +225,7 @@ export function renderFooter(affOn = false, privacyOn = true): string {
     `<p class="ws-footer-links">${privacyLink}<a href="/credits">${h(COPY.credits.footerLink)}</a></p>`,
     `<p class="ws-footer-note">${h(COPY.footer.medical)}</p>`,
     affOn ? affNote('f') : '',
+    aliOn ? aliNoteLine(COPY.affiliate.aliexpress) : '',
     `<p class="ws-footer-copy">${h(COPY.footer.copyright)}</p>`,
     '</footer>',
   ]
@@ -239,6 +240,13 @@ export function renderFooter(affOn = false, privacyOn = true): string {
 export function affNote(kind: 'a' | 'b' | 'f', id?: string): string {
   return `<p class="ws-t-meta ws-aff-note"${id ? ` id="${a(id)}"` : ''} data-ws-aff="note-${kind}">${h(COPY.affiliate.coupang)}</p>`;
 }
+
+/** 알리 고지 한 줄의 표지 — 세트·목록·푸터가 같은 마크업을 쓴다. */
+export const ALI_NOTE_MARK = 'data-ws-shop-note="ALIEXPRESS"';
+
+/** 알리 제휴 고지 한 줄. 피드 = COPY.affiliate.aliexpress, 운영자 offers = 설정 disclosure.ko. id 는 링크가 aria-describedby 로 가리킬 때만. */
+export const aliNoteLine = (note: string, id?: string): string =>
+  `<p class="ws-t-meta ws-aff-note"${id ? ` id="${a(id)}"` : ''} data-ws-aff="note-shop" ${ALI_NOTE_MARK}>${h(note)}</p>`;
 
 /** 레이어 딥링크 페이지: aside.ws-layer 앞의 스크림(스펙22 §2.9 G4). 장식 — 닫기 동작은 하이드레이션 후. */
 export const SCRIM = '<div class="ws-scrim" aria-hidden="true"></div>';

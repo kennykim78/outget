@@ -704,6 +704,7 @@ export function renderTypePage(m: SiteModel, ctx: PageContext, t: TypeModel): Re
       renderFooter(
         (affReq !== null && affiliateDisclosureOn(affReq.pub.searchLinks)) || feedLinksOn(ctx.feed, layer?.kind === 'L4' ? layer.itemId : undefined),
         ctx.privacyPage !== false,
+        feedLinksOn(ctx.feed, layer?.kind === 'L4' ? layer.itemId : undefined, 'ALIEXPRESS'),
       ),
     ]
       .filter((x) => x !== '')
