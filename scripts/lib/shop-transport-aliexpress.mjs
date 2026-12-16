@@ -44,7 +44,7 @@ export function signParams(params, appSecret) {
  * 요청 하나(순수). creds = { appKey, appSecret, trackingId }(shop-api providerCreds). timestampMs 는 주입(시험 결정성).
  * @returns {{ url: string, body: string, params: Record<string,string> }} params 에는 sign 이 들어 있다 — 출력·기록 금지.
  */
-export function buildRequest({ keyword, limit, creds, timestampMs }) {
+export function buildRequest({ keyword, limit, creds, timestampMs, keepProductId = false }) {
   if (typeof keyword !== 'string' || keyword.trim() === '') throw new Error('aliexpress: 검색어 없음');
   if (!creds || typeof creds.appKey !== 'string' || typeof creds.trackingId !== 'string') throw new Error('aliexpress: 자격 정보 형식 오류');
   if (!Number.isSafeInteger(timestampMs) || timestampMs <= 0) throw new Error('aliexpress: timestamp 오류');
@@ -61,7 +61,7 @@ export function buildRequest({ keyword, limit, creds, timestampMs }) {
     target_language: 'KO',
     ship_to_country: 'KR',
     tracking_id: creds.trackingId,
-    fields: AE_FIELDS.join(','),
+    fields: (keepProductId ? [...AE_FIELDS, 'product_id'] : AE_FIELDS).join(','),
   };
   const params = { ...base, sign: signParams(base, creds.appSecret) };
   const body = new URLSearchParams(Object.entries(params)).toString();
@@ -80,7 +80,7 @@ function krwPrice(raw, currency) {
  * 응답 JSON → 아이템 배열(필드 5개만 남긴다). 오류 응답이면 코드만 담은 Error.
  * @returns {object[]}
  */
-export function parseResponse(json) {
+export function parseResponse(json, { keepProductId = false } = {}) {
   if (!json || typeof json !== 'object') throw new Error('aliexpress: 응답 형식 오류');
   if (json.error_response) throw new Error(`aliexpress: API 오류 ${safeCode(json.error_response.code)}`);
   if (json.code !== undefined && String(json.code) !== '0') throw new Error(`aliexpress: API 오류 ${safeCode(json.code)}`);
@@ -94,6 +94,7 @@ export function parseResponse(json) {
     if (!p || typeof p !== 'object') continue;
     const currency = typeof p.target_sale_price_currency === 'string' ? p.target_sale_price_currency : null;
     out.push({
+      ...(keepProductId ? { product_id: String(p.product_id ?? '') } : {}),
       volume: numOf(p.lastest_volume),
       rate: numOf(p.evaluate_rate),
       product_title: p.product_title,
@@ -139,7 +140,8 @@ function safeCode(v) {
 
 /**
  * shop-api.mjs createShopApi 에 주입하는 transport. fetch·now 는 주입 가능(시험은 가짜 fetch — 실호출 0).
- * @param {{ fetch?: Function, now?: () => number }} [o]
+ *   keepProductId: 규격 읽기 대상 고르기 전용. 피드 생성은 쓰지 않는다 — normalizeItem 이 옮기지 않는다.
+ * @param {{ fetch?: Function, now?: () => number, keepProductId?: boolean }} [o]
  * @returns {(req: { provider: string, keyword: string, limit: number, creds: object }) => Promise<{ method: string, sort: string, items: object[] }>}
  */
 export function createAliexpressTransport(o = {}) {
@@ -148,7 +150,7 @@ export function createAliexpressTransport(o = {}) {
   if (typeof net.fetch !== 'function') throw new Error('aliexpress: fetch 없음');
   return async function aliexpressTransport(req) {
     if (req?.provider !== 'ALIEXPRESS') throw new Error('aliexpress: 공급자 불일치');
-    const { body } = buildRequest({ keyword: req.keyword, limit: req.limit, creds: req.creds, timestampMs: now() });
+    const { body } = buildRequest({ keyword: req.keyword, limit: req.limit, creds: req.creds, timestampMs: now(), keepProductId: o.keepProductId === true });
     const res = await net.fetch(AE_GATEWAY, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded;charset=utf-8', accept: 'application/json' },
@@ -165,7 +167,7 @@ export function createAliexpressTransport(o = {}) {
     } catch {
       throw new Error('aliexpress: 응답 JSON 아님');
     }
-    const ordered = orderByVolume(parseResponse(json));
+    const ordered = orderByVolume(parseResponse(json, { keepProductId: o.keepProductId === true }));
     return { method: AE_METHOD, sort: ordered.sort, items: ordered.items };
   };
 }
