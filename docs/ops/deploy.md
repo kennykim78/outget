@@ -185,6 +185,7 @@
 
 - Secrets: `DEPLOY_SSH_KEY`(B1 비밀키 전체), `DEPLOY_HOST`(예약 IP), `DEPLOY_KNOWN_HOSTS`(B5 한 줄), `DEPLOY_USER`(`deploy`).
 - Variables: `SITE_ORIGIN`=`https://withsmall.kr`, `WS_INDEXABLE`=`0`, `TARGET_PLATFORM`=`linux/arm64`, `VITE_NAVER_MAP_CLIENT_ID`(선택 — NCP 콘솔 Web 서비스 URL 에 `https://withsmall.kr` 등록 후).
+- 상품 피드 Variables(`WS_PRODUCT_FEED`·`WS_AFFILIATE_ORIGINS`)는 **만들지 않으면 꺼짐**이다. 켜려면 Kenny 승인 뒤 `WS_PRODUCT_FEED`=`public`, `WS_AFFILIATE_ORIGINS`=`https://withsmall.kr` 로 두고 재빌드하며, 서버 `server.env` 의 `WS_PRODUCT_FEED=public` 도 함께 필요하다.
 - **workflow_dispatch 는 워크플로 파일이 기본 브랜치에 있어야 실행된다.** 2026-11-01 main 병합 완료(11fcd72)로 이 조건은 충족됐다.
 
 **E. 첫 배포**

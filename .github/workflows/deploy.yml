@@ -118,6 +118,8 @@ jobs:
             SITE_ORIGIN=${{ vars.SITE_ORIGIN }}
             WS_INDEXABLE=${{ vars.WS_INDEXABLE || '0' }}
             VITE_NAVER_MAP_CLIENT_ID=${{ vars.VITE_NAVER_MAP_CLIENT_ID }}
+            WS_PRODUCT_FEED=${{ vars.WS_PRODUCT_FEED }}
+            WS_AFFILIATE_ORIGINS=${{ vars.WS_AFFILIATE_ORIGINS }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
