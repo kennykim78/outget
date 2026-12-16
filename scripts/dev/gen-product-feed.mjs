@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 362 N13 — 상품 피드 생성기(개발 도구, 수동 실행). 공식 API 만, 크롤링 0(불변식 ①).
-//   대상 = 노출 타입 × 노출 요구사항(FOOD·HEALTH 품목 제외, D-3/C5), 검색어 = engine buildSearchKeyword(단일 규칙).
+//   대상 = 노출 타입 × 노출 요구사항(FOOD·HEALTH 품목 제외, D-3/C5), 행 keyword = engine buildSearchKeyword(대상 식별값),
+//     API 에 보내는 검색어 = scripts/lib/feed-query-en.mjs(영문 — 한글은 무관 상품이 온다).
 //   기본 실행은 대상 조합 수만 출력하고 파일을 쓰지 않는다(네트워크 0).
 //   S2: --live 는 AliExpress 공식 API(scripts/lib/shop-transport-aliexpress.mjs)를 실호출해 시험 피드를 --out-dir(기본 _workspace/feed-trial/)에만 쓴다.
 //     server/product-feed/ 와 그 아래로는 절대 쓰지 않는다(운영 피드 반영은 별도 승인 — K8). 키는 server/.env 의 ALIEXPRESS_APP_KEY·
@@ -12,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FEED_ROW_CAP, PROVIDER_KEY_ENV, createShopApi, normalizeItem, providerCreds, titleBanned } from '../lib/shop-api.mjs';
+import { feedQueryEn } from '../lib/feed-query-en.mjs';
 import { feedTitleHasPriceOrDate } from '../lib/rules-affiliate.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -67,7 +69,7 @@ export function collectTargets(seed, engine, asOf, { exposableOnly = true } = {}
  *   FEED_LINK_RE·FEED_IMAGE_HOSTS 를 넘긴다(단일 소스). 키가 없으면 그 공급자는 건너뛰고 오류에 키 이름만 남긴다.
  * @returns {Promise<{ files: object[], log: string[], errors: string[] }>}
  */
-export async function generateFeeds({ targets, env, transport, providers = ['COUPANG', 'ALIEXPRESS'], nowMs, banned, existingTerms, rules = {}, titleDrop = null }) {
+export async function generateFeeds({ targets, env, transport, providers = ['COUPANG', 'ALIEXPRESS'], nowMs, banned, existingTerms, rules = {}, titleDrop = null, queryFor = null }) {
   const files = [];
   const log = [];
   const errors = [];
@@ -87,9 +89,14 @@ export async function generateFeeds({ targets, env, transport, providers = ['COU
     let meta = { method: null, sort: null };
     const generatedAt = seoulIsoOf(nowMs);
     for (const t of targets) {
+      const query = queryFor ? queryFor(t.animalTypeId, t.supplyItemId) : t.keyword;
+      if (!query) {
+        errors.push(`${provider}: ${t.animalTypeId}/${t.supplyItemId} 영문 검색어 없음 — 건너뜀`);
+        continue;
+      }
       let res;
       try {
-        res = await api.search(t.keyword, FEED_ROW_CAP);
+        res = await api.search(query, FEED_ROW_CAP);
       } catch (e) {
         // transport 가 만든 오류(단계·코드만, 키 값 없음)만 이유로 붙인다. 그 밖 예외 문구는 옮기지 않는다.
         const why = typeof e?.message === 'string' && /^aliexpress: [^\n]{1,80}$/.test(e.message) ? ` (${e.message})` : '';
@@ -245,7 +252,7 @@ async function runLive(args, io, deps) {
   const transport = createAliexpressTransport({ fetch: deps.fetch, now: deps.now });
   const rules = { [provider]: { linkRe: srv.providers.FEED_LINK_RE[provider], imageHosts: [...srv.providers.FEED_IMAGE_HOSTS[provider]] } };
   io.stdout(`gen-product-feed: --live ${provider} 대상 조합 ${targets.length} (기준일 ${asOf})`);
-  const res = await generateFeeds({ targets, env, transport, providers: [provider], nowMs: (deps.now ?? Date.now)(), banned, existingTerms: { [provider]: terms }, rules, titleDrop: feedTitleHasPriceOrDate });
+  const res = await generateFeeds({ targets, env, transport, providers: [provider], nowMs: (deps.now ?? Date.now)(), banned, existingTerms: { [provider]: terms }, rules, titleDrop: feedTitleHasPriceOrDate, queryFor: feedQueryEn });
   for (const l of res.log) io.stdout(`gen-product-feed: ${l}`);
   for (const l of res.errors) io.stderr(`gen-product-feed: ${l}`);
   if (res.files.length === 0) return 1;

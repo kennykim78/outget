@@ -295,10 +295,12 @@ test('main --live: 키·약관 있음 + 가짜 fetch → out-dir/aliexpress.json
   assert.equal(code, 0, o.err.join('\n'));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].params.app_key, FAKE.appKey); // 따옴표 벗긴 값이 요청에만 쓰인다
+  assert.equal(calls[0].params.keywords, 'hamster wheel'); // API 에는 영문 검색어
   assert.deepEqual(readdirSync(outDir), ['aliexpress.json']);
   const written = readFileSync(join(outDir, 'aliexpress.json'), 'utf8');
   const f = JSON.parse(written);
   assert.equal(f.rows.length, 1);
+  assert.equal(f.rows[0].keyword, '골든햄스터 wheel');
   assert.deepEqual(f.terms, TERMS);
   assert.equal(readFileSync(join(feedDir, 'aliexpress.json'), 'utf8'), before);
   const everything = [written, ...o.out, ...o.err].join('\n');
