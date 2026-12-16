@@ -24,6 +24,11 @@ describe('isOffItemTitle', () => {
     ['bird-cage', '새장, 앵무새용 새장, 특대형, 방수 기능'],
     ['cage-cover', '범용 새장 망, 자가 접착식 통기성 방진 커버'],
     ['water', '자동 물 공급 장치, 물이 새지 않는 디자인'],
+    ['bedding', '1팩 저먼지 흡수성 애완동물용 종이 깔개 햄스터, 기니피그'],
+    ['bedding', '소동물용 기니피그 종이 침대 패드, 냄새 제어 케이지 라이너'],
+    ['wheel', '15/20/25cm 초저소음 운동용 바퀴, 햄스터, 친칠라'],
+    ['water', '2 개의 클립이있는 마시는 병 고정 스프링, 워터 디스펜서'],
+    ['tubes', '햄스터 그네, 시소, 작은 둥지, 원목 집'],
     ['unknown-item', '아무 제목'],
   ])('해당: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(false));
 });
