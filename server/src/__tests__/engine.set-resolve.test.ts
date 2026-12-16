@@ -561,6 +561,16 @@ describe('resolveSetPicks — 「미확인」 빈자리 채움(불변식 3 개�
     expect(view([unknown], { products: products() }).picked).toBeNull();
   });
 
+  it('판매·인기순 배치(Kenny 12/15): 미확인 행이 여럿이면 대표 1 + 후보 3 = 4개, 순서는 행 순서(rank) 그대로, 대표는 후보에 안 겹친다', () => {
+    const us = [1, 2, 3, 4, 5].map((n) => row('wheel', `햄스터 쳇바퀴 ${n}호`, { rank: n }));
+    const it0 = view([...us, bad]);
+    expect(it0.picked).toMatchObject({ badge: 'LISTED_UNKNOWN', title: us[0]!.title });
+    expect(it0.candidates.map((c) => c.title)).toEqual([us[1]!.title, us[2]!.title, us[3]!.title]);
+    expect(it0.candidates.every((c) => c.badge === 'LISTED_UNKNOWN')).toBe(true);
+    expect(it0.candidateTotal).toBe(4);
+    expect(view([...us, row('wheel', '햄스터 쳇바퀴 26cm 통면')]).candidates.every((c) => c.badge === 'LISTED_PASS')).toBe(true); // 통과 행이 있으면 미확인은 섞지 않는다
+  });
+
   it('미확인 행을 고른 픽은 통과 행이 없을 때만 살아난다', () => {
     const picks = [pick('wheel', { kind: 'FEED', provider: 'COUPANG', productId: feedRowPickKey(unknown.url)! }, { qty: 2 })];
     expect(view([unknown], { picks, products: products() })).toMatchObject({ qty: 2, picked: { badge: 'LISTED_UNKNOWN' } });

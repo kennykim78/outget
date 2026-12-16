@@ -381,6 +381,8 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       }
     }
 
+    let unknownRows: SelectedFeedRow[] = [];
+    let pickedUnknownUrl: string | null = null;
     // 「미확인」(12/15): 그 품목에 통과 행이 없을 때만. 고른 픽이 가리키면 그 행, 픽으로 못 채운 빈자리는 운영자 상품도 없을 때 첫 행.
     if (!picked && feed && sel !== null && sel.badge === 'LISTED_PASS' && feedOk.length === 0) {
       const unknown = selectFeedUnknown(cat, animalTypeId, itemId, feedRows, {
@@ -389,11 +391,13 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
         generatedAt: feed.generatedAt,
         isTitleBanned: input.isTitleBanned,
       })?.rows ?? [];
+      unknownRows = unknown;
       const ref = pick?.productRef;
       const chosen = ref?.kind === 'FEED' ? unknown.find((x) => x.provider === ref.provider && feedRowPickKey(x.url) === ref.productId) : undefined;
       const row = chosen ?? (ordered.length === 0 ? unknown[0] : undefined);
       if (row) {
         picked = unknownView(row, feed.fixture === true);
+        pickedUnknownUrl = row.url;
         if (chosen && ref?.kind === 'FEED') pickedFeed = { provider: ref.provider, key: feedRowPickKey(chosen.url)! };
       }
     }
@@ -403,7 +407,11 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       .filter((x) => !(pickedFeed && x.provider === pickedFeed.provider && feedRowPickKey(x.url) === pickedFeed.key))
       .map((x) => feedView(x, feed?.fixture === true))
       .filter((v): v is SetProductView => v !== null);
-    const cands = [...curCands, ...feedCands];
+    // 「미확인」 후보(Kenny 12/15 판매·인기순 배치): 고른 행을 뺀 나머지를 rank(주문 수 순) 그대로 — 대표 1 + 후보 SET_CANDIDATES_MAX = 4개.
+    const unknownCands = unknownRows
+      .filter((x) => x.url !== pickedUnknownUrl)
+      .map((x) => unknownView(x, feed?.fixture === true));
+    const cands = [...curCands, ...feedCands, ...unknownCands];
     if (picked?.source === 'FEED' || feedCands.length > 0) usedFeed = true;
 
     return {

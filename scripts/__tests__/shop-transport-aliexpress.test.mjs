@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AE_FIELDS, AE_GATEWAY, AE_METHOD, AE_SORT_LABEL, buildRequest, createAliexpressTransport, parseResponse, signBaseString, signParams } from '../lib/shop-transport-aliexpress.mjs';
+import { AE_FIELDS, AE_GATEWAY, AE_METHOD, AE_SORT_LABEL, AE_SORT_VOLUME_LABEL, buildRequest, createAliexpressTransport, orderByVolume, parseResponse, signBaseString, signParams } from '../lib/shop-transport-aliexpress.mjs';
 import { DEFAULT_TRIAL_OUT_DIR, collectTargets, generateFeeds, main, outDirProblem, readEnvNames } from '../dev/gen-product-feed.mjs';
 import { FEED_IMG_HOSTS, FEED_LINK_RES, feedTitleHasPriceOrDate } from '../lib/rules-affiliate.mjs';
 
@@ -65,7 +65,7 @@ test('서명: sign·빈 값 제외, 키 오름차순 key+value 이어 붙임, HM
   assert.throws(() => signParams(p, ''), /서명 키 없음/);
 });
 
-test('buildRequest: 공식 메서드·KRW·KO·KR·tracking_id·fields 5개, sort 미전송, sign 이 나머지 전부를 덮음, 비밀키 본문 0', () => {
+test('buildRequest: 공식 메서드·KRW·KO·KR·tracking_id·fields 7개(주문 수·평점은 정렬용), sort 미전송, sign 이 나머지 전부를 덮음, 비밀키 본문 0', () => {
   const { url, body, params } = buildRequest({ keyword: ' 골든햄스터 쳇바퀴 ', limit: 10, creds: FAKE, timestampMs: 1_765_000_000_000 });
   assert.equal(url, AE_GATEWAY);
   assert.equal(new URL(AE_GATEWAY).hostname, ['api-sg', 'aliexpress', 'com'].join('.'));
@@ -79,7 +79,7 @@ test('buildRequest: 공식 메서드·KRW·KO·KR·tracking_id·fields 5개, sor
   assert.equal(params.page_size, '10');
   assert.deepEqual(params.fields.split(','), [...AE_FIELDS]);
   assert.ok(!('sort' in params));
-  for (const bad of ['commission', 'volume', 'evaluate', 'shop']) assert.ok(!params.fields.includes(bad), bad);
+  for (const bad of ['commission', 'shop', 'product_id']) assert.ok(!params.fields.includes(bad), bad);
   const { sign, ...rest } = params;
   assert.equal(sign, signParams(rest, FAKE.appSecret));
   assert.ok(!body.includes(FAKE.appSecret));
@@ -92,11 +92,11 @@ test('buildRequest: 공식 메서드·KRW·KO·KR·tracking_id·fields 5개, sor
 test('parseResponse: 필드 5개만 남김(수수료·판매량·평점·id·판매처 0), KRW 소수 0 제거, 비KRW 그대로', () => {
   const items = parseResponse(JSON.parse(okBody([product(1), product(2, { target_sale_price: '9.99', target_sale_price_currency: 'USD' }), product(3, { target_sale_price: '12,900' })])));
   assert.equal(items.length, 3);
-  for (const it of items) assert.deepEqual(Object.keys(it).sort(), [...AE_FIELDS].sort());
+  for (const it of items) assert.deepEqual(Object.keys(it).sort(), ['product_main_image_url', 'product_title', 'promotion_link', 'rate', 'target_sale_price', 'target_sale_price_currency', 'volume']);
   assert.equal(items[0].target_sale_price, '12901');
   assert.equal(items[1].target_sale_price, '9.99');
   assert.equal(items[2].target_sale_price, '12,900');
-  assert.ok(!JSON.stringify(items).match(/commission|volume|evaluate|PIDzz|shopzz/));
+  assert.ok(!JSON.stringify(items).match(/commission|evaluate|PIDzz|shopzz/));
 });
 
 test('parseResponse: 오류 응답 → 코드만 담은 오류, 상품 없음 → 빈 배열', () => {
@@ -115,8 +115,9 @@ test('transport(가짜 fetch): POST·redirect error·게이트웨이 1곳, metho
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.redirect, 'error');
   assert.equal(calls[0].params.timestamp, '1765000000000');
-  assert.deepEqual({ method: r.method, sort: r.sort }, { method: AE_METHOD, sort: AE_SORT_LABEL });
+  assert.deepEqual({ method: r.method, sort: r.sort }, { method: AE_METHOD, sort: AE_SORT_VOLUME_LABEL });
   assert.equal(r.items.length, 1);
+  assert.deepEqual(Object.keys(r.items[0]).sort(), ['product_main_image_url', 'product_title', 'promotion_link', 'target_sale_price', 'target_sale_price_currency']); // 주문 수·평점은 떼고 내보냄
   await assert.rejects(t({ provider: 'COUPANG', keyword: 'x', limit: 10, creds: FAKE }), /공급자 불일치/);
   const t500 = createAliexpressTransport({ fetch: fakeFetch([], () => [], { status: 500 }), now: () => 1 });
   await assert.rejects(t500({ provider: 'ALIEXPRESS', keyword: 'x', limit: 10, creds: FAKE }), /HTTP 500/);
@@ -166,7 +167,7 @@ test('generateFeeds + 실제 transport(가짜 fetch): FOOD/HEALTH 호출 0, 금�
   assert.equal(calls.length, 1);
   assert.ok(calls.every((c) => !/pellet|scale/.test(c.params.keywords)));
   const file = out.files[0];
-  assert.deepEqual(file.api, { method: AE_METHOD, sort: AE_SORT_LABEL });
+  assert.deepEqual(file.api, { method: AE_METHOD, sort: AE_SORT_VOLUME_LABEL });
   assert.deepEqual(file.rows.map((r) => r.title), ['햄스터 쳇바퀴 통면 1호', '햄스터 쳇바퀴 통면 8호']);
   assert.deepEqual(file.rows[0].price, { amount: 12901, currency: 'KRW' });
   assert.equal(file.rows[0].imageUrl, 'https://ae01.alicdn.com/kf/F1.jpg');
@@ -327,4 +328,20 @@ test('C1-FETCH: 게이트웨이 호출은 scripts/lib/shop-transport-aliexpress.
   const fetchFails = JSON.parse(res.stdout).findings.filter((f) => f.rule === 'C1-FETCH').map((f) => f.file);
   assert.ok(!fetchFails.includes('scripts/lib/shop-transport-aliexpress.mjs'), JSON.stringify(fetchFails));
   for (const rel of ['scripts/dev/other.mjs', 'scripts/dev/gen-product-feed-copy.mjs', 'server/src/x.ts', 'client/src/x.ts']) assert.ok(fetchFails.includes(rel), rel);
+});
+
+test('orderByVolume: 주문 수 큰 순 → 평점 큰 순, 값 없는 행은 뒤(원래 순서), 정렬용 값은 떼고, 값이 하나도 없으면 API_DEFAULT·순서 그대로', () => {
+  const it = (t, volume, rate) => ({ product_title: t, volume, rate });
+  const r = orderByVolume([it('a', null, null), it('b', 10, 90), it('c', 500, 80), it('d', 10, 95), it('e', null, null)]);
+  assert.equal(r.sort, AE_SORT_VOLUME_LABEL);
+  assert.deepEqual(r.items.map((x) => x.product_title), ['c', 'd', 'b', 'a', 'e']);
+  for (const x of r.items) assert.ok(!('volume' in x) && !('rate' in x));
+  const none = orderByVolume([it('x', null, 50), it('y', null, 99)]);
+  assert.equal(none.sort, AE_SORT_LABEL);
+  assert.deepEqual(none.items.map((x) => x.product_title), ['x', 'y']);
+});
+
+test('parseResponse: 주문 수·평점 문자열 정규화(1,234 · 95.5%), 이상한 값은 null', () => {
+  const [a, b] = parseResponse(JSON.parse(okBody([product(1, { lastest_volume: '1,234', evaluate_rate: '95.5%' }), product(2, { lastest_volume: 'many', evaluate_rate: undefined })])));
+  assert.deepEqual([a.volume, a.rate, b.volume, b.rate], [1234, 95.5, null, null]);
 });

@@ -16,8 +16,10 @@ export const AE_METHOD = 'aliexpress.affiliate.product.query';
  *   피드 파일 api.sort 는 행이 있으면 non-null 이어야 하므로(product-feed.ts 377 S6) 「API 기본」을 뜻하는 식별자를 기록한다.
  */
 export const AE_SORT_LABEL = 'API_DEFAULT';
+/** 받은 결과 안에서 주문 수 → 평점 순으로 다시 줄 세웠다는 표식(주문 수 값이 하나라도 있을 때). API 정렬 파라미터는 여전히 안 보낸다. */
+export const AE_SORT_VOLUME_LABEL = 'VOLUME_IN_RESULTS';
 /** 요청하는 응답 필드(이것만). shop-api.mjs FIELD.ALIEXPRESS 와 같은 이름. */
-export const AE_FIELDS = Object.freeze(['product_title', 'promotion_link', 'product_main_image_url', 'target_sale_price', 'target_sale_price_currency']);
+export const AE_FIELDS = Object.freeze(['product_title', 'promotion_link', 'product_main_image_url', 'target_sale_price', 'target_sale_price_currency', 'lastest_volume', 'evaluate_rate']);
 const PAGE_SIZE_MAX = 50;
 const TIMEOUT_MS = 15_000;
 const BODY_MAX_BYTES = 2_000_000;
@@ -92,6 +94,8 @@ export function parseResponse(json) {
     if (!p || typeof p !== 'object') continue;
     const currency = typeof p.target_sale_price_currency === 'string' ? p.target_sale_price_currency : null;
     out.push({
+      volume: numOf(p.lastest_volume),
+      rate: numOf(p.evaluate_rate),
       product_title: p.product_title,
       promotion_link: p.promotion_link,
       product_main_image_url: p.product_main_image_url,
@@ -100,6 +104,32 @@ export function parseResponse(json) {
     });
   }
   return out;
+}
+
+/** 주문 수·평점 값 → 유한 숫자 또는 null('95.5%'·'1,234'·1234 허용). 정렬에만 쓰고 피드·화면에는 싣지 않는다. */
+function numOf(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  const t = v.replace(/[,%\s]/g, '');
+  return /^\d{1,12}(?:\.\d{1,4})?$/.test(t) ? Number(t) : null;
+}
+
+/**
+ * 받은 아이템을 주문 수(큰 순) → 평점(큰 순)으로 다시 줄 세우고 정렬용 값(volume·rate)은 뗀다. 값 없는 행은 뒤로(원래 순서 유지).
+ * @returns {{ items: object[], sort: string }} 주문 수 값이 하나라도 있으면 sort = AE_SORT_VOLUME_LABEL, 아니면 AE_SORT_LABEL(순서 그대로).
+ */
+export function orderByVolume(items) {
+  const hasVol = items.some((i) => typeof i.volume === 'number');
+  const idx = items.map((it, n) => ({ it, n }));
+  if (hasVol) {
+    const k = (v) => (typeof v === 'number' ? v : -1);
+    idx.sort((a, b) => k(b.it.volume) - k(a.it.volume) || k(b.it.rate) - k(a.it.rate) || a.n - b.n);
+  }
+  const out = idx.map(({ it }) => {
+    const { volume: _v, rate: _r, ...rest } = it;
+    return rest;
+  });
+  return { items: out, sort: hasVol ? AE_SORT_VOLUME_LABEL : AE_SORT_LABEL };
 }
 
 function safeCode(v) {
@@ -135,6 +165,7 @@ export function createAliexpressTransport(o = {}) {
     } catch {
       throw new Error('aliexpress: 응답 JSON 아님');
     }
-    return { method: AE_METHOD, sort: AE_SORT_LABEL, items: parseResponse(json) };
+    const ordered = orderByVolume(parseResponse(json));
+    return { method: AE_METHOD, sort: ordered.sort, items: ordered.items };
   };
 }
