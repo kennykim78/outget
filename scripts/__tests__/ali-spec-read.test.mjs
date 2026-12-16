@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BlockedError, CACHE_DAYS, DAILY_CAP, MIN_INTERVAL_MS, createSpecReader, extractSpecs } from '../lib/ali-spec-read.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const ID = '1005000000000001';
+const HTML = '<div>지름 30cm 쳇바퀴. 귀여운 설명 문단</div><script>x={"attrName":"Diameter","attrValue":"30cm"}</script>';
+const res = (status, body = '', location = null) => ({ status, text: async () => body, headers: { get: () => location } });
+function setup(responses) {
+  const clock = { t: Date.parse('2026-12-16T00:00:00Z') };
+  const calls = [];
+  const sleeps = [];
+  const cacheDir = mkdtempSync(join(tmpdir(), 'ws-spec-'));
+  const read = createSpecReader({
+    cacheDir,
+    now: () => clock.t,
+    sleep: async (ms) => (sleeps.push(ms), (clock.t += ms)),
+    fetch: async (url) => (calls.push(url), responses(calls.length, url)),
+  });
+  return { read, clock, calls, sleeps, cacheDir };
+}
+
+test('규격 낱말+치수만 남긴다', () => {
+  assert.deepEqual(extractSpecs(HTML), [
+    { label: '지름', text: 'Diameter: 30cm' },
+    { label: '지름', text: '지름 30cm 쳇바퀴' },
+  ]);
+  assert.deepEqual(extractSpecs('<p>배송 30cm 상자</p><p>지름이 넉넉해요</p>'), []);
+});
+
+test('30일 캐시 — 다시 읽지 않고, 지나면 읽는다. 저장 파일에 HTML 없음', async () => {
+  const s = setup(() => res(200, HTML));
+  assert.equal((await s.read(ID)).cached, false);
+  assert.equal((await s.read(ID)).cached, true);
+  assert.equal(s.calls.length, 1);
+  assert.ok(!readFileSync(join(s.cacheDir, `${ID}.json`), 'utf8').includes('설명 문단'));
+  s.clock.t += (CACHE_DAYS + 1) * 86_400_000;
+  await s.read(ID);
+  assert.equal(s.calls.length, 2);
+});
+
+test('요청 간격 15초 — 리다이렉트 홉도 같다', async () => {
+  const s = setup((n) => (n === 1 ? res(302, '', `https://ko.aliexpress.com/item/${ID}.html`) : res(200, HTML)));
+  const r = await s.read(ID);
+  assert.deepEqual(s.sleeps, [MIN_INTERVAL_MS]);
+  assert.equal(r.url, `https://ko.aliexpress.com/item/${ID}.html`);
+});
+
+test('차단: 로그인 리다이렉트·403·캡차 → BlockedError, 따라가지 않고 캐시 안 남김', async () => {
+  for (const bad of [res(302, '', 'https://login.aliexpress.com/x'), res(403), res(200, '<a href="/_____tmd_____/punish">')]) {
+    const s = setup(() => bad);
+    await assert.rejects(s.read(ID), BlockedError);
+    assert.equal(s.calls.length, 1);
+    assert.throws(() => readFileSync(join(s.cacheDir, `${ID}.json`)));
+  }
+});
+
+test('하루 100 요청 상한', async () => {
+  const s = setup(() => res(200, ''));
+  for (let i = 0; i < DAILY_CAP; i++) await s.read(String(2000000 + i));
+  await assert.rejects(s.read(ID), BlockedError);
+  assert.equal(s.calls.length, DAILY_CAP);
+});
+
+test('C1-FETCH: www.aliexpress.com 은 scripts/lib/ali-spec-read.mjs 에서만', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ws-spec-scan-'));
+  mkdirSync(join(root, 'server', 'src', 'seed'), { recursive: true });
+  copyFileSync(join(ROOT, 'server', 'src', 'seed', 'banned-words.json'), join(root, 'server', 'src', 'seed', 'banned-words.json'));
+  const files = ['scripts/lib/ali-spec-read.mjs', 'scripts/dev/other.mjs', 'server/src/x.ts', 'client/src/x.ts'];
+  const src = `fetch('${['https:', '', 'www.aliexpress.com', 'item', '1.html'].join('/')}');\n`;
+  for (const rel of files) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), src);
+  }
+  const res = spawnSync(process.execPath, [join(ROOT, 'scripts', 'compliance-scan.mjs'), '--root', root, '--json', '--now', '2026-12-16'], { encoding: 'utf8' });
+  const fails = JSON.parse(res.stdout).findings.filter((f) => f.rule === 'C1-FETCH').map((f) => f.file);
+  assert.deepEqual(fails.sort(), files.slice(1).sort());
+});
