@@ -56,6 +56,8 @@ describe('engine purity', () => {
         'catalog.ts',
         'domain.ts',
         'exposure.ts',
+        // 12/16: 알리 결과의 무관 상품 제목 거르기(불변식 3·7).
+        'feed-item-words.ts',
         'expr.ts',
         // 362 N3·N4: 상품 피드 타입·상수·순수 시각 함수 / 몰 제목 → 규격 값(fail-closed).
         'feed-types.ts',

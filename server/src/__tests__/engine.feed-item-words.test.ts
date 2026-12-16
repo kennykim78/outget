@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOffItemTitle } from './feed-item-words.js';
+import { isOffItemTitle } from '../engine/feed-item-words.js';
 
 // 제목은 2026-12-16 알리 실호출에서 섞여 온 것(앞부분).
 describe('isOffItemTitle', () => {
