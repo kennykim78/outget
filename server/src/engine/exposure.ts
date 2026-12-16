@@ -24,6 +24,7 @@ import {
   feedTitleHasPriceOrDate,
   parseFeedInstant,
   type FeedBadge, type FeedPrice, type FeedProvider, type FeedRowIn } from './feed-types.js';
+import { isOffItemTitle } from './feed-item-words.js';
 import { parseTitleSpec, titleEnumPattern, unknownTitleRejected } from './title-spec.js';
 import { evaluateRuleSet, readSpecValue, referencedSpecKeys } from './rules.js';
 import { buildSearchKeyword } from './search-keyword.js';
@@ -327,7 +328,7 @@ function feedGate(cat: EngineCatalog, animalTypeId: string, supplyItemId: string
   return { r, group: at.group, showPrice: stage === 'full', minRules, needKeys: [...referencedSpecKeys(r.minSpec)], keyword: buildSearchKeyword(at, r) };
 }
 
-export type FeedDropReason = 'KEYWORD' | 'TITLE_TYPE' | 'CONTACT' | 'BANNED' | 'PRICE_DATE' | 'FETCHED_AT' | 'MEDICAL' | 'AVOID';
+export type FeedDropReason = 'KEYWORD' | 'TITLE_TYPE' | 'CONTACT' | 'BANNED' | 'PRICE_DATE' | 'FETCHED_AT' | 'MEDICAL' | 'AVOID' | 'OFF_ITEM';
 
 /** 행 내용 공통 제외(두 선택기 공용) — 걸린 이유, 없으면 null. 타입·품목 일치는 호출부가 먼저 본다. */
 function feedRowDrop(gate: { r: ResolvedRequirement; keyword: string }, row: FeedRowIn, opts: FeedSelectOptions): FeedDropReason | null {
@@ -341,6 +342,7 @@ function feedRowDrop(gate: { r: ResolvedRequirement; keyword: string }, row: Fee
   if (fAt === null || fAt > opts.buildAtMs + FEED_CLOCK_SKEW_MS) return 'FETCHED_AT'; // 373 D3: 형식 밖·미래 fetchedAt
   if (FEED_TITLE_DENY.test(spaced) || FEED_TITLE_DENY.test(stripped)) return 'MEDICAL';
   if (hitsAvoidWord(gate.r.avoid, stripped)) return 'AVOID';
+  if (isOffItemTitle(gate.r.supplyItemId, row.title)) return 'OFF_ITEM';
   return null;
 }
 
