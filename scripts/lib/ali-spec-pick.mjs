@@ -10,6 +10,8 @@ import { createAliexpressTransport } from './shop-transport-aliexpress.mjs';
 import { FEED_ROW_CAP, PROVIDER_KEY_ENV, createShopApi, providerCreds, titleBanned } from './shop-api.mjs';
 
 export const PICK_PER_QUERY = 4;
+/** 다른 동물용 상품(총괄 12/16 10:2x) — 읽기 대상에서 뺀다. */
+export const UNRELATED_RE = /파충류|개구리|도마뱀|거북|뱀|타란툴라|수족관|어항|reptile|frog|lizard|turtle|snake|aquarium/i;
 
 export async function pickTargets({ root }) {
   const load = (p) => import(pathToFileURL(join(root, 'server', 'dist', ...p)).href);
@@ -30,7 +32,7 @@ export async function pickTargets({ root }) {
     if (!query || done.has(query)) continue;
     done.add(query);
     const { items } = await api.search(query, FEED_ROW_CAP);
-    const ok = items.filter((i) => /^\d{6,20}$/.test(i.product_id) && typeof i.product_title === 'string' && !titleBanned(i.product_title, banned) && !feedTitleHasPriceOrDate(i.product_title));
+    const ok = items.filter((i) => /^\d{6,20}$/.test(i.product_id) && typeof i.product_title === 'string' && !titleBanned(i.product_title, banned) && !feedTitleHasPriceOrDate(i.product_title) && !UNRELATED_RE.test(i.product_title));
     for (const i of ok.slice(0, PICK_PER_QUERY)) out.push({ animalTypeId: t.animalTypeId, supplyItemId: t.supplyItemId, productId: i.product_id, title: i.product_title.slice(0, 120) });
   }
   return out;
