@@ -25,7 +25,7 @@ To keep prices visible, refresh every 3 days. To keep the block, refresh at leas
 2. Generate a trial file: `node scripts/dev/gen-product-feed.mjs --live`
    It writes `_workspace/feed-trial/aliexpress.json` only, never `server/product-feed/`.
    Exit 3 means a key is missing; exit 4 means the terms date is missing.
-3. Check by eye, item by item: titles belong to the item and the animal. Title filtering can miss rows.
+3. Check by eye: `node scripts/dev/feed-review.mjs` prints the file age and a tick list of titles per item. Titles must belong to the item and the animal; title filtering can miss rows. Run it on `server/product-feed/aliexpress.json` to see how long the live file has left.
 4. On a new branch, copy the trial file over `server/product-feed/aliexpress.json`.
 5. Run `node scripts/compliance-scan.mjs`, commit, open a PR, merge and deploy (`deploy.md`).
 6. After the deploy, open one item page and confirm the rows and prices show.
