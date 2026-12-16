@@ -207,7 +207,7 @@ test('deploy.yml: 시크릿은 build-args 에 없고 env 로만, provenance fals
   assert.doesNotMatch(ba[1], /secrets\./, 'build-args 에 secrets');
   assert.deepEqual(
     ba[1].trim().split('\n').map((l) => l.trim().split('=')[0]),
-    ['SITE_ORIGIN', 'WS_INDEXABLE', 'VITE_NAVER_MAP_CLIENT_ID'],
+    ['SITE_ORIGIN', 'WS_INDEXABLE', 'VITE_NAVER_MAP_CLIENT_ID', 'WS_PRODUCT_FEED', 'WS_AFFILIATE_ORIGINS'],
   );
   assert.match(WORKFLOW, /provenance: false/);
   assert.match(WORKFLOW, /tag=sha-\$\{GITHUB_SHA::12\}/);
@@ -220,6 +220,17 @@ test('deploy.yml: 시크릿은 build-args 에 없고 env 로만, provenance fals
   }
   assert.match(WORKFLOW, /StrictHostKeyChecking=yes/);
   assert.doesNotMatch(WORKFLOW, /StrictHostKeyChecking=no/);
+});
+
+test('상품 피드 빌드 설정: 저장소 변수 → build-arg → 프리렌더 ARG, 기본은 빈 값(꺼짐)', () => {
+  const docker = readFileSync(new URL('../../Dockerfile', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const prerender = docker.indexOf('RUN NODE_ENV=production node scripts/prerender.mjs');
+  const stage = docker.lastIndexOf('\nFROM ', prerender);
+  for (const k of ['WS_PRODUCT_FEED', 'WS_AFFILIATE_ORIGINS']) {
+    const at = docker.indexOf(`\nARG ${k}=\n`);
+    assert.ok(at > stage && at < prerender, `${k}: 프리렌더 단계의 빈 기본값 ARG`);
+    assert.ok(WORKFLOW.includes(`${k}=\${{ vars.${k} }}`), `${k}: build-args 는 저장소 변수만`);
+  }
 });
 
 test('compose: app 은 호스트 포트 0·journald, caddy 만 80/443, 이미지는 WS_IMAGE 필수', () => {

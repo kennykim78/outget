@@ -58,6 +58,9 @@ COPY docs/assets/prompts ./docs/assets/prompts
 ARG SITE_ORIGIN
 ARG WS_INDEXABLE=0
 ARG VITE_NAVER_MAP_CLIENT_ID=
+# 상품 피드 빌드 게이트(기본 빈 값 = 꺼짐). 켜기는 Kenny 승인 뒤 — 런타임 server.env 의 WS_PRODUCT_FEED=public 도 따로 필요하다.
+ARG WS_PRODUCT_FEED=
+ARG WS_AFFILIATE_ORIGINS=
 RUN NODE_ENV=production node scripts/prerender.mjs \
  && node scripts/precompress.mjs \
  && node scripts/compliance-scan.mjs --require-output
