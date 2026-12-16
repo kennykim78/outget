@@ -1,0 +1,35 @@
+# Product feed: manual refresh
+
+The feed is a static file (`server/product-feed/aliexpress.json`). Nothing refreshes it automatically (automatic refresh is not approved).
+
+## How fast it goes stale
+
+Counted from the oldest `generatedAt` / row `fetchedAt` in the file (`server/src/engine/feed-types.ts`):
+
+| Age | Effect on the site |
+|---|---|
+| over 72 hours | prices are hidden |
+| over 168 hours | the whole feed block is removed |
+
+To keep prices visible, refresh every 3 days. To keep the block, refresh at least weekly.
+
+## Before the first run
+
+- Kenny has approved turning the feed on (see `deploy.md` for the variables).
+- `terms.checkedAt` and `terms.displayFields` are filled in `server/product-feed/aliexpress.json`. The date is valid for 90 days. Only Kenny decides these values.
+- `server/.env` has `ALIEXPRESS_APP_KEY`, `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_TRACKING_ID`. Never print or commit the values.
+
+## Each refresh
+
+1. Build the server: `npm run build -w server`
+2. Generate a trial file: `node scripts/dev/gen-product-feed.mjs --live`
+   It writes `_workspace/feed-trial/aliexpress.json` only, never `server/product-feed/`.
+   Exit 3 means a key is missing; exit 4 means the terms date is missing.
+3. Check by eye, item by item: titles belong to the item and the animal. Title filtering can miss rows.
+4. On a new branch, copy the trial file over `server/product-feed/aliexpress.json`.
+5. Run `node scripts/compliance-scan.mjs`, commit, open a PR, merge and deploy (`deploy.md`).
+6. After the deploy, open one item page and confirm the rows and prices show.
+
+## Turning it off
+
+Remove `WS_PRODUCT_FEED` from the server `server.env` and restart. The feed pages and JSON then return 404 (`deploy.md`).
