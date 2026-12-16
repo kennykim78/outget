@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 알리 규격 글 제한 읽기 실행기(수동 실행만). 한도·저장 범위는 scripts/lib/ali-spec-read.mjs.
 //   대상 고르기(공식 API, server/dist 필요): node scripts/dev/read-ali-specs.mjs --pick → _workspace/ali_spec_cache/targets.json
-//   사용: node scripts/dev/read-ali-specs.mjs --ids 100500...,100500...   (화면에 내보일 후보만 — 품목별 상위 3~4)
+//   사용: node scripts/dev/read-ali-specs.mjs --ids 100500...,100500...   (--pick 목록의 품목별 상위 4개 안에서만)
 //         node scripts/dev/read-ali-specs.mjs --ids-file FILE            (JSON 문자열 배열)
 //   출력은 상품별 규격 글 개수와 요약뿐. 결과: _workspace/ali_spec_cache/<id>.json. 차단이면 즉시 멈추고 exit 6.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BlockedError, createSpecReader } from '../lib/ali-spec-read.mjs';
-import { pickTargets } from '../lib/ali-spec-pick.mjs';
+import { allowedIds, pickTargets } from '../lib/ali-spec-pick.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -26,6 +26,13 @@ const file = opt('--ids-file');
 const ids = [...new Set(file ? JSON.parse(readFileSync(file, 'utf8')) : (opt('--ids') ?? '').split(',').filter(Boolean))];
 if (ids.length === 0) {
   console.error('read-ali-specs: --ids 또는 --ids-file 필요');
+  process.exit(2);
+}
+const targets = join(CACHE, 'targets.json');
+const allowed = existsSync(targets) ? allowedIds(JSON.parse(readFileSync(targets, 'utf8'))) : new Set();
+const outside = ids.filter((id) => !allowed.has(String(id)));
+if (outside.length > 0) {
+  console.error(`read-ali-specs: 고른 목록(--pick) 품목별 상위 4개 밖의 id ${outside.length}개 — 읽지 않음`);
   process.exit(2);
 }
 const read = createSpecReader({ cacheDir: CACHE });

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BlockedError, CACHE_DAYS, DAILY_CAP, MIN_INTERVAL_MS, createSpecReader, extractSpecs } from '../lib/ali-spec-read.mjs';
+import { allowedIds } from '../lib/ali-spec-pick.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ID = '1005000000000001';
@@ -26,11 +27,10 @@ function setup(responses) {
 }
 
 test('규격 낱말+치수만 남긴다', () => {
-  assert.deepEqual(extractSpecs(HTML), [
-    { label: '지름', text: 'Diameter: 30cm' },
-    { label: '지름', text: '지름 30cm 쳇바퀴' },
-  ]);
-  assert.deepEqual(extractSpecs('<p>배송 30cm 상자</p><p>지름이 넉넉해요</p>'), []);
+  assert.deepEqual(extractSpecs(HTML), [{ label: '지름', text: 'Diameter: 30cm' }]);
+  // 본문·리뷰·설명 문장은 읽지 않는다 — 속성 표만.
+  assert.deepEqual(extractSpecs('<div class="review">The diameter is 30cm and I love it</div><p>지름 30cm 설명</p>'), []);
+  assert.deepEqual(extractSpecs('{"attrName":"Diameter","attrValue":"30.5cm"}'), [{ label: '지름', text: 'Diameter: 30.5cm' }]);
 });
 
 test('30일 캐시 — 다시 읽지 않고, 지나면 읽는다. 저장 파일에 HTML 없음', async () => {
@@ -61,10 +61,44 @@ test('차단: 로그인 리다이렉트·403·캡차 → BlockedError, 따라가
 });
 
 test('하루 100 요청 상한', async () => {
-  const s = setup(() => res(200, ''));
+  const s = setup(() => res(200, HTML));
   for (let i = 0; i < DAILY_CAP; i++) await s.read(String(2000000 + i));
   await assert.rejects(s.read(ID), BlockedError);
   assert.equal(s.calls.length, DAILY_CAP);
+});
+
+test('정책 수치: 15초 · 100건 · 30일', () => {
+  assert.deepEqual([MIN_INTERVAL_MS, DAILY_CAP, CACHE_DAYS], [15_000, 100, 30]);
+});
+
+test('로그인 요구·상품 쪽이 아닌 200 → BlockedError, 캐시 안 남김', async () => {
+  for (const body of [HTML + '<input type="password">', HTML + 'Sign in to continue', '<html>hello</html>', '']) {
+    const s = setup(() => res(200, body));
+    await assert.rejects(s.read(ID), BlockedError);
+    assert.throws(() => readFileSync(join(s.cacheDir, `${ID}.json`)));
+  }
+});
+
+test('동시에 두 번 읽으면 하나만 요청한다', async () => {
+  const s = setup(() => res(200, HTML));
+  const r = await Promise.allSettled([s.read(ID), s.read('2000001')]);
+  assert.deepEqual(r.map((x) => x.status).sort(), ['fulfilled', 'rejected']);
+  assert.equal(s.calls.length, 1);
+  await s.read('2000002'); // 잠금은 풀린다
+});
+
+test('자정을 넘겨 기다린 요청은 새 날짜로 센다', async () => {
+  const s = setup(() => res(200, HTML));
+  s.clock.t = Date.parse('2026-12-16T14:59:59Z'); // 한국시간 23:59:59
+  await s.read(ID);
+  await s.read('2000001');
+  assert.deepEqual(JSON.parse(readFileSync(join(s.cacheDir, 'usage.json'), 'utf8')).day, '2026-12-17');
+  assert.equal(JSON.parse(readFileSync(join(s.cacheDir, 'usage.json'), 'utf8')).count, 1);
+});
+
+test('읽기 대상은 고른 목록의 품목별 상위 4개뿐', () => {
+  const rows = [1, 2, 3, 4, 5].map((n) => ({ animalTypeId: 'a', supplyItemId: 's', productId: `10000${n}` }));
+  assert.deepEqual([...allowedIds(rows)], ['100001', '100002', '100003', '100004']);
 });
 
 test('C1-FETCH: www.aliexpress.com 은 scripts/lib/ali-spec-read.mjs 에서만', () => {

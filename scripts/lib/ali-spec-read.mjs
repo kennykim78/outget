@@ -3,7 +3,7 @@
 //   한도(상수, 올리지 않는다): 요청 간격 15초 이상 · 하루 100요청(리다이렉트 포함) · 읽은 값 30일 캐시 · 차단·캡차·로그인 요구면 즉시 멈춤.
 //   남기는 것은 규격 낱말+치수가 든 짧은 글, 출처 주소, 읽은 날짜뿐. 사진·리뷰·설명 문단·HTML 은 저장하지 않는다.
 //   제휴 링크(s.click)는 열지 않는다(가짜 클릭) — 주소는 상품 id 로만 만든다. 우회(헤더 위장·쿠키·캡차 풀이) 없음.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const MIN_INTERVAL_MS = 15_000;
@@ -25,8 +25,10 @@ const LABELS = [
   ['바닥', /바닥|floor|base size|bottom/i],
   ['간격', /간격|창살|spacing|bar gap|gap/i],
 ];
-const DIM_RE = /\d+(?:\.\d+)?\s*(?:cm|mm|㎝|㎜|인치|inch)/i;
-const BLOCK_RE = /_____tmd_____|x5secdata|\/punish\b|nc_1_n1z|id=["']captcha/i;
+// 차단·캡차·로그인 요구. 넓게 잡는다 — 잘못 걸려도 멈추는 쪽이라 안전하다.
+const BLOCK_RE = /_____tmd_____|x5secdata|\/punish\b|nc_1_n1z|id=["']captcha|type=["']password["']|sign in to (?:continue|view)/i;
+// 상품 쪽으로 확인되지 않는 200 은 성공으로 남기지 않는다.
+const PRODUCT_RE = /"attrName"|"productId"/;
 
 const unescapeJson = (s) => {
   try {
@@ -36,7 +38,7 @@ const unescapeJson = (s) => {
   }
 };
 
-/** HTML → 규격 글 [{label, text}]. 속성 쌍(attrName/attrValue)과, 규격 낱말 바로 곁의 치수만. */
+/** HTML → 규격 글 [{label, text}]. 속성 표(attrName/attrValue)만 — 본문·리뷰·설명 문장은 읽지 않는다. */
 export function extractSpecs(html) {
   const out = [];
   const seen = new Set();
@@ -51,14 +53,6 @@ export function extractSpecs(html) {
     const value = unescapeJson(m[2]);
     const hit = LABELS.find(([, re]) => re.test(name));
     if (hit && /\d/.test(value)) push(hit[0], `${name}: ${value}`);
-  }
-  const plain = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n');
-  for (const line of plain.split(/[\n.;|]+/)) {
-    if (line.length > 200 || !DIM_RE.test(line)) continue;
-    const hit = LABELS.find(([, re]) => re.test(line));
-    if (!hit) continue;
-    const at = line.search(hit[1]);
-    push(hit[0], line.slice(Math.max(0, at - 15), at + 45));
   }
   return out;
 }
@@ -76,16 +70,33 @@ export function createSpecReader({ cacheDir, fetch = globalThis.fetch, now = Dat
 
   async function request(url) {
     const u = readJson(usageFile) ?? {};
-    const today = dayOf(now());
-    const count = u.day === today ? u.count : 0;
-    if (count >= DAILY_CAP) throw new BlockedError(`하루 상한 ${DAILY_CAP} 도달`);
     const wait = (u.lastAt ?? 0) + MIN_INTERVAL_MS - now();
     if (wait > 0) await sleep(wait);
+    const today = dayOf(now()); // 기다린 뒤의 날짜로 센다
+    const count = u.day === today ? u.count : 0;
+    if (count >= DAILY_CAP) throw new BlockedError(`하루 상한 ${DAILY_CAP} 도달`);
     save(usageFile, { day: today, count: count + 1, lastAt: now() });
     return fetch(url, { redirect: 'manual', headers: { accept: 'text/html' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   }
 
+  // 한 번에 하나만: 사용량 확인·대기·요청을 겹치지 않게 한다(다른 프로세스 포함).
+  const lockFile = join(cacheDir, 'read.lock');
   return async function read(productId) {
+    mkdirSync(cacheDir, { recursive: true });
+    try {
+      writeFileSync(lockFile, String(process.pid), { flag: 'wx' });
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      throw new BlockedError('다른 읽기가 진행 중 — 실행기가 없으면 ali_spec_cache/read.lock 을 지운다');
+    }
+    try {
+      return await readLocked(productId);
+    } finally {
+      rmSync(lockFile, { force: true });
+    }
+  };
+
+  async function readLocked(productId) {
     const id = String(productId);
     if (!/^\d{6,20}$/.test(id)) throw new Error('상품 id 형식 오류');
     const file = join(cacheDir, `${id}.json`);
@@ -105,9 +116,10 @@ export function createSpecReader({ cacheDir, fetch = globalThis.fetch, now = Dat
     if (!gone && res.status !== 200) throw new BlockedError(`HTTP ${res.status}`);
     const html = gone ? '' : await res.text();
     if (html.length > BODY_MAX) throw new BlockedError('응답 크기 초과');
-    if (BLOCK_RE.test(html)) throw new BlockedError('차단·캡차 쪽');
+    if (BLOCK_RE.test(html)) throw new BlockedError('차단·캡차·로그인 쪽');
+    if (!gone && !PRODUCT_RE.test(html)) throw new BlockedError('상품 쪽 확인 불가');
     const row = { productId: id, url, readAt: new Date(now()).toISOString(), specs: extractSpecs(html) };
     save(file, row);
     return { ...row, cached: false };
-  };
+  }
 }

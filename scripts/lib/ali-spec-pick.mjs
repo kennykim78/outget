@@ -13,6 +13,19 @@ export const PICK_PER_QUERY = 4;
 /** 다른 동물용 상품(총괄 12/16 10:2x) — 읽기 대상에서 뺀다. */
 export const UNRELATED_RE = /파충류|개구리|도마뱀|거북|뱀|타란툴라|수족관|어항|reptile|frog|lizard|turtle|snake|aquarium/i;
 
+/** 고른 목록에서 품목별 상위 PICK_PER_QUERY 개의 상품 id 만. 실행기는 이 밖의 id 를 읽지 않는다. */
+export function allowedIds(targets) {
+  const count = new Map();
+  const out = new Set();
+  for (const t of targets) {
+    const k = `${t.animalTypeId}|${t.supplyItemId}`;
+    const n = count.get(k) ?? 0;
+    if (n < PICK_PER_QUERY) out.add(String(t.productId));
+    count.set(k, n + 1);
+  }
+  return out;
+}
+
 export async function pickTargets({ root }) {
   const load = (p) => import(pathToFileURL(join(root, 'server', 'dist', ...p)).href);
   const engine = await load(['engine', 'index.js']);
