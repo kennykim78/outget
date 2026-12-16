@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { isOffItemTitle } from '../engine/feed-item-words.js';
+
+// 제목은 2026-12-16 알리 실호출에서 섞여 온 것(앞부분).
+describe('isOffItemTitle', () => {
+  it.each([
+    ['bedding', '햄스터 목욕 화장실 모래 용기, 애완동물 욕실, 케이지 액세서리'],
+    ['bedding', '무소음 햄스터 휠 조용한 이중 베어링 스피너'],
+    ['bedding', '물이 새지 않는 햄스터용 물병, 작은 애완동물용'],
+    ['bedding', '3D 햄스터 이불 커버 킹 퀸 사이즈 기니 돼지 침구 세트'],
+    ['wheel', '햄스터, 기니피그, 친칠라용 자동 급식기 및 급수기 2-in-1'],
+    ['cage', '2홀/3홀 걸이형 건초 급이 가방 토끼 기니피그 케이지용'],
+    ['cage', '기니피그 케이지 매트 재사용 가능한 담요 매트'],
+    ['bird-cage', '새 둥지와 합성 머리 헤어 클립 곱슬 가발'],
+    ['bird-cage', '가이드 로드 스피닝 휠 올메탈 대형 물고기 낚시 앵커'],
+    ['cage-cover', '럭셔리 버드 케이지 여성 샌들 골드 메탈릭 가죽 스트랩'],
+  ])('무관: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(true));
+
+  it.each([
+    ['bedding', '극도로 부드러운 햄스터용 종이 매트, 천연 목재 펄프 소재'],
+    ['bedding', '아스펜 나무 부스러기 햄스터용 배변재 400g'],
+    ['wheel', '1개입, 소음이 적은 날개 달린 운동 휠, 작은 애완동물용 휠'],
+    ['cage', '원목 햄스터 번식 상자 아크릴 투명 대형 빌라'],
+    ['bird-cage', '새장, 앵무새용 새장, 특대형, 방수 기능'],
+    ['cage-cover', '범용 새장 망, 자가 접착식 통기성 방진 커버'],
+    ['water', '자동 물 공급 장치, 물이 새지 않는 디자인'],
+    ['bedding', '1팩 저먼지 흡수성 애완동물용 종이 깔개 햄스터, 기니피그'],
+    ['bedding', '소동물용 기니피그 종이 침대 패드, 냄새 제어 케이지 라이너'],
+    ['wheel', '15/20/25cm 초저소음 운동용 바퀴, 햄스터, 친칠라'],
+    ['water', '2 개의 클립이있는 마시는 병 고정 스프링, 워터 디스펜서'],
+    ['tubes', '햄스터 그네, 시소, 작은 둥지, 원목 집'],
+    ['unknown-item', '아무 제목'],
+  ])('해당: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(false));
+});
