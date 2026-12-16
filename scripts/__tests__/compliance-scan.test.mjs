@@ -5532,10 +5532,15 @@ const R2C_PHOTO = '<span class="ws-photo ws-feed-photo" aria-hidden="true"></spa
 const R2C_LISTED = '<span class="ws-t-label ws-feed-badge ws-feed-badge--listed">표기 규격 통과</span>';
 const R2C_CHECK = '<span class="ws-t-label ws-feed-badge ws-feed-badge--check"><span class="ws-glyph" data-ws-glyph="check" aria-hidden="true">△</span>규격 확인 필요</span>';
 const R2C_AFF = '<span class="ws-t-label ws-muted ws-feed-aff" data-ws-aff="card">제휴 링크</span>';
-function r2cRow({ surface = 'L4', title = R2C_TITLE, url = R2_URL, badge = 'LISTED_PASS', photo = R2C_PHOTO, spec = false, price = false } = {}) {
+const R2_ALI_URL = j(HTTPS, 's.click.ali', 'express.com/e/_Mk1x');
+const R2C_ALI_NOTE = j('알리익스프레스 제휴 링크예요. ', '구매가 이루어지면 위드스몰이 수수료를 받아요.');
+const r2cNoteId = (base, provider) => (provider === 'ALIEXPRESS' ? `${base}-ali` : base);
+const R2C_ALI_FOOT = `<p class="ws-t-meta ws-aff-note" data-ws-aff="note-shop" data-ws-shop-note="ALIEXPRESS">${R2C_ALI_NOTE}</p>`;
+function r2cRow({ surface = 'L4', title = R2C_TITLE, provider = 'COUPANG', url = provider === 'ALIEXPRESS' ? R2_ALI_URL : R2_URL, badge = 'LISTED_PASS', photo = R2C_PHOTO, spec = false, price = false } = {}) {
   const mall = surface === '몰 레일';
-  const note = mall ? 'ws-aff-feed-home' : 'ws-aff-feed-cage';
-  const go = `<a class="ws-btn ws-btn--outline ws-feed-go${mall ? ' ws-feed-go--compact' : ''}" href="${r2cEscape(url)}" target="_blank" rel="sponsored nofollow noopener noreferrer" aria-describedby="${note}" data-ws-merchant="COUPANG">쿠팡에서 보기<span class="ws-visually-hidden"> (새 창)</span></a>`;
+  const note = r2cNoteId(mall ? 'ws-aff-feed-home' : 'ws-aff-feed-cage', provider);
+  const goText = provider === 'ALIEXPRESS' ? '알리에서 보기' : '쿠팡에서 보기';
+  const go = `<a class="ws-btn ws-btn--outline ws-feed-go${mall ? ' ws-feed-go--compact' : ''}" href="${r2cEscape(url)}" target="_blank" rel="sponsored nofollow noopener noreferrer" aria-describedby="${note}" data-ws-merchant="${provider}">${goText}<span class="ws-visually-hidden"> (새 창)</span></a>`;
   const titleHtml = `<p class="ws-t-cta ws-feed-title">${r2cEscape(title)}</p>`;
   const specHtml = spec ? '<p class="ws-t-meta ws-feed-spec">표기 · 지름 30cm</p>' : '';
   const badgeHtml = badge === 'LISTED_PASS' ? R2C_LISTED : R2C_CHECK;
@@ -5544,16 +5549,16 @@ function r2cRow({ surface = 'L4', title = R2C_TITLE, url = R2_URL, badge = 'LIST
     ? `<p class="ws-t-meta ws-feed-price">${amount}</p><p class="ws-t-meta ws-muted ws-feed-checked">11월 23일 확인</p>`
     : `<p class="ws-t-meta ws-feed-price">${amount}<span class="ws-muted"> · 11월 23일 확인 · 몰에서 달라질 수 있어요</span></p>`;
   return mall
-    ? `<li class="ws-feed-card" data-ws-item="cage" data-ws-merchant="COUPANG">${photo}<p class="ws-t-label ws-muted ws-feed-item">케이지</p>${titleHtml}${specHtml}${badgeHtml}${priceHtml}${R2C_AFF}${go}</li>`
-    : `<li class="ws-feed-row" data-ws-merchant="COUPANG">${photo}<div class="ws-feed-body">${titleHtml}${specHtml}<p class="ws-feed-meta">${badgeHtml}${R2C_AFF}</p>${priceHtml}${go}</div></li>`;
+    ? `<li class="ws-feed-card" data-ws-item="cage" data-ws-merchant="${provider}">${photo}<p class="ws-t-label ws-muted ws-feed-item">케이지</p>${titleHtml}${specHtml}${badgeHtml}${priceHtml}${R2C_AFF}${go}</li>`
+    : `<li class="ws-feed-row" data-ws-merchant="${provider}">${photo}<div class="ws-feed-body">${titleHtml}${specHtml}<p class="ws-feed-meta">${badgeHtml}${R2C_AFF}</p>${priceHtml}${go}</div></li>`;
 }
-function r2cSection(surface, rows, stage = 'full') {
-  const note = (id) => `<p class="ws-t-meta ws-aff-note" id="${id}" data-ws-aff="note-feed">${AFF_NOTE}</p>`;
+function r2cSection(surface, rows, stage = 'full', providers = ['COUPANG']) {
+  const note = (base) => providers.map((p) => `<p class="ws-t-meta ws-aff-note" id="${r2cNoteId(base, p)}" data-ws-aff="note-feed">${p === 'ALIEXPRESS' ? R2C_ALI_NOTE : AFF_NOTE}</p>`).join('');
   return surface === 'L4'
     ? `<section class="ws-supply-part ws-feed" data-ws-part="feed" aria-labelledby="ws-feed-title"><h3 id="ws-feed-title" class="ws-t-label ws-supply-head">몰 검색 결과</h3><p class="ws-t-meta ws-muted ws-feed-sub">쇼핑몰 상품명에 적힌 정보로 골랐어요. 실제 규격은 몰에서 확인해요.</p>${note('ws-aff-feed-cage')}<ul class="ws-feed-rows" role="list">${rows}</ul></section>`
     : `<section class="ws-rail-section ws-rail-section--product ws-home-sec ws-mall-sec" data-ws-section="mall" aria-labelledby="ws-sec-mall-title"><div class="ws-rail-head"><div class="ws-rail-heading ws-home-sec-head"><h2 id="ws-sec-mall-title" class="ws-t-display ws-home-sec-title">몰에 올라온 상품</h2>${stage === 'full' ? '<p class="ws-t-body ws-muted ws-home-sec-lead">몰 가격은 확인한 날 기준이에요. 몰에서 달라질 수 있어요.</p>' : ''}${note('ws-aff-feed-home')}</div><div class="ws-rail-tools"></div></div><ul class="ws-rail ws-products" role="list" tabindex="0" aria-labelledby="ws-sec-mall-title">${rows}</ul></section>`;
 }
-async function r2cScan({ surface = 'L4', stage = 'full', title = R2C_TITLE, badge = 'LISTED_PASS', mutate = (s) => s, mutatePage = (s) => s, cssFiles = {}, ...opts } = {}) {
+async function r2cScan({ surface = 'L4', stage = 'full', title = R2C_TITLE, badge = 'LISTED_PASS', provider = 'COUPANG', mutateJson = (b) => b, mutate = (s) => s, mutatePage = (s) => s, cssFiles = {}, ...opts } = {}) {
   const { scanAffiliateOutputs } = await import('../lib/rules-affiliate.mjs');
   const dir = mkdtempSync(resolve(HERE, '../../_workspace/ws-r399c-'));
   try {
@@ -5562,19 +5567,20 @@ async function r2cScan({ surface = 'L4', stage = 'full', title = R2C_TITLE, badg
     const file = `hamster/golden/feed/cage${stage === 'noprice' ? '.noprice' : ''}.json`;
     const priceData = stage === 'full' && opts.price ? { price: { amount: 12900, currency: 'KRW' } } : {};
     const checkedData = stage === 'full' && opts.price ? { priceCheckedOn: '2026-11-23' } : {};
-    const row = { provider: 'COUPANG', title, url: R2_URL, imageUrl: null, verdict: badge === 'LISTED_PASS' ? 'OK' : null, specValues: opts.spec ? { diameterCm: 30 } : null, ...priceData };
+    const rowUrl = provider === 'ALIEXPRESS' ? R2_ALI_URL : R2_URL;
+    const row = { provider, title, url: rowUrl, imageUrl: null, verdict: badge === 'LISTED_PASS' ? 'OK' : null, specValues: opts.spec ? { diameterCm: 30 } : null, ...priceData };
     const block = { v: 1, typeId: 'hamster-golden', supplyItemId: 'cage', badge, generalInfo: false, ...checkedData, rows: [row] };
     const rail = surface === '몰 레일' ? [{ ...row, supplyItemId: 'cage', specValues: row.specValues ?? {} }] : [];
     put('prerender-manifest.json', JSON.stringify({ mode: 'production' }));
     put('feed-manifest.json', JSON.stringify({ variants: { full: stage === 'full' ? [file] : [], noprice: stage === 'noprice' ? [file] : [] } }));
-    put(file, JSON.stringify(block));
+    put(file, JSON.stringify(mutateJson(block)));
     const feed = { v: 1, stage, ...checkedData, items: surface === 'L4' ? ['cage'] : [], rail };
-    const section = r2cSection(surface, mutate(r2cRow({ surface, title, badge, ...opts })), stage);
+    const section = r2cSection(surface, mutate(r2cRow({ surface, title, badge, provider, ...opts })), stage, [provider]);
     const body = surface === 'L4'
       ? `<main></main><aside class="ws-layer" id="ws-layer" data-ws-layer="L4" role="dialog" aria-labelledby="ws-layer-title" data-ws-id="supplyRequirements#req-cage">${section}</aside>`
       : `<main id="main" class="ws-page ws-home-b" data-ws-route="TYPE" data-ws-type="hamster-golden">${section}</main>`;
     const ws = JSON.stringify({ v: 1, route: { typeId: 'hamster-golden' }, data: { feed } }).replaceAll('<', '\\u003c');
-    put(`hamster/golden/index.feed${stage === 'noprice' ? '-noprice' : ''}.html`, mutatePage(`<html lang="ko"><body><div id="root">${body}<footer class="ws-footer"><p class="ws-t-meta ws-aff-note" data-ws-aff="note-f">${AFF_NOTE}</p><p class="ws-footer-copy">© WithSmall</p></footer></div><script id="ws-data" type="application/json">${ws}</script></body></html>`));
+    put(`hamster/golden/index.feed${stage === 'noprice' ? '-noprice' : ''}.html`, mutatePage(`<html lang="ko"><body><div id="root">${body}<footer class="ws-footer">${provider === 'ALIEXPRESS' ? R2C_ALI_FOOT : `<p class="ws-t-meta ws-aff-note" data-ws-aff="note-f">${AFF_NOTE}</p>`}<p class="ws-footer-copy">© WithSmall</p></footer></div><script id="ws-data" type="application/json">${ws}</script></body></html>`));
     for (const [file, css] of Object.entries(cssFiles)) put(file, css);
     const findings = [];
     scanAffiliateOutputs({ root: dir, dist, add: (rule, severity, file, line, message) => findings.push({ rule, severity, file, line, message }) });
@@ -6395,4 +6401,53 @@ test('400 C10 exact=false parser and findings fingerprint', async () => {
   // Captured from pre-401 rules-affiliate.mjs (485c0dc), verified against current:
   // 84 frozen selectors, 252 C10 evaluations; parser output and findings use LF.
   assert.equal(hash, '16bdc200166f388c352b00f942b4864e093a879105ae5e6019cc369a5b1ec502', `${selectors.length} selectors / ${selectors.length * 3} C10 evaluations`);
+});
+
+// ── 알리 고지(12/15 Kenny 확정): 알리 행에는 알리 고지가 정확히 있어야 한다. 쿠팡 고지와 서로 바꿔 쓸 수 없다. ──
+const aliFails = (opts) => r2cScan({ provider: 'ALIEXPRESS', ...opts });
+for (const surface of ['L4', '몰 레일']) for (const stage of ['full', 'noprice']) {
+  test(`알리 고지 clean: ${surface} ${stage} 알리 행 + 알리 고지(블록·푸터) → FAIL 0`, async () => {
+    assert.deepEqual(await aliFails({ surface, stage, spec: true, price: stage === 'full' }), []);
+  });
+}
+for (const surface of ['L4', '몰 레일']) {
+  const coupangF = `<p class="ws-t-meta ws-aff-note" data-ws-aff="note-f">${AFF_NOTE}</p>`;
+  for (const [name, mutatePage] of [
+    ['블록 고지 없음', (s) => s.replace(/<p class="ws-t-meta ws-aff-note" id="[^"]*"[^>]*>[^<]*<\/p>/, '')],
+    ['블록 고지가 쿠팡 문구', (s) => s.replace(R2C_ALI_NOTE, AFF_NOTE)],
+    ['블록 고지 한 글자 변조', (s) => s.replace(R2C_ALI_NOTE, R2C_ALI_NOTE.replace('받아요', '받습니다'))],
+    ['푸터 고지 없음', (s) => s.replace(R2C_ALI_FOOT, '')],
+    ['푸터에 쿠팡 고지', (s) => s.replace(R2C_ALI_FOOT, coupangF)],
+    ['푸터에 두 고지(쿠팡 링크 0)', (s) => s.replace(R2C_ALI_FOOT, coupangF + R2C_ALI_FOOT)],
+    ['푸터 알리 고지 2개', (s) => s.replace(R2C_ALI_FOOT, R2C_ALI_FOOT + R2C_ALI_FOOT)],
+    ['푸터 알리 고지 숨김', (s) => s.replace(R2C_ALI_FOOT, R2C_ALI_FOOT.replace('<p ', '<p hidden '))],
+    ['푸터 알리 고지가 © 뒤', (s) => s.replace(R2C_ALI_FOOT, '').replace('© WithSmall</p>', `© WithSmall</p>${R2C_ALI_FOOT}`)],
+    ['알리 링크에 쿠팡 merchant', (s) => s.replaceAll('data-ws-merchant="ALIEXPRESS"', 'data-ws-merchant="COUPANG"')],
+  ]) {
+    test(`알리 고지: ${surface} ${name} → FAIL`, async () => {
+      assert.ok((await aliFails({ surface, mutatePage })).length > 0, name);
+    });
+  }
+  test(`알리 고지: ${surface} 쿠팡 행에 알리 고지 → FAIL`, async () => {
+    assert.ok((await r2cScan({ surface, mutatePage: (s) => s.replace(AFF_NOTE, R2C_ALI_NOTE) })).length > 0);
+    assert.ok((await r2cScan({ surface, mutatePage: (s) => s.replace('<p class="ws-footer-copy">', `${R2C_ALI_FOOT}<p class="ws-footer-copy">`) })).length > 0);
+  });
+}
+test('알리 고지: 피드 JSON 의 알리 값은 알리 행의 url·imageUrl 형식에만 허용', async () => {
+  const img = j(HTTPS, FIMG, '/kf/x.jpg');
+  const withRow = (over) => ({ provider: 'ALIEXPRESS', mutateJson: (b) => ({ ...b, rows: [{ ...b.rows[0], ...over }] }) });
+  const jsonFails = async (over) => (await r2cScan(withRow(over))).filter((f) => f.file.endsWith('.json'));
+  assert.deepEqual(await jsonFails({ imageUrl: img }), []);
+  assert.ok((await jsonFails({ url: j(HTTPS, 'www.ali', 'express.com/item/1.html') })).length > 0);
+  assert.ok((await jsonFails({ provider: 'COUPANG' })).length > 0, '쿠팡 행에 알리 값');
+  assert.ok((await jsonFails({ url: R2_URL })).length > 0, '알리 행에 쿠팡 링크');
+  assert.ok((await jsonFails({ imageUrl: j(HTTPS, 'evil.ali', 'express.example/x.jpg') })).length > 0);
+});
+test('알리 고지: 문안은 copy.ts·affiliate-shops.json·규칙 상수가 바이트 일치', async () => {
+  const { ALI_DISCLOSURE } = await import('../lib/rules-affiliate.mjs');
+  const root = resolve(HERE, '../..');
+  assert.equal(ALI_DISCLOSURE, R2C_ALI_NOTE);
+  assert.ok(readFileSync(join(root, 'server/src/prerender/copy.ts'), 'utf8').includes(`aliexpress: '${R2C_ALI_NOTE}'`));
+  const shops = JSON.parse(readFileSync(join(root, 'server/affiliate/affiliate-shops.json'), 'utf8')).shops;
+  assert.equal(shops.find((x) => x.shopId === 'ALIEXPRESS').disclosure.ko, R2C_ALI_NOTE);
 });

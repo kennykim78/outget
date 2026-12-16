@@ -4,6 +4,7 @@
 //   같은 useLayoutEffect 에서 걷힌다(이중 aside 0). 문서 안 레이어 URL 링크는 app/layerLinks 가 push 로 가로챈다.
 //   데이터는 page(ws-data)만 — 재노출·재정렬 없음(불변식 ③). 인증 컨텍스트 없음(D10).
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { COPY } from '@ws/copy';
 import type { WsPageData } from '@ws/engine';
 import { useAnimalSelection } from './animal/selection';
 import { deepLinkFor } from './app/deepLink';
@@ -18,7 +19,7 @@ import HomeA from './home/HomeA';
 import HomeBFeed from './home/HomeBFeed';
 import { tipsFromCaptured } from './home/tipsCapture';
 import Footer from './shell/Footer';
-import { feedFooterOn } from './supply/feedBlock';
+import { feedFooterAli, feedFooterOn } from './supply/feedBlock';
 import { layerAffiliateOn } from './supply/searchLinks';
 import GlobalHeader from './shell/GlobalHeader';
 import { navCurrentFor, pickShellType } from './shell/shellType';
@@ -54,6 +55,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   const current = navCurrentFor(page.route.kind);
   // 동물 홈 격자만 제휴 상품을 보이는 경우의 푸터 고지(레일·L4 와 같은 문안).
   const [gridAff, setGridAff] = useState(false);
+  const [gridAli, setGridAli] = useState(false);
   const rv = routeView(page);
   // S14 참고 글: 팁은 ws-data 밖(302 r2) — 같은 문서 프리렌더 main 의 목록에서 1회 읽는다(home/tipsCapture). TYPE 문서에만 있다.
   const capturedTips = useMemo(() => (page.route.kind === 'TYPE' ? tipsFromCaptured(captured.main) : []), [page.route.kind, captured.main]);
@@ -89,7 +91,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
   if (rv.view === 'homeA') {
     view = <HomeA page={page} continueType={continueType} onPick={openL1} />;
   } else if (rv.view === 'homeB') {
-    view = <HomeBFeed page={livePage} type={rv.type} tips={capturedTips} onGridAffiliate={setGridAff} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
+    view = <HomeBFeed page={livePage} type={rv.type} tips={capturedTips} onGridAffiliate={setGridAff} onGridAli={setGridAli} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
   } else if (rv.view === 'vet') {
     const fallback = <StaticMain kind={page.route.kind} html={captured.main} />;
     view = (
@@ -116,7 +118,11 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
       {view}
       <Footer
         affNote={layerAffiliateOn(page, open) || feedFooterOn(livePage, open) || gridAff}
-        aliNote={openOffer?.note ?? (rv.view === 'static' && mainAliNote ? unescapeText(mainAliNote) : undefined)}
+        aliNote={
+          openOffer?.note ??
+          (rv.view === 'static' && mainAliNote ? unescapeText(mainAliNote) : undefined) ??
+          (feedFooterAli(livePage, open) || gridAli ? COPY.affiliate.aliexpress : undefined)
+        }
       />
       <LayerPageProvider page={livePage}>
         <LayerHost registry={layerRegistry} wsIdFor={(k, p) => layerWsId(page, k, p)} />

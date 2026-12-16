@@ -55,8 +55,9 @@ function isSpecValues(v: unknown): boolean {
 
 function isRow(v: unknown, full: boolean): v is PublicFeedRow {
   if (!isRecord(v) || !exactKeys(v, full ? ROW_KEYS_PRICE : ROW_KEYS)) return false;
-  // 알리 행: 고지 문안(364 §9 K2) 전 — 프리렌더는 빌드 오류, 클라는 블록 거부.
-  if (v.provider !== 'COUPANG') return false;
+  if (v.provider !== 'COUPANG' && v.provider !== 'ALIEXPRESS') return false;
+  // 고지 문안이 없는 공급자 행이 섞이면 블록 전체를 버린다.
+  if (!feedDisclosure[v.provider]) return false;
   if (typeof v.title !== 'string' || v.title.trim() === '') return false;
   if (!isFeedLink(v.provider, v.url)) return false;
   if (v.imageUrl !== null && !isFeedImageUrl(v.provider, v.imageUrl)) return false;
@@ -152,12 +153,22 @@ export function feedCatalogPathFor(page: WsPageData, type: PublicAnimalType | nu
   return isSameOriginPath(p) ? p : null;
 }
 
-/** 푸터 고지 F 의 피드 몫: 홈 레일 카드 ≥ 1, 또는 열린 L4 품목이 data.feed.items(추천 블록)·all(전체 상품 목록)에 있음. */
-export function feedFooterOn(page: WsPageData, open: { kind: string; props: Readonly<Record<string, unknown>> } | null): boolean {
+/** 푸터 고지의 피드 몫(공급자별): 홈 레일 카드, 또는 열린 L4 품목의 행 공급자(data.feed.ali·aliOnly). */
+function feedFooterFor(page: WsPageData, open: { kind: string; props: Readonly<Record<string, unknown>> } | null, provider: FeedProvider): boolean {
   const feed = page.data.feed;
   if (!feed) return false;
-  if (feed.rail.length > 0) return true;
-  return open !== null && open.kind === 'L4' && typeof open.props.itemId === 'string' && (feed.items.includes(open.props.itemId) || feed.all.includes(open.props.itemId));
+  if (feed.rail.some((c) => c.provider === provider)) return true;
+  if (open === null || open.kind !== 'L4' || typeof open.props.itemId !== 'string') return false;
+  const id = open.props.itemId;
+  if (!feed.items.includes(id) && !feed.all.includes(id)) return false;
+  return provider === 'ALIEXPRESS' ? (feed.ali?.includes(id) ?? false) : !(feed.aliOnly?.includes(id) ?? false);
+}
+
+export const feedFooterAli = (page: WsPageData, open: { kind: string; props: Readonly<Record<string, unknown>> } | null): boolean => feedFooterFor(page, open, 'ALIEXPRESS');
+
+/** 푸터 고지 F 의 피드 몫: 홈 레일 카드 ≥ 1, 또는 열린 L4 품목이 data.feed.items(추천 블록)·all(전체 상품 목록)에 있음. */
+export function feedFooterOn(page: WsPageData, open: { kind: string; props: Readonly<Record<string, unknown>> } | null): boolean {
+  return feedFooterFor(page, open, 'COUPANG');
 }
 
 type Outcome<T> = { kind: 'none' } | { kind: 'error' } | { kind: 'ready'; block: T };

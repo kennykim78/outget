@@ -140,12 +140,11 @@ describe('CLI', () => {
     expect(walk(dist).map((f) => f.slice(dist.length + 1))).toEqual(['index.html']);
   });
 
-  it('비운영 + WS_DEMO_FIXTURE=1 → 알리 고지 문안 Kenny 결정 전(364 §9 K2)이라 빌드가 멈춘다(조용히 빼지 않음, 산출물 0)', async () => {
+  it('비운영 + WS_DEMO_FIXTURE=1 → 빌드 통과(12/15 알리 고지 확정), manifest.demoFixture 표시', async () => {
     const on = tmp('on');
     const r = await run({ WS_DEMO_FIXTURE: '1' }, on);
-    expect(r.code).not.toBe(0);
-    expect(r.err.join('\n')).toContain('364 §9 K2');
-    expect(walk(on).map((f) => f.slice(on.length + 1))).toEqual(['index.html']);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(readFileSync(join(on, 'prerender-manifest.json'), 'utf8')).demoFixture).toBe(true);
   }, 180_000);
 
   it('C10-FIXTURE 산출물: manifest.demoFixture·픽스처 url/title 있으면 FAIL, 꺼진 실제 빌드는 0건', async () => {

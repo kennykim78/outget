@@ -4,13 +4,14 @@
 //   ws-data 에는 파일이 있는 품목 id 만 data.feed.all 로 싣는다(행 0).
 //   단계(빌드 시각 기준): full → 두 변형 / noprice → noprice 만 / nofeed(168h 초과·generatedAt 없음) → 파일·manifest 0.
 //   이미 지난 단계의 변형은 만들지 않는다. 빌드 시각은 어떤 파일에도 쓰지 않는다(manifest 는 generatedAt 파생값만).
-//   홈 레일 모델(D-2): LISTED_PASS 블록의 첫 행만(398: GENERAL_INFO 체인은 selectFeedRows 가 null — 블록·JSON·레일 0), 품목당 1장. N9: 단계별 ws-data data.feed(레일 카드 1.5KB 예산 안) + 마크업용 블록.
+//   홈 레일 모델(D-2): LISTED_PASS 블록의 첫 행(통과 행이 없으면 selectFeedUnknown 첫 행 — 12/15 「규격 미확인」)만(398: GENERAL_INFO 체인은 selectFeedRows 가 null — 블록·JSON·레일 0), 품목당 1장. N9: 단계별 ws-data data.feed(레일 카드 1.5KB 예산 안) + 마크업용 블록.
 import { FEED_POPULAR_SORTS, FEED_SCREEN_ROWS, feedDeadlines, feedFreshAt, feedJsonFile, feedOldestFetchedMs, feedStage, parseFeedInstant, seoulDate, seoulIso, type FeedLiveStage, type FeedProvider, type FeedRowIn, type FeedSortAllow } from '../engine/feed-types.js';
 import {
   createCatalog,
   isWsFeedData,
   selectFeedCatalog,
   selectFeedRows,
+  selectFeedUnknown,
   type FeedCatalog,
   type FeedManifest,
   type FeedSelection,
@@ -108,13 +109,22 @@ export function feedWsDataBytes(f: WsFeedData): number {
   return Buffer.byteLength(`,"feed":${jsonForScript(f)}`, 'utf8');
 }
 
+export type FeedAliItems = Pick<WsFeedData, 'ali' | 'aliOnly'>;
+
+/** 품목별 행 공급자 → data.feed 의 ali·aliOnly(해당 품목이 없으면 키 생략). ids = 남길 품목. */
+export function feedAliItems(ali: readonly string[], aliOnly: readonly string[], ids: ReadonlySet<string>): FeedAliItems {
+  const a = ali.filter((id) => ids.has(id));
+  const o = aliOnly.filter((id) => ids.has(id));
+  return { ...(a.length > 0 ? { ali: a } : {}), ...(o.length > 0 ? { aliOnly: o } : {}) };
+}
+
 /**
  * data.feed 조립 + 예산 맞추기. 빠지는 것은 레일 카드뿐(뒤에서부터 — 요구사항 순서 앞 카드 우선, 결정론).
  *   items·all 은 자르지 않는다(잘리면 「목록 없음」 거짓 정보). 형식 위반·품목 목록만으로 초과면 throw.
  */
-export function fitWsFeed(stage: FeedLiveStage, freshMs: number, checkedOn: string, items: string[], all: string[], rail: readonly PublicFeedRailCard[]): WsFeedData {
+export function fitWsFeed(stage: FeedLiveStage, freshMs: number, checkedOn: string, items: string[], all: string[], rail: readonly PublicFeedRailCard[], aliItems: FeedAliItems = {}): WsFeedData {
   const cards = [...rail];
-  const make = (): WsFeedData => ({ v: 1, stage, freshMs, ...(stage === 'full' ? { priceCheckedOn: checkedOn } : {}), items: [...items], all: [...all], rail: [...cards] });
+  const make = (): WsFeedData => ({ v: 1, stage, freshMs, ...(stage === 'full' ? { priceCheckedOn: checkedOn } : {}), items: [...items], all: [...all], rail: [...cards], ...aliItems });
   let f = make();
   while (feedWsDataBytes(f) > FEED_WS_DATA_MAX_BYTES && cards.length > 0) {
     cards.pop();
@@ -144,8 +154,11 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
     const segs = t.slug.split('/');
     if (!segs.every((s) => SAFE_SEG.test(s))) throw new Error(`feed-out: slug 형식 밖 ${t.id}`);
     const cards: PublicFeedRailCard[] = [];
+    const unknownCards: PublicFeedRailCard[] = []; // 통과 행이 없는 품목의 「규격 미확인」 카드 — 통과 카드 뒤(예산 초과 시 먼저 빠진다)
     const blocks: FeedTypeOut['blocks'] = new Map();
     const allIds: string[] = [];
+    const aliIds: string[] = [];
+    const aliOnlyIds: string[] = [];
     for (const r of t.requirements) {
       const itemId = r.item.id;
       if (!SAFE_SEG.test(itemId)) throw new Error(`feed-out: 품목 id 형식 밖 ${t.id}/${itemId}`);
@@ -161,6 +174,19 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
         }
       }
       const s = selectFeedRows(cat, t.id, itemId, input.rows, selectOpts);
+      const providers = [...(all?.rows ?? []), ...(s?.rows ?? [])].map((x) => x.provider);
+      if (providers.includes('ALIEXPRESS')) {
+        aliIds.push(itemId);
+        if (!providers.includes('COUPANG')) aliOnlyIds.push(itemId);
+      }
+      if (s?.badge === 'LISTED_PASS' && s.rows.length === 0) {
+        const u = selectFeedUnknown(cat, t.id, itemId, input.rows, selectOpts);
+        const f = u?.rows[0];
+        if (u && f) {
+          const card: PublicFeedRailCard = { supplyItemId: itemId, provider: f.provider, title: f.title, url: f.url, imageUrl: f.imageUrl, verdict: null, specValues: {} };
+          unknownCards.push(u.showPrice ? { ...card, price: f.price } : card);
+        }
+      }
       if (s === null || s.rows.length === 0) continue;
       const per: Partial<Record<FeedLiveStage, PublicFeedBlock>> = {};
       for (const st of stages) {
@@ -177,6 +203,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
         cards.push(s.showPrice ? { ...card, price: f.price } : card);
       }
     }
+    cards.push(...unknownCards);
     if (cards.length > 0) out.rail.set(t.id, cards);
     // 추천 0 이어도 전체 목록이 있으면 data.feed 를 낸다(items·rail 빈 배열).
     if (blocks.size === 0 && allIds.length === 0) continue;
@@ -188,7 +215,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
           ? c
           : { supplyItemId: c.supplyItemId, provider: c.provider, title: c.title, url: c.url, imageUrl: c.imageUrl, verdict: c.verdict, specValues: c.specValues },
       );
-      data[st] = fitWsFeed(st, genMs, checkedOn, items, allIds, stCards);
+      data[st] = fitWsFeed(st, genMs, checkedOn, items, allIds, stCards, feedAliItems(aliIds, aliOnlyIds, new Set([...items, ...allIds])));
     }
     out.types.set(t.id, { blocks, data });
   }

@@ -76,25 +76,35 @@ export function isWsFeedData(v: unknown): v is WsFeedData {
   if (!isRecord(v) || v.v !== 1) return false;
   const full = v.stage === 'full';
   if (!full && v.stage !== 'noprice') return false;
-  if (!exactKeys(v, full ? ['v', 'stage', 'freshMs', 'priceCheckedOn', 'items', 'all', 'rail'] : ['v', 'stage', 'freshMs', 'items', 'all', 'rail'])) return false;
+  const base = full ? ['v', 'stage', 'freshMs', 'priceCheckedOn', 'items', 'all', 'rail'] : ['v', 'stage', 'freshMs', 'items', 'all', 'rail'];
+  // 알리 키는 있을 때만(빈 배열 금지). aliOnly 는 ali 의 부분집합.
+  if (!exactKeys(v, [...base, ...['ali', 'aliOnly'].filter((k) => Object.prototype.hasOwnProperty.call(v, k))])) return false;
   if (!Number.isSafeInteger(v.freshMs) || (v.freshMs as number) <= 0) return false;
   if (full && feedCheckedParts(v.priceCheckedOn) === null) return false;
   const items = v.items;
   if (!isItemIds(items) || !isItemIds(v.all)) return false;
+  const known = new Set([...items, ...v.all]);
+  const ali = v.ali;
+  if (ali !== undefined && !(isItemIds(ali) && ali.length > 0 && ali.every((x) => known.has(x)))) return false;
+  const aliOnly = v.aliOnly;
+  if (aliOnly !== undefined && !(isItemIds(aliOnly) && aliOnly.length > 0 && isItemIds(ali) && aliOnly.every((x) => ali.includes(x)))) return false;
   const rail = v.rail;
-  if (!Array.isArray(rail) || rail.length > items.length) return false;
+  if (!Array.isArray(rail) || rail.length > known.size) return false;
   const seen = new Set<string>();
   for (const c of rail as unknown[]) {
     if (!isRecord(c) || !exactKeys(c, full ? CARD_KEYS_PRICE : CARD_KEYS)) return false;
-    if (typeof c.supplyItemId !== 'string' || !items.includes(c.supplyItemId) || seen.has(c.supplyItemId)) return false;
+    if (typeof c.supplyItemId !== 'string' || !known.has(c.supplyItemId) || seen.has(c.supplyItemId)) return false;
     seen.add(c.supplyItemId);
     if (!isProvider(c.provider)) return false;
     if (typeof c.title !== 'string' || c.title.trim() === '') return false;
     if (!isFeedLink(c.provider, c.url)) return false;
     if (c.imageUrl !== null && !isFeedImageUrl(c.provider, c.imageUrl)) return false;
     if (full && !isPrice(c.price)) return false;
-    if (!RAIL_VERDICTS.includes(c.verdict as string)) return false;
     if (!isSpecValues(c.specValues)) return false;
+    // 「규격 미확인」 카드(verdict null)는 규격 값이 없어야 한다. 통과 카드는 추천 블록(items) 품목만.
+    if (c.verdict === null) {
+      if (Object.keys(c.specValues as object).length > 0) return false;
+    } else if (!RAIL_VERDICTS.includes(c.verdict as string) || !items.includes(c.supplyItemId)) return false;
   }
   return true;
 }

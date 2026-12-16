@@ -7,7 +7,7 @@
 //   가격(K9, Kenny 12/11): 운영자 입력 offers[].priceKrw·priceCheckedAt 만 표시한다(CURATED, 링크와 같은 첫 유효 offer). FEED 행은 가격 0(칸 자체 없음).
 //   확인일이 OFFER_PRICE_FRESH_DAYS 를 넘으면 stale(「가격 확인 필요」, 합계 제외). 기준일은 입력 asOf — 시계 0.
 //   providers.ts·search-links.ts 를 import 하지 않는다(C10-AFF-IMPORT — 제휴 레지스트리와 분리). 제휴 호스트 리터럴 0(C10-AFF-HOST).
-import { isBundleExposable, orderExposableProducts, selectFeedRows, type SelectedFeedRow } from './exposure.js';
+import { isBundleExposable, orderExposableProducts, selectFeedRows, selectFeedUnknown, type SelectedFeedRow } from './exposure.js';
 import { FEED_BLOCK_HOURS, FEED_CLOCK_SKEW_MS, feedFreshAt, parseFeedInstant, type FeedProvider, type FeedRowIn } from './feed-types.js';
 import { resolveRequirement } from './resolve.js';
 import {
@@ -110,9 +110,10 @@ export interface SetProductView {
   provider: FeedProvider | null;
   title: string;
   /** 배지: CURATED ○ 기준 충족(MEETS_MIN) · FEED 표기 규격 통과(LISTED_PASS). 둘 다 동시 0, △ 0. */
-  badge: 'MEETS_MIN' | 'LISTED_PASS';
+  /** LISTED_UNKNOWN = 「규격 미확인」 피드 행(불변식 3 개정 12/15) — 통과가 아니며 verdict null·specValues {}. */
+  badge: 'MEETS_MIN' | 'LISTED_PASS' | 'LISTED_UNKNOWN';
   /** 권장 단계 판정(최소 규격은 둘 다 통과한 것만 들어온다). */
-  verdict: 'OK' | 'BELOW_RECOMMENDED';
+  verdict: 'OK' | 'BELOW_RECOMMENDED' | null;
   specValues: Record<string, SpecValue>;
   /** FEED 허용 호스트 이미지(로더가 거른 값, 핫링크만) 또는 null. CURATED 는 null(자산은 프리렌더가 imageLicense 로 고른다). */
   imageUrl: string | null;
@@ -285,6 +286,23 @@ function feedView(r: SelectedFeedRow, fixture: boolean): SetProductView | null {
   };
 }
 
+/** 「규격 미확인」 빈자리 상품(selectFeedUnknown 행만). 판정·규격 값 0. */
+function unknownView(r: SelectedFeedRow, fixture: boolean): SetProductView {
+  return {
+    source: 'FEED',
+    productId: null,
+    provider: r.provider,
+    title: r.title,
+    badge: 'LISTED_UNKNOWN',
+    verdict: null,
+    specValues: {},
+    imageUrl: fixture ? null : r.imageUrl,
+    link: fixture ? null : { shop: r.provider, url: r.url, affiliate: true },
+    price: null,
+    fixture,
+  };
+}
+
 const validPick = (p: SetPickRec): boolean =>
   p !== null &&
   typeof p === 'object' &&
@@ -363,6 +381,23 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       }
     }
 
+    // 「미확인」(12/15): 그 품목에 통과 행이 없을 때만. 고른 픽이 가리키면 그 행, 픽으로 못 채운 빈자리는 운영자 상품도 없을 때 첫 행.
+    if (!picked && feed && sel !== null && sel.badge === 'LISTED_PASS' && feedOk.length === 0) {
+      const unknown = selectFeedUnknown(cat, animalTypeId, itemId, feedRows, {
+        asOf,
+        buildAtMs: input.buildAtMs,
+        generatedAt: feed.generatedAt,
+        isTitleBanned: input.isTitleBanned,
+      })?.rows ?? [];
+      const ref = pick?.productRef;
+      const chosen = ref?.kind === 'FEED' ? unknown.find((x) => x.provider === ref.provider && feedRowPickKey(x.url) === ref.productId) : undefined;
+      const row = chosen ?? (ordered.length === 0 ? unknown[0] : undefined);
+      if (row) {
+        picked = unknownView(row, feed.fixture === true);
+        if (chosen && ref?.kind === 'FEED') pickedFeed = { provider: ref.provider, key: feedRowPickKey(chosen.url)! };
+      }
+    }
+
     const curCands = ordered.filter((x) => x.product.id !== pickedCurated).map((x) => curatedView(x.product, x.verdict, asOf, input.enabledOfferShops));
     const feedCands = feedOk
       .filter((x) => !(pickedFeed && x.provider === pickedFeed.provider && feedRowPickKey(x.url) === pickedFeed.key))
@@ -376,8 +411,9 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       itemName,
       glyph,
       picked,
-      qty: picked && pick ? pick.qty : 1,
-      reason: picked && pick ? pick.reason : null,
+      // 자동으로 채운 미확인 행에는 픽의 수량·이유를 옮기지 않는다(다른 상품을 고른 픽이다).
+      qty: picked && pick && (picked.badge !== 'LISTED_UNKNOWN' || pickedFeed) ? pick.qty : 1,
+      reason: picked && pick && (picked.badge !== 'LISTED_UNKNOWN' || pickedFeed) ? pick.reason : null,
       candidates: cands.slice(0, SET_CANDIDATES_MAX),
       candidateTotal: cands.length,
       candidateFeedCount: feedCands.length,

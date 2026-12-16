@@ -7,7 +7,8 @@
 //   값의 범위(specSchema min/max)는 여기서 보지 않는다 — selectFeedRows 가 rules.readSpecValue 로 본다.
 //   반환 {} = 읽은 값 없음(규칙 키가 비면 selectFeedRows 가 행을 버린다). 제목을 고치거나 다시 쓰지 않는다(개작 0).
 import { feedTitleHasPriceOrDate } from './feed-types.js';
-import type { SpecValue } from './types.js';
+import type { AnimalGroup } from './domain.js';
+import type { SpecRule, SpecValue } from './types.js';
 
 export type TitleSpec = Record<string, SpecValue>;
 
@@ -315,6 +316,69 @@ export function parseTitleSpec(supplyItemId: string, title: string): TitleSpec |
   const out: TitleSpec = { ...enums, ...nums };
   if (Object.keys(out).length > 0 && !titleConfirmed(supplyItemId, t)) return null;
   return out;
+}
+
+// 12/15 「미확인」 추천(불변식 3 개정) — 값을 다 못 읽은 행의 마지막 거름. 통과 판정이 아니라 제외 전용이라 넓게 건다(의심되면 뺀다).
+/** 미확인 행이 그 품목의 상품이라는 근거(제품 명사). 여기 없는 품목은 넣지 않는다. */
+const UNKNOWN_NOUN: Readonly<Record<string, string>> = Object.freeze({
+  ...PRODUCT_NOUN,
+  'cage-cover': '커버|덮개',
+  carrier: '이동장|이동가방|이동 가방|캐리어',
+});
+const OFF_TOPIC_RE = /강아지|애견|반려견|고양이|반려묘|애묘|파충류|거북|인형|피규어|키링|열쇠\s*고리|스티커|청소|브러[시쉬]|부품|교체용|미포함|별도/;
+const OTHER_GROUP_RE = { SMALL_MAMMAL: /앵무|잉꼬|조류|새장|코뉴어/, PARROT: /햄스터|골햄|기니피그|저빌|친칠라|데구|토끼|고슴도치/ } as const;
+const MESH_WORDS = String.raw`메쉬|메시|mesh|망형|철망|철제\s*망|그물|와이어|wire`;
+const eqKey = (key: string, value: SpecValue): string => `${key}=${String(value)}`;
+/** 「키=요구값」(eq) → 반대 값을 말하는 낱말. */
+const AGAINST_EQ: Readonly<Record<string, RegExp>> = Object.freeze({
+  'surface=SOLID': new RegExp(`${MESH_WORDS}|봉형|살대|사다리|타공`, 'i'),
+  'floorType=SOLID': new RegExp(`${MESH_WORDS}|격자|망\\s*바닥`, 'i'),
+  'material=UNTREATED_WOOD': /도색|염색|코팅|착색|색소|컬러|플라스틱|plastic|아크릴|실리콘|고무/i,
+  'breathable=true': /방수|밀폐|비닐|통풍\s*(?:없|불가)/,
+  'ventilated=true': /밀폐|통풍\s*(?:없|불가)/,
+  'scented=false': /향|라벤더|허브|레몬|로즈|scented/i,
+});
+/** 「키=금지값」(not_in) → 그 값을 말하는 낱말(사전에 없는 것 포함). */
+const AGAINST_NOT_IN: Readonly<Record<string, RegExp>> = Object.freeze({
+  'type=WIRE': /철망|와이어|철창|철장|wire/i,
+  'type=GLASS_TANK': /수조|어항|유리\s*(?:장|탱크|케이지)|tank|aquarium/i,
+  'material=CEDAR_PINE': /삼나무|소나무|시더|파인|편백|cedar|pine/i,
+  'material=FLUFFY': /솜|코튼|cotton|fluffy|보풀/i,
+  'material=PLASTIC': /플라스틱|plastic|아크릴|수지|(?<![a-z])(?:pp|abs|pvc|pet)(?![a-z])/i,
+});
+/** 낱말 검사 전에 지우는 반대 뜻(「무향」「무도색」「방향」). */
+const HARMLESS_RE = /무\s*(?:향|도색|염색|코팅|색소)|unscented|방향|취향|지향|영향|향균|향상/gi;
+const ANY_LENGTH_RE = /(\d+(?:\.\d+)?)((?:\s*[x×X*＊/,~∼-]\s*\d+(?:\.\d+)?)*)\s*(cm|mm|㎝|㎜|센[치티]|인치|inch|["″”])/gi;
+
+/** 제목 안 모든 길이(cm). 「21/27/30cm」「60x36cm」의 앞 숫자도 같은 단위로 본다. gap = 「간격·창살」 뒤 숫자. */
+function looseLengths(title: string): Array<{ cm: number; gap: boolean }> {
+  const out: Array<{ cm: number; gap: boolean }> = [];
+  for (const m of title.matchAll(ANY_LENGTH_RE)) {
+    const unit = m[3].toLowerCase();
+    const k = unit === 'mm' || unit === '㎜' ? 0.1 : unit === '인치' || unit === 'inch' || /["″”]/.test(unit) ? 2.54 : 1;
+    const gap = /(?:간격|창살|살\s*간)\s*:?\s*$/.test(title.slice(0, m.index));
+    for (const n of `${m[1]}${m[2]}`.match(/\d+(?:\.\d+)?/g) ?? []) out.push({ cm: Number(n) * k, gap });
+  }
+  return out;
+}
+
+/** 미확인 후보를 버려야 하면 true: 그 품목 상품이 아니거나, 제목에서 읽히는 값·낱말 하나라도 최소 규격(rules)에 걸린다. */
+export function unknownTitleRejected(supplyItemId: string, group: AnimalGroup, rules: readonly SpecRule[], title: string): boolean {
+  const t = title.normalize('NFC');
+  const noun = Object.prototype.hasOwnProperty.call(UNKNOWN_NOUN, supplyItemId) ? UNKNOWN_NOUN[supplyItemId] : null;
+  if (noun === null || !new RegExp(noun).test(t) || OFF_TOPIC_RE.test(t) || OTHER_GROUP_RE[group].test(t)) return true;
+  const words = t.replace(HARMLESS_RE, ' ');
+  const lengths = looseLengths(t);
+  const sizes = lengths.filter((x) => !x.gap).map((x) => x.cm);
+  const floors: number[] = [];
+  for (const rule of rules) {
+    if (rule.op === 'eq' && AGAINST_EQ[eqKey(rule.key, rule.value as SpecValue)]?.test(words)) return true;
+    if (rule.op === 'not_in' && Array.isArray(rule.value) && rule.value.some((v) => AGAINST_NOT_IN[eqKey(rule.key, v)]?.test(words))) return true;
+    if (rule.op === 'gte' && /Cm$/.test(rule.key)) floors.push(Number(rule.value));
+    if (rule.op === 'lte' && /Mm$/.test(rule.key) && lengths.some((x) => x.gap && x.cm * 10 > Number(rule.value))) return true;
+  }
+  // 어느 치수인지 모르므로: 가장 작은 숫자가 가장 작은 하한보다 작거나, 가장 큰 숫자가 가장 큰 하한에 못 미치면 버린다.
+  return floors.length > 0 && sizes.length > 0 && (Math.min(...sizes) < Math.min(...floors) || Math.max(...sizes) < Math.max(...floors));
 }
 
 /** not_in·avoid 사전어(selectFeedRows): 이 품목·필드·값에 대응하는 긍정어 패턴(없으면 null). */

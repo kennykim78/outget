@@ -99,7 +99,7 @@ describe('알리 링크 형식', () => {
 });
 
 describe('알리 제휴 — 로더', () => {
-  it('실제 설정(disclosure null) → 꺼짐', () => expect(loadEnabledOfferShops().shops).toEqual([]));
+  it('실제 설정(약관 checkedAt 빈 값·첫 ON 없음) → 꺼짐', () => expect(loadEnabledOfferShops().shops).toEqual([]));
   it('승인 완비 → 토큰 + 문안', () => expect(on).toEqual({ shops: [ALI_AFFILIATE_GATE], disclosures: { [ALI_AFFILIATE_GATE]: NOTE }, problem: null }));
   it('disclosure·firstOn·승인 필드 누락, 금지어 → 꺼짐', () => {
     const cases: Array<(t: Rec) => void> = [
