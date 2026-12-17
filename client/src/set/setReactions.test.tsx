@@ -13,13 +13,13 @@ const detailHtml = (setId: string | null): string =>
   `<p class="ws-set-cta"><a class="ws-btn ws-btn--fill" href="/x/buy" data-ws-set-buy>buy</a></p>` +
   `<section class="ws-set-find"><h2>find</h2></section></main>`;
 
-let send: ReturnType<typeof vi.fn>;
+let send: ReturnType<typeof vi.fn<typeof reactionApi.send>>;
 const calls: Array<[string, unknown]> = [];
 
 beforeEach(() => {
   localStorage.clear();
   calls.length = 0;
-  send = vi.fn(() => Promise.resolve());
+  send = vi.fn<typeof reactionApi.send>(() => Promise.resolve());
   vi.spyOn(reactionApi, 'send').mockImplementation(send);
   const fake: Tracker = { track: (n, p) => void calls.push([n, p]), flush: () => undefined, dispose: () => undefined };
   setTrackerForTest(fake);
