@@ -7,7 +7,7 @@ import { createVetReportRouter } from './vet/vet.report.routes.js';
 import { createReactionRouter } from './reaction/reaction.routes.js';
 import { makeInMemoryRepos, type Repos } from './db/repos.js';
 import { securityHeaders } from './middleware/security-headers.js';
-import { errorHandler } from './middleware/error-handler.js';
+import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { mountSpa } from './middleware/spa.js';
 import { makeCors, parseAllowedOrigins } from './middleware/cors.js';
 import { makeAppLimiters, makeLimiter } from './middleware/rate-limit.js';
@@ -21,6 +21,8 @@ import type { Clock } from './save/session.js';
 import {
   capHitLogger,
   DailyCap,
+  DEFAULT_MAGIC_MAIL_DAILY_CAP,
+  MAGIC_MAIL_DAILY_CAP_ENV,
   DEFAULT_VET_REPORT_PER_IP_DAILY,
   PerKeyDailyLimit,
   VET_REPORT_PER_IP_DAILY_ENV,
@@ -62,7 +64,7 @@ export interface CreateAppOptions {
    *   넘치면 저장하지 않고 응답은 그대로(이벤트 204·제보 202). 카운터는 앱마다 새로(메모리 + 서울 날짜 경계, 날짜가 바뀌면 저장소에서 1회 복원).
    */
   vetSearch?: { transport: VetSearchTransport | null };
-  dailyCaps?: { events?: number; vetReports?: number; vetReportsPerIp?: number; now?: () => Date; log?: (line: string) => void };
+  dailyCaps?: { events?: number; vetReports?: number; vetReportsPerIp?: number; magicMails?: number; now?: () => Date; log?: (line: string) => void };
 }
 
 export function createApp(repos: Repos = makeInMemoryRepos(), opts: CreateAppOptions = {}): Express {
@@ -86,6 +88,13 @@ export function createApp(repos: Repos = makeInMemoryRepos(), opts: CreateAppOpt
   // 제보 IP별 하루 한도(security 264 ④b, 기본 10) — 메모리 HMAC 키만, 날짜마다 비움.
   const vetReportPerIp = new PerKeyDailyLimit(
     opts.dailyCaps?.vetReportsPerIp ?? resolveDailyCap(process.env, VET_REPORT_PER_IP_DAILY_ENV, DEFAULT_VET_REPORT_PER_IP_DAILY),
+  );
+  // In memory only: a restart starts the day's count again.
+  const magicMailCap = new DailyCap(
+    opts.dailyCaps?.magicMails ?? resolveDailyCap(process.env, MAGIC_MAIL_DAILY_CAP_ENV, DEFAULT_MAGIC_MAIL_DAILY_CAP),
+    undefined,
+    undefined,
+    capHitLogger('magicMails', opts.dailyCaps?.log),
   );
   // 시험용 고정 시계(서울 날짜 경계 — 264 QA LOW-3). 미지정이면 두 라우터 모두 실제 시계(기존 동작).
   const capNow = opts.dailyCaps?.now;
@@ -137,6 +146,7 @@ export function createApp(repos: Repos = makeInMemoryRepos(), opts: CreateAppOpt
       sessions: repos.session,
       config: saveConfig,
       now,
+      mailCap: magicMailCap,
     }),
   );
 
@@ -231,6 +241,8 @@ export function createApp(repos: Repos = makeInMemoryRepos(), opts: CreateAppOpt
 
   // 모든 라우터·미들웨어 뒤 맨 마지막: 4-arity 에러핸들러.
   //   CORS 거부 throw → 403 JSON, 그 외 → 500 JSON(스택 미노출).
+  // Unmatched requests: our JSON 404 instead of Express's default page.
+  app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
