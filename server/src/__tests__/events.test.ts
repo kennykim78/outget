@@ -490,6 +490,22 @@ describe('PrismaEventRepository', () => {
   });
 });
 
+describe('PrismaEventRepository.listSince — 지표용 읽기(US-018)', () => {
+  it('수신 일자 from 이상만, 세 필드만 읽는다', async () => {
+    const calls: unknown[] = [];
+    const prisma = {
+      eventLog: {
+        findMany: async (args: unknown) => {
+          calls.push(args);
+          return [];
+        },
+      },
+    } as unknown as PrismaClient;
+    expect(await new PrismaEventRepository(prisma).listSince('2026-10-01')).toEqual([]);
+    expect(calls).toEqual([{ where: { receivedDate: { gte: '2026-10-01' } }, select: { name: true, ts: true, sessionKey: true } }]);
+  });
+});
+
 describe('POST /api/events — 경로 대소문자·후행 슬래시', () => {
   it('/API/Events/ 도 같은 파서·검증 경로(application/json) → 204', async () => {
     const { app, store } = setup();
