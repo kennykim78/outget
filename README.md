@@ -40,7 +40,7 @@
 ## 설정
 
 1. 루트에서 `npm install` (워크스페이스 일괄).
-   - 이어서 `server/` 에서 `npx prisma generate` 를 실행한다. npm 11 은 설치 스크립트를 건너뛸 수 있고, 생성이 없으면 서버 빌드가 타입 오류로 실패한다.
+   - 이어서 `npm run prisma:generate --workspace server` 를 실행한다(CI 와 같은 명령). npm 11 은 설치 스크립트를 건너뛸 수 있고, 생성이 없으면 서버 빌드가 타입 오류로 실패한다.
 2. `.env.example`을 `.env`로 복사하고 값을 채운다. 시크릿은 커밋하지 않는다.
    - `DATABASE_URL`: SQLite 경로 (로컬 기본 `file:./dev.db`)
    - `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`: 무작위 시크릿 (생성법은 `.env.example` 주석)
