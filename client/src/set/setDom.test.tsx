@@ -8,6 +8,7 @@ import { setTotals, type SetTotals } from '@ws/engine';
 import { boot } from '../app/boot';
 import { applyOwnedCheck, readSetup } from '../checklist/setupStore';
 import { createStorage } from '../lib/storage';
+import { withoutSetReactions } from '../test/setReactionsSlot';
 import { applyDemotion, enhanceSetBuy, enhanceSetDetail, readSetItems, summaryHtml } from './setDom';
 
 interface PageLite {
@@ -156,7 +157,8 @@ describe('S9 프리렌더 ↔ 하이드레이션(세트 상세·구매 목록) �
     });
     const mains = document.querySelectorAll('main');
     expect(mains).toHaveLength(1);
-    expect(mains[0]!.outerHTML).toBe(before);
+    // US-015: 반응 슬롯(세트 상세만, 마운트 후 추가) 하나만 빼고 바이트 비교.
+    expect(withoutSetReactions(mains[0]!).outerHTML).toBe(before);
   });
 });
 

@@ -14,6 +14,7 @@ import { resetFeedCacheForTest } from '../supply/feedBlock';
 import { layerNav, layerStore, readLayerState } from '../ui/layer/useLayer';
 import { boot } from './boot';
 import { readPageData } from './pageData';
+import { withoutSetReactions } from '../test/setReactionsSlot';
 
 interface BuiltPageLite {
   route: { path: string; kind: RouteKind };
@@ -345,7 +346,8 @@ describe('레인 T 프리렌더 ↔ 하이드레이션 main 골격', () => {
     const before = skel(mainEl());
     const beforeTokens = classTokens(mainEl());
     hydrate(p);
-    const after = skel(mainEl());
+    // US-015: 세트 상세 반응 슬롯(마운트 후 추가) 하나만 빼고 비교 — 개수·내용은 도우미가 잠근다.
+    const after = skel(withoutSetReactions(mainEl()));
     const afterTokens = classTokens(mainEl());
     const d: string[] = [];
     diff(before, after, 'main', d);
@@ -745,7 +747,7 @@ describe('305 /{slug}/tips — 프리렌더 ↔ 하이드레이션', () => {
       const beforeSkel = skel(mainEl());
       hydrate(p);
       const d: string[] = [];
-      diff(beforeSkel, skel(mainEl()), 'main', d);
+      diff(beforeSkel, skel(withoutSetReactions(mainEl())), 'main', d);
       expect(d).toEqual([]);
       expect(tipListOf()).toEqual(before);
       act(() => root?.unmount());
