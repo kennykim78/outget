@@ -39,8 +39,10 @@ export function Setup100Watcher({ page, typeId }: { page: WsPageData; typeId: st
   );
   const { setup, markReached100 } = useSetup(reqs.length > 0 && id ? id : '');
   const cageSchema = useMemo(() => reqs.find((r) => r.supplyItemId === CAGE_ITEM_ID)?.item.specSchema ?? null, [reqs]);
-  const { cage } = useCage(reqs.length > 0 && id ? id : '', { schema: cageSchema });
-  const compatState = useCageCompatState(id ?? '', reqs, page.catalogUrl, cage);
+  // Only a pending report needs the cage compat (and its spec catalog load): answered ∧ reached100At empty.
+  const pending = setup !== null && setup.answeredAt !== null && !setup.reached100At;
+  const { cage } = useCage(pending && reqs.length > 0 && id ? id : '', { schema: cageSchema });
+  const compatState = useCageCompatState(id ?? '', reqs, page.catalogUrl, pending ? cage : null);
   const view = useMemo(() => deriveChecklist(reqs, setup, toDeriveOptions(compatState)), [reqs, setup, compatState]);
   useReached100Report(reqs.length > 0 ? id : null, view, setup, markReached100);
   return null;

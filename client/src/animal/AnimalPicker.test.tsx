@@ -132,13 +132,13 @@ describe('L1 친구 선택', () => {
     expect(window.localStorage.getItem(ANIMAL_TYPE_KEY)).toBeNull();
   });
 
-  it('US-002: unmatched name then close (ESC) → unknown_species_clicked{last cleaned query} once; typing steps are not sent', async () => {
+  it('US-002 privacy: unmatched name typed but not submitted, then close (ESC) → nothing sent', async () => {
     const d = openL1([golden, gerbil]);
     const input = goUnsure(d);
     for (const q of ['팬더', ' 고슴도치!! ']) fireEvent.change(input, { target: { value: q } });
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls).toEqual([['unknown_species_clicked', { query: '고슴도치' }]]);
+    expect(calls).toEqual([]);
   });
 
   it('US-002: Enter then close with the same query → no duplicate; matched name on close → nothing', async () => {
