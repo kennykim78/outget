@@ -8,7 +8,7 @@ The site is prerendered, so a static page changes at the next build and deploy.
 | Last day shown | What | Rows |
 |---|---|---|
 | 2027-04-25 | one GENERAL_INFO row in `supply-requirements.json` (drafted 2026-10-27) | 1 |
-| 2027-05-15 | every VERIFIED row (signed 2026-11-16) | about 110 |
+| 2027-05-15 | every VERIFIED row (signed 2026-11-16) | 107 |
 | 2027-05-21 | `budget-tips.json` checkedAt 2026-11-22 (all DRAFT today) | |
 | 2027-05-22 | GENERAL_INFO animal types, care profiles, supply items, requirements (drafted 2026-11-23) | 54 |
 | 2027-05-29 | `photos.json` licence check records | 124 |
@@ -17,7 +17,7 @@ Recompute these after any seed change. Start in the first week of April 2027.
 
 ## VERIFIED rows
 
-1. List what expires: run `npm run seed:validate` (W-STALE appears only after expiry).
+1. List what expires: run `npm run seed:validate` (W-STALE appears after expiry; with #92, W-STALE-SOON 30 days before).
 2. For each row, open its `source` links again. Fix the fact if the source changed; update `source[].accessedAt`.
 3. Fill a check result file (`withsmall.review-check-result/v1`, see the header of
    `scripts/apply-review-signatures.mjs`) from the packet in `scripts/review-packets/`.
