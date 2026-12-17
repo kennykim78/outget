@@ -99,11 +99,20 @@ function checkRow(ctx: Ctx, key: SeedKey, id: string, r: Rec): void {
     }
   }
 
+  // W-STALE-SOON — 만료 전 미리 알림(151~180일). 노출에는 영향 없음.
+  if (isIsoDate(r.verifiedAt)) {
+    const age = daysBetween(r.verifiedAt, ctx.now);
+    if (age > STALE_SOON_DAYS && age <= STALE_DAYS) out.warn('W-STALE-SOON', key, id, 'verifiedAt', `검수 ${age}일 경과 — ${STALE_DAYS - age}일 뒤 노출에서 빠진다, 재검수 필요`);
+  }
+
   // W-STALE — 경계는 engine isFresh 와 동일(days > STALE_DAYS → 경고 + 노출 판정에서 비노출, M-1).
   if (isIsoDate(r.verifiedAt) && daysBetween(r.verifiedAt, ctx.now) > STALE_DAYS) {
     out.warn('W-STALE', key, id, 'verifiedAt', `검수 ${daysBetween(r.verifiedAt, ctx.now)}일 경과(>${STALE_DAYS}) — 재검수 필요, 노출 판정에서 빠진다`);
   }
 }
+
+/** 검수 나이가 이 일수를 넘으면 만료(STALE_DAYS) 전 미리 알림. */
+const STALE_SOON_DAYS = 150;
 
 /**
  * V12(356, Kenny 2026-11-23 — 불변식 7 「예외 2」): GENERAL_INFO(일반 참고 정보) 기록 규칙. VERIFIED 승격이 아니다(V01 그대로).
