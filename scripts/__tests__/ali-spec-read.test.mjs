@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BlockedError, CACHE_DAYS, DAILY_CAP, MIN_INTERVAL_MS, createSpecReader, extractSpecs } from '../lib/ali-spec-read.mjs';
-import { allowedIds } from '../lib/ali-spec-pick.mjs';
+import { allowedIds, isReadableTitle } from '../lib/ali-spec-pick.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ID = '1005000000000001';
@@ -114,4 +114,13 @@ test('C1-FETCH: www.aliexpress.com 은 scripts/lib/ali-spec-read.mjs 에서만',
   const res = spawnSync(process.execPath, [join(ROOT, 'scripts', 'compliance-scan.mjs'), '--root', root, '--json', '--now', '2026-12-16'], { encoding: 'utf8' });
   const fails = JSON.parse(res.stdout).findings.filter((f) => f.rule === 'C1-FETCH').map((f) => f.file);
   assert.deepEqual(fails.sort(), files.slice(1).sort());
+});
+
+test('읽기 대상에서 다른 품목·다른 동물용 제목을 뺀다', () => {
+  // 품목 낱말 검사는 빌드 산출물(server/dist)의 것을 주입받는다 — 여기서는 대역.
+  const isOffItem = (itemId, title) => itemId === 'bedding' && !title.includes('베딩');
+  const keep = (title) => isReadableTitle(title, 'bedding', { banned: [], isOffItem });
+  assert.equal(keep('햄스터 종이 베딩 500g'), true);
+  assert.equal(keep('햄스터 쳇바퀴 27cm'), false);
+  assert.equal(keep('파충류 베딩'), false);
 });

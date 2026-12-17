@@ -26,9 +26,15 @@ export function allowedIds(targets) {
   return out;
 }
 
+/** 규격을 읽을 만한 제목인가 — 금지어·가격/날짜·다른 동물·다른 품목(피드 화면과 같은 낱말 검사) 제외. */
+export function isReadableTitle(title, supplyItemId, { banned, isOffItem }) {
+  return typeof title === 'string' && !titleBanned(title, banned) && !feedTitleHasPriceOrDate(title) && !UNRELATED_RE.test(title) && !isOffItem(supplyItemId, title);
+}
+
 export async function pickTargets({ root }) {
   const load = (p) => import(pathToFileURL(join(root, 'server', 'dist', ...p)).href);
   const engine = await load(['engine', 'index.js']);
+  const { isOffItemTitle: isOffItem } = await load(['engine', 'feed-item-words.js']);
   const { readSeedDir } = await load(['seed', 'read.js']);
   const seed = readSeedDir(join(root, 'server', 'seed'));
   const cat = engine.createCatalog(seed);
@@ -45,7 +51,7 @@ export async function pickTargets({ root }) {
     if (!query || done.has(query)) continue;
     done.add(query);
     const { items } = await api.search(query, FEED_ROW_CAP);
-    const ok = items.filter((i) => /^\d{6,20}$/.test(i.product_id) && typeof i.product_title === 'string' && !titleBanned(i.product_title, banned) && !feedTitleHasPriceOrDate(i.product_title) && !UNRELATED_RE.test(i.product_title));
+    const ok = items.filter((i) => /^\d{6,20}$/.test(i.product_id) && isReadableTitle(i.product_title, t.supplyItemId, { banned, isOffItem }));
     for (const i of ok.slice(0, PICK_PER_QUERY)) out.push({ animalTypeId: t.animalTypeId, supplyItemId: t.supplyItemId, productId: i.product_id, title: i.product_title.slice(0, 120) });
   }
   return out;
