@@ -1,7 +1,7 @@
 // events/track — 계약 C-3: validateEvent 선검증(실패 drop + dev 경고), 큐 10건/5초 flush, pagehide → 전송,
 //   sessionKey ws.session 30일 회전, StrictMode 중복 제거, 페이로드에 브라우저 식별 문자열·IP·이메일·좌표 0.
 import { MAX_BATCH, validateBatch, type TrackEvent } from '@ws/events';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { createStorage, type WsStorage } from '../lib/storage';
 import {
   SESSION_KEY,
@@ -39,7 +39,7 @@ interface Sent {
 let backend: Storage;
 let storage: WsStorage;
 let sent: Sent[];
-let warn: ReturnType<typeof vi.fn>;
+let warn: Mock<(msg: string) => void>;
 let clock: number;
 let uuids: string[];
 let tracker: Tracker;

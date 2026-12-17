@@ -5,5 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     hookTimeout: 30_000,
+    // vitest 5 는 동기 테스트에도 시간 제한을 건다(2 는 안 걸었다). 산출물 빌드·스캔을 도는 무거운 시험이 15~75초 걸린다.
+    testTimeout: 180_000,
   },
 });

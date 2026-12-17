@@ -1,5 +1,5 @@
 // Vitest + Testing Library 전역 설정. jest-dom 매처(toBeInTheDocument 등) 등록.
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { beforeAll } from 'vitest';
 
 // R7 O1: 레이어 내용·/vet 은 지연 청크. 운영에서는 boot 가 첫 화면 청크를 기다린 뒤 렌더하고(firstScreen), 레이어는 열 때 받는다.
