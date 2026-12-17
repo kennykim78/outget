@@ -174,6 +174,8 @@ export const COPY = deepFreeze({
     searchHint: sent('이름이나 별명으로 찾아 드려요'),
     candidateNote: sent('후보 안내일 뿐, 종을 확정하지 않아요'),
     confirm: sent('이 친구가 맞아요'),
+    /** US-002 후보 한 줄 설명(키 = AnimalType id). 햄스터로 잘못 알려진 친구만. */
+    aliasNote: { 'gerbil-mongolian': sent('흔히 사막다람쥐로 불리지만 햄스터가 아닌 모래쥐(저빌)입니다') } as Record<string, string>,
     backToGroups: '‹ 그룹 선택',
     /** P1 MINOR-7 — '잘 모르겠어요' 일치 0건(PLANNED 일치일 때만 planned.title). */
     noMatch: sent('찾는 친구가 아직 없어요. 지금은 그룹에서 고를 수 있는 친구만 준비를 도와드려요'),

@@ -291,6 +291,9 @@ export default function AnimalPicker({ props, close }: { props: LayerProps; clos
                     {copyFmt('homeB.aliasLine', { alias: aliasWithParticle(matchedAlias ?? type.aliases[0]) })}
                   </span>
                 ) : null}
+                {COPY.picker.aliasNote[type.id] ? (
+                  <span className="ws-t-meta">{COPY.picker.aliasNote[type.id]}</span>
+                ) : null}
               </span>
               <button type="button" className="ws-btn ws-btn--outline" onClick={() => choose(type, 'alias')}>
                 {COPY.picker.confirm}
