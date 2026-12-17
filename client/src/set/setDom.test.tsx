@@ -223,6 +223,31 @@ describe('S9 세트 상세 — 「이미 있어요」 → setupStore OWNED ✓ +
     expect(main.querySelector('[data-ws-set-summary]')!.outerHTML).toBe(initial);
     off();
   });
+  it('US-005: 「이미 있어요」 = item_checked{OWNED} / 해제 = item_unchecked{OWNED}, priority from ws-data; unknown item = no event', () => {
+    const calls: Array<[string, Record<string, unknown>]> = [];
+    setTrackerForTest({ track: (n, p) => void calls.push([n, p]), flush: () => undefined, dispose: () => undefined });
+    try {
+      const main = load(pageOf(picked, detailPath()));
+      const id = itemIds[0]!;
+      const requirements = [{ animalTypeId: DW, supplyItemId: id, priority: 'REQUIRED' }] as unknown as NonNullable<Parameters<typeof enhanceSetDetail>[1]>['requirements'];
+      const off = enhanceSetDetail(main, { ...store(), requirements });
+      const box = main.querySelector<HTMLInputElement>(`input[data-ws-owned="${id}"]`)!;
+      box.checked = true;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      box.checked = false;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      const other = main.querySelector<HTMLInputElement>(`input[data-ws-owned="${itemIds[1]}"]`)!;
+      other.checked = true;
+      other.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(calls).toEqual([
+        ['item_checked', { animalTypeId: DW, supplyItemId: id, priority: 'REQUIRED', readySource: 'OWNED' }],
+        ['item_unchecked', { animalTypeId: DW, supplyItemId: id, priority: 'REQUIRED', readySource: 'OWNED' }],
+      ]);
+      off();
+    } finally {
+      setTrackerForTest(null);
+    }
+  });
   it('저장된 보유는 첫 화면에 반영(체크·합계)', () => {
     localStorage.setItem(
       `ws.setup.${DW}`,

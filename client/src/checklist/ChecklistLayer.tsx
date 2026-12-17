@@ -23,6 +23,7 @@ import { CAGE_ITEM_ID, useCage } from '../context/cageStore';
 import { toDeriveOptions, useCageCompatState } from './cageCompat';
 import ChecklistRowView from './ChecklistRow';
 import { deriveChecklist, type ChecklistRow, type ChecklistView } from './derive';
+import { useReached100Report } from './reached100';
 import SetupQuestions from './SetupQuestions';
 import { useSetup } from './setupStore';
 import './checklist.css';
@@ -90,15 +91,8 @@ export default function ChecklistLayer({ props }: { props: LayerProps; close(): 
     chrome.setTitle(step === 'L2' && type && reqs.length > 0 ? COPY.checklist.layerTitle : COPY.homeB.nowTitle);
   }, [chrome, step, type, reqs.length]);
 
-  // 100% 도달 1회.
-  useEffect(() => {
-    if (!type || !answered || !view.allRequiredReady || !setup || setup.reached100At) return;
-    if (markReached100()) {
-      const started = Date.parse(setup.startedAt);
-      const elapsedSec = Number.isFinite(started) ? Math.max(0, Math.floor((Date.now() - started) / 1000)) : 0;
-      track('setup_100_reached', { animalTypeId: type.id, elapsedSec });
-    }
-  }, [type, answered, view.allRequiredReady, setup, markReached100]);
+  // 100% 도달 1회 — shared with the App-level watcher (reached100.tsx; storage guard = once).
+  useReached100Report(type?.id ?? null, view, setup, markReached100);
 
   // L6: 같은 URL 에 L2 + step 'L6' push(C-R5-5) — 뒤로 = 지금 필요한 것.
   const openCage = useCallback(() => layer.open('L2', { ...props, step: 'L6' }), [layer, props]);

@@ -208,6 +208,9 @@ describe('L4 SupplyLayer', () => {
     fireEvent.click(btn);
     expect(JSON.parse(localStorage.getItem(setupKey(golden.id)) as string).checks.wheel.source).toBe('PURCHASED');
     expect(within(d).getByRole('button', { name: new RegExp(COPY.supplyLayer.markReady) })).toHaveAttribute('aria-pressed', 'true');
+    // US-005: L4 ✓ is an item_checked{PURCHASED} too (once — a second press on ✓ changes nothing).
+    fireEvent.click(within(d).getByRole('button', { name: new RegExp(COPY.supplyLayer.markReady) }));
+    expect(calls).toEqual([['item_checked', { animalTypeId: golden.id, supplyItemId: 'wheel', priority: 'REQUIRED', readySource: 'PURCHASED' }]]);
   });
 
   it('[준비했어요]: 기존 ✓ 출처 유지', () => {
@@ -220,6 +223,7 @@ describe('L4 SupplyLayer', () => {
     expect(d.querySelector('.ws-state-chip')).toHaveTextContent(COPY.glyphLabel.ready);
     fireEvent.click(within(d).getByRole('button', { name: new RegExp(COPY.supplyLayer.markReady) }));
     expect(JSON.parse(localStorage.getItem(setupKey(golden.id)) as string).checks.wheel.source).toBe('OWNED');
+    expect(calls.filter(([n]) => n === 'item_checked')).toEqual([]);
   });
 
   it('L3 전: 상태 칩 없음', () => {

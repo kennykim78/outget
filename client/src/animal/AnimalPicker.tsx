@@ -161,6 +161,16 @@ export default function AnimalPicker({ props, close }: { props: LayerProps; clos
     track('unknown_species_clicked', { query: cleaned });
   }
 
+  // US-002: leaving the 「잘 모르겠어요」 step (layer close, ESC, back) with an unmatched typed name still records it once
+  //   (same sanitizeQuery + per-instance dedupe as Enter / ‹ 그룹 선택 — intermediate keystrokes are not sent).
+  const reportRef = useRef(reportUnknown);
+  reportRef.current = reportUnknown;
+  const inUnsure = step.kind === 'unsure';
+  useEffect(() => {
+    if (!inUnsure) return undefined;
+    return () => reportRef.current();
+  }, [inUnsure]);
+
   function openUnsure(from: AnimalGroup | null): void {
     setQuery('');
     pushStep({ kind: 'unsure', from });

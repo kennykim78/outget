@@ -15,6 +15,7 @@ import { useLivePage } from '../app/feedClock';
 import { toDeriveOptions, useCageCompatState as useChecklistCompat } from '../checklist/cageCompat';
 import { deriveChecklist, type ItemState } from '../checklist/derive';
 import { useSetup } from '../checklist/setupStore';
+import { track } from '../events/track';
 import { CAGE_ITEM_ID, toUserContext, useCage } from '../context/cageStore';
 import ProductCard from '../home/ProductCard';
 import ReactionBar from '../reaction/ReactionBar';
@@ -318,7 +319,12 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
               type="button"
               className="ws-btn ws-btn--outline ws-supply-ready"
               aria-pressed={checked}
-              onClick={() => purchase(r.supplyItemId)}
+              onClick={() => {
+                // US-005: only a real ✓ change is an item_checked (already ✓ = purchase is a no-op).
+                if (checked) return;
+                purchase(r.supplyItemId);
+                track('item_checked', { animalTypeId: r.animalTypeId, supplyItemId: r.supplyItemId, priority: r.priority, readySource: 'PURCHASED' });
+              }}
             >
               {checked ? <Glyph kind="ready" /> : null}
               {COPY.supplyLayer.markReady}

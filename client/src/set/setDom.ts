@@ -4,9 +4,10 @@
 //   보유 체크 = setupStore checks(OWNED, L2·L3 와 같은 사실 — 05 D-S7). 진행(열어 본 품목)은 sessionStorage(세트 id 키).
 //   저장소가 비어 있고 피드 강등이 없으면 DOM 을 바꾸지 않는다(프리렌더 = 하이드레이션 후).
 import { COPY, feedCheckedText, formatCopy } from '@ws/copy';
-import { feedCheckedParts, feedPriceText, setPicksAt, setTotals, type ResolvedSetView, type SetItemView, type SetProductView, type SetShop, type SetTotals } from '@ws/engine';
+import { feedCheckedParts, feedPriceText, setPicksAt, setTotals, type PublicRequirement, type ResolvedSetView, type SetItemView, type SetProductView, type SetShop, type SetTotals } from '@ws/engine';
 import { readSetup, setOwnedCheck } from '../checklist/setupStore';
 import { trackMerchantClick } from '../events/merchantClick';
+import { track } from '../events/track';
 import { wsSessionStorage, wsStorage, type WsStorage } from '../lib/storage';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -192,6 +193,31 @@ export interface EnhanceOptions {
   session?: WsStorage;
   nowMs?: () => number;
   open?: (url: string) => void;
+  /** ws-data requirements of this page — priority for item_checked / item_unchecked (US-005). Missing item = no event. */
+  requirements?: readonly PublicRequirement[];
+}
+
+/**
+ * 「이미 있어요」 → setupStore OWNED ✓ (or un-check) + US-005 item event when the stored state really changed
+ *   (same props as L2: animalTypeId · supplyItemId · priority · readySource — un-check sends the source it had).
+ */
+function applyOwnedBox(typeId: string, box: HTMLInputElement, storage: WsStorage, reqs: readonly PublicRequirement[] | undefined): void {
+  const itemId = box.getAttribute('data-ws-owned') ?? '';
+  const sourceOf = (): string | null => {
+    try {
+      const c = readSetup(storage, typeId)?.checks;
+      return c && Object.prototype.hasOwnProperty.call(c, itemId) ? c[itemId].source : null;
+    } catch {
+      return null; // invalid typeId — setOwnedCheck ignores it too
+    }
+  };
+  const before = sourceOf();
+  setOwnedCheck(typeId, itemId, box.checked, storage);
+  const after = sourceOf();
+  if ((before === null) === (after === null)) return;
+  const r = reqs?.find((x) => x.animalTypeId === typeId && x.supplyItemId === itemId);
+  if (!r) return;
+  track(after ? 'item_checked' : 'item_unchecked', { animalTypeId: typeId, supplyItemId: itemId, priority: r.priority, readySource: after ?? before ?? 'OWNED' });
 }
 
 const defaultOpen = (url: string): void => {
@@ -212,7 +238,7 @@ export function enhanceSetDetail(main: HTMLElement, o: EnhanceOptions = {}): () 
   const onChange = (e: Event): void => {
     const box = e.target;
     if (!(box instanceof HTMLInputElement) || !box.hasAttribute('data-ws-owned')) return;
-    setOwnedCheck(typeId, box.getAttribute('data-ws-owned') ?? '', box.checked, storage);
+    applyOwnedBox(typeId, box, storage, o.requirements);
     render();
   };
   main.addEventListener('change', onChange);
@@ -378,7 +404,7 @@ export function enhanceSetBuy(main: HTMLElement, o: EnhanceOptions = {}): () => 
   const onChange = (e: Event): void => {
     const box = e.target;
     if (!(box instanceof HTMLInputElement) || !box.hasAttribute('data-ws-owned')) return;
-    setOwnedCheck(typeId, box.getAttribute('data-ws-owned') ?? '', box.checked, storage);
+    applyOwnedBox(typeId, box, storage, o.requirements);
     render();
   };
   main.addEventListener('click', onClick);

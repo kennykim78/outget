@@ -5,7 +5,7 @@
 //   US-015: 세트 상세는 마운트 후 반응 슬롯(setReactions) 하나에 ReactionBar(BUNDLE)를 포털로 — 프리렌더 HTML 변화 0.
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { RouteKind } from '@ws/engine';
+import type { PublicRequirement, RouteKind } from '@ws/engine';
 import ReactionBar from '../reaction/ReactionBar';
 import { enhanceStatic } from '../set/enhance';
 import { mountSetReactions, type SetReactionSlot } from '../set/setReactions';
@@ -13,15 +13,17 @@ import { mountSetReactions, type SetReactionSlot } from '../set/setReactions';
 export interface StaticMainProps {
   kind: RouteKind;
   html: string | null;
+  /** ws-data requirements — set pages read priority for item_checked / item_unchecked (US-005). */
+  requirements?: readonly PublicRequirement[];
 }
 
-export default function StaticMain({ kind, html }: StaticMainProps) {
+export default function StaticMain({ kind, html, requirements }: StaticMainProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<SetReactionSlot | null>(null);
   useEffect(() => {
     const main = ref.current?.querySelector<HTMLElement>(':scope > main');
     if (!main) return undefined;
-    const off = enhanceStatic(main, kind);
+    const off = enhanceStatic(main, kind, requirements);
     const s = kind === 'SET_DETAIL' ? mountSetReactions(main) : null;
     setSlot(s);
     return () => {
@@ -29,7 +31,7 @@ export default function StaticMain({ kind, html }: StaticMainProps) {
       s?.el.remove();
       setSlot(null);
     };
-  }, [kind, html]);
+  }, [kind, html, requirements]);
   if (!html) return <main id="main" className="ws-page" data-ws-route={kind} data-ws-static="empty" />;
   // 보관한 outerHTML 은 main.ws-page 자체 — 감싸는 요소는 레이아웃에 끼지 않게 display: contents.
   return (
