@@ -41,7 +41,7 @@ export class ConsoleMailTransport implements MailTransport {
     if (isProdLike(env)) {
       throw new Error('ConsoleMailTransport: development·test 에서만 쓸 수 있어요(D19, SEC-3 L-6)');
     }
-    // eslint-disable-next-line no-console
+     
     this.log = opts.log ?? ((line) => console.info(line));
   }
 
@@ -83,7 +83,7 @@ export class ResendMailTransport implements MailTransport {
     this.#from = opts.from;
     this.#fetch = opts.fetch ?? (globalThis.fetch as unknown as FetchLike);
     this.#timeoutMs = opts.timeoutMs ?? RESEND_TIMEOUT_MS;
-    // eslint-disable-next-line no-console
+     
     this.#log = opts.log ?? ((line) => console.warn(line));
   }
 
@@ -111,6 +111,7 @@ export class ResendMailTransport implements MailTransport {
       const reason = ctrl.signal.aborted ? 'timeout' : 'network';
       this.#log(`[mail:resend] fail to=${masked} reason=${reason}`);
       // 원인 객체는 붙이지 않는다(요청 init·헤더가 딸려 올 여지 차단).
+      // eslint-disable-next-line preserve-caught-error -- 의도적으로 cause 를 붙이지 않는다(위 사유)
       throw new Error(`ResendMailTransport: ${reason}`);
     } finally {
       clearTimeout(timer);

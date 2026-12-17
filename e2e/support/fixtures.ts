@@ -22,7 +22,7 @@ export function e2eEnv(name: string): string {
 export async function installGuard(context: BrowserContext, origin: string, g: Guard): Promise<void> {
   await context.route('**/*', async (route) => {
     const url = route.request().url();
-    let same = false;
+    let same: boolean;
     try {
       same = new URL(url).origin === origin;
     } catch {

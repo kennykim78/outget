@@ -141,7 +141,7 @@ export function tombstoneVictims(users: readonly TombstoneCandidate[], tombstone
 
 /** 채널 로그(식별자 0). 테스트는 log 를 주입해 관찰한다. */
 export type PrivacyLog = (line: string) => void;
-// eslint-disable-next-line no-console
+ 
 export const stdoutLog: PrivacyLog = (line) => console.log(line);
 
 export function eraseLogLine(channel: EraseChannel): string {
