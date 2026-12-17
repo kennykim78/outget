@@ -1057,6 +1057,18 @@ function scanCode(rel, text, ctx) {
       const m = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*[`'"]((?:https?|wss?):\/\/[^`'"]*)/.exec(l);
       if (m && externalIn(m[2]).length > 0) urlConsts.set(m[1], i + 1);
     });
+    // A constant built from an external one (template head, concatenation, new URL base) is external too.
+    const derived = [
+      ...code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(?:`\$\{\s*([A-Za-z_$][\w$]*)\s*\}|([A-Za-z_$][\w$]*)\s*\+|new\s+URL\s*\([^;]*?,\s*([A-Za-z_$][\w$]*)\s*\))/g),
+    ];
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const m of derived) {
+        if (urlConsts.has(m[1]) || !urlConsts.has(m[2] ?? m[3] ?? m[4])) continue;
+        urlConsts.set(m[1], 0);
+        grew = true;
+      }
+    }
     codeL.forEach((l, i) => {
       if (!NET_CALL_RE.test(l)) return;
       const ext = (stringsByLine.get(i + 1) ?? []).flatMap(externalIn);
@@ -1067,6 +1079,28 @@ function scanCode(rel, text, ctx) {
         if (re.test(l)) add('C1-FETCH', 'FAIL', rel, i + 1, `외부 URL 상수 ${safeLabel(name)} 로 네트워크 호출`);
       }
     });
+
+    // C1-FETCH — first argument written on later lines (request options and body are not the target).
+    const lineAt = lineIndex(code);
+    for (const m of bare.matchAll(new RegExp(NET_CALL_RE.source, 'g'))) {
+      const open = m.index + m[0].length - 1;
+      let depth = 0;
+      let end = open + 1;
+      for (; end < bare.length; end++) {
+        const ch = bare[end];
+        if (ch === '(' || ch === '[' || ch === '{') depth++;
+        else if (ch === ')' || ch === ']' || ch === '}') {
+          if (depth === 0) break;
+          depth--;
+        } else if (ch === ',' && depth === 0) break;
+      }
+      const arg = code.slice(open + 1, end);
+      if (!arg.includes('\n')) continue;
+      const line = lineAt(m.index);
+      const ext = strings.filter((x) => x.start > open && x.start < end && x.line !== line).flatMap((x) => externalIn(x.text));
+      const named = [...urlConsts.keys()].find((name) => new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(arg));
+      if (ext.length > 0 || named) add('C1-FETCH', 'FAIL', rel, line, `외부 URL 네트워크 호출(여러 줄)${named ? `: 상수 ${safeLabel(named)}` : ''}`);
+    }
 
     // C1-SDK
     codeL.forEach((l, i) => {
