@@ -206,3 +206,20 @@ jobs:
       - name: Remove SSH key
         if: always()
         run: rm -f ~/.ssh/id_deploy
+
+      - name: Checkout (live check script)
+        if: ${{ success() && inputs.action == 'deploy' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Prints health, page build date and product card count per animal type of the live site (scripts/dev/live-check.mjs).
+      # Informational: the deploy is already done and externally checked above, so a failure here does not fail the run.
+      - name: Live check (print only)
+        if: ${{ success() && inputs.action == 'deploy' }}
+        continue-on-error: true
+        env:
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          set -eu
+          node scripts/dev/live-check.mjs "$SITE_ORIGIN"
