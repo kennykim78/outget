@@ -334,6 +334,7 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
             return (
               <FeedCard
                 key={`feed-${c.supplyItemId}`}
+                animalTypeId={type.id}
                 provider={c.provider}
                 supplyItemId={c.supplyItemId}
                 itemName={r.item.name}

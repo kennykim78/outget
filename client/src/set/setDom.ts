@@ -6,6 +6,7 @@
 import { COPY, feedCheckedText, formatCopy } from '@ws/copy';
 import { feedCheckedParts, feedPriceText, setPicksAt, setTotals, type ResolvedSetView, type SetItemView, type SetProductView, type SetShop, type SetTotals } from '@ws/engine';
 import { readSetup, setOwnedCheck } from '../checklist/setupStore';
+import { trackMerchantClick } from '../events/merchantClick';
 import { wsSessionStorage, wsStorage, type WsStorage } from '../lib/storage';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -360,6 +361,9 @@ export function enhanceSetBuy(main: HTMLElement, o: EnhanceOptions = {}): () => 
     }
     const a = t.closest('a.ws-buy-open');
     if (!a || !opener.contains(a)) return;
+    // US-012: 열리는 링크(= 지금 열 품목 next) 1클릭 1건 — 수정 키 클릭도 브라우저가 연다. 모두 연 뒤(비활성)는 0.
+    const shop = a.getAttribute('data-ws-shop');
+    if (next !== null && a.getAttribute('aria-disabled') !== 'true' && a.hasAttribute('href') && shop) trackMerchantClick(typeId, next, shop);
     // 수정 키·가운데 단추는 브라우저 기본 동작(진행 변화 0).
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();

@@ -71,6 +71,8 @@ export default function FeedSection({ page, type, requirement }: { page: WsPageD
         {b.rows.map((row) => (
           <FeedRow
             key={row.url}
+            animalTypeId={type.id}
+            supplyItemId={r.supplyItemId}
             provider={row.provider}
             title={row.title}
             url={row.url}
