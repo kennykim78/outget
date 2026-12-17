@@ -40,10 +40,10 @@ export interface Crumb {
  *     틀엔 ws-photo 클래스를 붙이지 않는다(빈 자리 세는 시험과 분리).
  *   client ui/PhotoTile.tsx 와 같은 마크업(다음 라운드 단계 5에서 맞춘다 — T14 패리티).
  */
-export function photoTile(photo: PublicPhoto | undefined, slotClass: string): string {
+export function photoTile(photo: PublicPhoto | undefined, slotClass: string, first = false): string {
   if (!photo) return `<span class="ws-photo ${a(slotClass)}" aria-hidden="true"></span>`;
   const img = (cls: string) =>
-    `<img class="${a(cls)}" src="${a(photo.asset)}" alt="" loading="lazy" decoding="async" data-ws-photo="${a(photo.photoId)}">`;
+    `<img class="${a(cls)}" src="${a(photo.asset)}" alt="" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" data-ws-photo="${a(photo.photoId)}">`;
   if (photo.aiGenerated !== true) return img(`ws-photo ${slotClass}`);
   return `<span class="ws-photo-frame ${a(slotClass)}">${img('ws-photo')}</span>`;
 }
