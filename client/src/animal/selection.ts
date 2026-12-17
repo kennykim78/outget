@@ -50,7 +50,6 @@ function subscribe(l: () => void): () => void {
 }
 
 function devWarn(msg: string): void {
-  // eslint-disable-next-line no-console
   if (import.meta.env.DEV) console.warn(msg);
 }
 

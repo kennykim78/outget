@@ -54,7 +54,7 @@ export default function StartCards({ page, selected, onIntent }: StartCardsProps
               href={selected ? intentHref(x, selected, page) : PICK_PATH}
               onClick={selected ? undefined : pickLinkClick(() => onIntent(x))}
             >
-              <PhotoTile photo={scenes?.[STARTER_SCENE[x]]} className="ws-starter-photo" />
+              <PhotoTile photo={scenes?.[STARTER_SCENE[x]]} className="ws-starter-photo" first={x === acts[0]} />
               <span className="ws-starter-head">
                 <span className="ws-t-cta ws-starter-title">{c.title}</span>
                 <span className="ws-starter-go">

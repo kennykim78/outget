@@ -11,10 +11,10 @@ import { privacyPlaceholderCheck, resolveClientDist } from './config/env.js';
 //   기동 거부(exit 1), WS_ALLOW_PRIVACY_PLACEHOLDER=1 만 경고로 허용. 묘비 재적용·retention 등 기존 기동 순서보다 앞.
 {
   const privacy = privacyPlaceholderCheck(process.env, resolveClientDist(process.env));
-  // eslint-disable-next-line no-console
+   
   for (const w of privacy.warnings) console.warn(`[withsmall] env 경고: ${w}`);
   if (privacy.problems.length > 0) {
-    // eslint-disable-next-line no-console
+     
     for (const p of privacy.problems) console.error(`[withsmall] 기동 거부: ${p}`);
     process.exit(1);
   }
@@ -43,7 +43,7 @@ const repos = {
 //   백업 복원으로 되살아난(묘비 시각 이전 생성) User 를 다시 지운다 — 전체 백업 복원으로 DB 묘비가 사라져도 파일 묘비로.
 //   파일 손상 줄은 건너뛰고 오류 이름만 로그(기동 계속), 파일을 못 읽으면 기동 실패. 로그는 건수만.
 const reapplied = await repos.erasure.reapplyTombstones();
-// eslint-disable-next-line no-console
+ 
 console.log(`[privacy] tombstone reapply users=${reapplied}`);
 
 const { knownTypeIds, knownTargetIds } = await loadKnownIds(prisma);
@@ -53,7 +53,7 @@ const { knownTypeIds, knownTargetIds } = await loadKnownIds(prisma);
 const app = createApp(repos, { knownTypeIds, knownTargetIds });
 
 const server = app.listen(PORT, () => {
-  // eslint-disable-next-line no-console
+   
   console.log(`[withsmall] server listening on :${PORT} (SQLite/Prisma)`);
 });
 
@@ -65,7 +65,7 @@ const retention = startRetentionSchedule(() =>
 
 // 우아한 종료 — 정리 타이머 정지, HTTP 서버 닫고 Prisma 연결 해제.
 async function shutdown(signal: string): Promise<void> {
-  // eslint-disable-next-line no-console
+   
   console.log(`[withsmall] ${signal} 수신 — 종료 중...`);
   retention.stop();
   server.close(async () => {

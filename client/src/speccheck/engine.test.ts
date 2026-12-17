@@ -1,7 +1,7 @@
 // speccheck/engine — loadEngine(catalogUrl): 정확 패턴 + 동일 출처만, v===1, createCatalog/createEngine 메모이즈.
 //   합성 카탈로그(테스트 전용, 노출 시드 아님)로 specCheck 직렬화 왕복 결과가 서버 엔진 직접 호출과 같은지 본다.
 import { createCatalog, createEngine, type CatalogInput } from '@ws/engine';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { CatalogLoadError, clearEngineCacheForTest, isCatalogUrl, loadEngine } from './engine';
 
 const ORIGIN = 'https://withsmall.example';
@@ -81,7 +81,7 @@ function okResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 }
 
-let fetchMock: ReturnType<typeof vi.fn>;
+let fetchMock: Mock<typeof fetch>;
 beforeEach(() => {
   clearEngineCacheForTest();
   fetchMock = vi.fn(async () => okResponse(CATALOG));

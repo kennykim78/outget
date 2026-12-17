@@ -6,7 +6,7 @@ import ProductOffer from './ProductOffer';
 
 const base: PublicOffer = { shop: 'ALIEXPRESS', url: 'https://ko.aliexpress.com/item/1.html', affiliate: false, priceKrw: 12000, checkedOn: '2026-12-01', stale: false };
 const AFF = 'https://s.click.aliexpress.com/e/_AbCd1234';
-const draw = (o: Partial<PublicOffer>) => render(<ProductOffer offer={{ ...base, ...o }} />).container;
+const draw = (o: Partial<PublicOffer>) => render(<ProductOffer offer={{ ...base, ...o }} animalTypeId="hamster-golden" supplyItemId="cage" />).container;
 
 describe('ProductOffer', () => {
   it('일반 주소: 버튼·가격·「최종 결제액」, 고지 0', () => {

@@ -80,8 +80,21 @@ function termStrip(b, text) {
   return text.replace(new RegExp(b.re.source, 'gu'), ' ').replace(ciOf(b), (m) => (qualifies(m) ? ' ' : m));
 }
 
+// The output scan lints the same strings over and over (~264k calls, ~10k distinct): remember results per word list.
+//   lintText is pure, so a hit returns exactly what a fresh run would. Callers get their own copy.
+const memo = new WeakMap(); // bw -> Map<text, hits>
+
 /** lint.ts lintText 와 같은 판정. @returns {{rule:'L01'|'L02'|'L06', term:string}[]} */
 export function lintText(text, bw) {
+  let seen = memo.get(bw);
+  if (!seen) memo.set(bw, (seen = new Map()));
+  const key = String(text);
+  let hits = seen.get(key);
+  if (!hits) seen.set(key, (hits = judge(key, bw)));
+  return hits.map((h) => ({ ...h }));
+}
+
+function judge(text, bw) {
   const hits = [];
   const spaced = normalizeLintText(text, 'spaced');
   const stripped = normalizeLintText(text, 'stripped');

@@ -1,4 +1,4 @@
-// 이벤트 저장소(PRD US-018) — 쓰기 전용(append). 읽기·집계는 운영자 지표(US-018 GET /api/admin/metrics) 단계에서.
+// 이벤트 저장소(PRD US-018) — 적재(append)와 운영자 지표(US-018 GET /api/admin/metrics)용 최소 읽기.
 //   행 필드는 EventLog 와 1:1 — IP·UA·헤더·좌표 없음(불변식 8, schema.guard 단언).
 
 export interface EventRow {
@@ -14,11 +14,15 @@ export interface EventRow {
   receivedDate: string;
 }
 
+export type MetricRow = Pick<EventRow, 'name' | 'ts' | 'sessionKey'>;
+
 export interface EventRepository {
   /** 배치 적재, 적재 행 수 반환. */
   append(rows: EventRow[]): Promise<number>;
   /** 그 수신 일자(서울)에 저장된 행 수 — 일일 상한 카운터 복원용(기동 뒤·날짜 바뀔 때 1회, 264). */
   countOnDate(receivedDate: string): Promise<number>;
+  /** 수신 일자가 from 이후(포함)인 행 — 지표 집계에 필요한 세 필드만. */
+  listSince(from: string): Promise<MetricRow[]>;
 }
 
 export class InMemoryEventRepository implements EventRepository {
@@ -31,6 +35,10 @@ export class InMemoryEventRepository implements EventRepository {
 
   async countOnDate(receivedDate: string): Promise<number> {
     return this.rows.filter((r) => r.receivedDate === receivedDate).length;
+  }
+
+  async listSince(from: string): Promise<MetricRow[]> {
+    return this.rows.filter((r) => r.receivedDate >= from).map(({ name, ts, sessionKey }) => ({ name, ts, sessionKey }));
   }
 
   /** 테스트·dev 확인용 사본. */

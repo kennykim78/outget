@@ -28,7 +28,7 @@ export type DailyCapHitLog = (date: string, limit: number) => void;
 /** 기본 알림 줄: `[cap] <이름> daily cap reached date=YYYY-MM-DD limit=N`(stdout → journald 7일). */
 export function capHitLogger(
   name: string,
-  // eslint-disable-next-line no-console
+   
   out: (line: string) => void = (l) => console.log(l),
 ): DailyCapHitLog {
   return (date, limit) => out(`[cap] ${name} daily cap reached date=${date} limit=${limit}`);

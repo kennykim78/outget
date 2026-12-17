@@ -114,6 +114,7 @@ export default function HomeFeedGrid({
         {entries.slice(0, limit).map(({ group, row }) => (
           <CatalogCard
             key={`${group.requirement.supplyItemId} ${row.url}`}
+            animalTypeId={group.requirement.animalTypeId}
             row={row}
             itemId={group.requirement.supplyItemId}
             fallback={group.requirement.photo}

@@ -2555,6 +2555,12 @@ test('normalize: spaced/stripped 절차와 판정', async () => {
   assert.deepEqual(lintText(j('가', KO.purchase[0], ' ', KO.purchase[1], '장'), bw).map((h) => h.rule), ['L06']);
   assert.deepEqual(lintText(j(KO.safeStem, '·세척'), bw).map((h) => h.rule), ['L02']);
   assert.deepEqual(lintText('깨끗', bw), []);
+  // memo: same text twice gives equal results, and editing a returned list does not change later ones
+  const first = lintText(KO.safe, bw);
+  const expected = structuredClone(first);
+  first[0].term = 'x';
+  first.push({});
+  assert.deepEqual(lintText(KO.safe, bw), expected);
 });
 
 test('실트리 소스 파일이 존재하면 테스트 픽스처와 무관하게 읽힌다(스모크)', () => {

@@ -8,7 +8,11 @@ import { setTotals, type SetTotals } from '@ws/engine';
 import { boot } from '../app/boot';
 import { applyOwnedCheck, readSetup } from '../checklist/setupStore';
 import { createStorage } from '../lib/storage';
+import { withoutSetReactions } from '../test/setReactionsSlot';
+import { setTrackerForTest, type Tracker } from '../events/track';
+import { enhanceStatic } from './enhance';
 import { applyDemotion, enhanceSetBuy, enhanceSetDetail, readSetItems, summaryHtml } from './setDom';
+import { trackMerchantClicks } from './setEvents';
 
 interface PageLite {
   route: { path: string; kind: string };
@@ -156,7 +160,8 @@ describe('S9 프리렌더 ↔ 하이드레이션(세트 상세·구매 목록) �
     });
     const mains = document.querySelectorAll('main');
     expect(mains).toHaveLength(1);
-    expect(mains[0]!.outerHTML).toBe(before);
+    // US-015: 반응 슬롯(세트 상세만, 마운트 후 추가) 하나만 빼고 바이트 비교.
+    expect(withoutSetReactions(mains[0]!).outerHTML).toBe(before);
   });
 });
 
@@ -428,5 +433,80 @@ describe('K9 운영자 가격 표시 — 신선·만료·없음 혼합', () => {
     expect(main.querySelector('[data-ws-total]')).toBeNull();
     expect(main.querySelector('.ws-set-unknown')).toBeNull();
     expect(main.querySelector('.ws-set-price')).toBeNull();
+  });
+});
+
+describe('US-006 · US-012 정적 세트 페이지 이벤트(계약 그대로, 프리렌더 HTML 변화 0)', () => {
+  const calls: Array<[string, Record<string, unknown>]> = [];
+  const named = (n: string) => calls.filter(([x]) => x === n).map(([, p]) => p);
+  const prevent = (e: Event): void => e.preventDefault();
+  const click = (el: Element, init: MouseEventInit = {}): void => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }));
+  };
+  beforeEach(() => {
+    calls.length = 0;
+    const fake: Tracker = { track: (n, p) => void calls.push([n, p]), flush: () => undefined, dispose: () => undefined };
+    setTrackerForTest(fake);
+    document.addEventListener('click', prevent);
+  });
+  afterEach(() => {
+    document.removeEventListener('click', prevent);
+    setTrackerForTest(null);
+  });
+
+  it('세트 상세: 페이지 열 때 bundle_viewed 1건(main 의 동물 id·tier), 구매 목록·리스트는 0', () => {
+    const main = load(pageOf(picked, detailPath()));
+    const tier = main.getAttribute('data-ws-tier');
+    expect(tier).toBe('BALANCED');
+    const off = enhanceStatic(main, 'SET_DETAIL');
+    expect(named('bundle_viewed')).toEqual([{ animalTypeId: DW, tier }]);
+    off?.();
+    for (const [path, kind] of [
+      [buyPath(), 'SET_BUY'],
+      [`/${slug}/list/${itemIds[0]}`, 'ITEM_LIST'],
+    ] as const) {
+      enhanceStatic(load(pageOf(picked, path)), kind)?.();
+    }
+    expect(named('bundle_viewed')).toHaveLength(1);
+  });
+
+  it('세트 상세: 몰 버튼 클릭 = 그 행 품목 id + 판매처, 내부 링크 클릭 = 0, 해제 후 0', () => {
+    const main = load(pageOf(picked, detailPath()));
+    const off = enhanceStatic(main, 'SET_DETAIL')!;
+    const row = main.querySelector(`li.ws-set-row[data-ws-set-item="${itemIds[1]}"]`)!;
+    click(row.querySelector('a.ws-set-go[data-ws-shop]')!);
+    expect(named('external_product_clicked')).toEqual([{ animalTypeId: DW, supplyItemId: itemIds[1], merchant: 'COUPANG' }]);
+    for (const a of main.querySelectorAll('a:not([data-ws-shop])')) click(a);
+    expect(named('external_product_clicked')).toHaveLength(1);
+    off();
+    click(row.querySelector('a.ws-set-go[data-ws-shop]')!);
+    expect(named('external_product_clicked')).toHaveLength(1);
+  });
+
+  it('리스트: 몰 버튼 클릭 = 그 품목 id', () => {
+    const main = load(pageOf(picked, `/${slug}/list/${itemIds[0]}`));
+    const go = main.querySelector('li[data-ws-set-item] a[data-ws-shop]');
+    expect(go).not.toBeNull();
+    const off = enhanceStatic(main, 'ITEM_LIST')!;
+    click(go!);
+    expect(named('external_product_clicked')).toEqual([{ animalTypeId: DW, supplyItemId: itemIds[0], merchant: 'COUPANG' }]);
+    off();
+  });
+
+  it('구매 목록: 행 몰 버튼 = 그 행 품목, 「다음 상품 열기」 = 지금 열 품목(1클릭 1건), 모두 연 뒤 0', () => {
+    const main = load(pageOf(picked, buyPath()));
+    const open = vi.fn();
+    const off = enhanceSetBuy(main, { ...store(), open });
+    const offClicks = trackMerchantClicks(main);
+    click(main.querySelector(`li.ws-set-row[data-ws-set-item="${itemIds[2]}"] a.ws-set-go`)!);
+    expect(named('external_product_clicked')).toEqual([{ animalTypeId: DW, supplyItemId: itemIds[2], merchant: 'COUPANG' }]);
+    const opener = (): HTMLAnchorElement => main.querySelector<HTMLAnchorElement>('[data-ws-buy-opener] a.ws-buy-open')!;
+    for (let i = 0; i < 3; i++) click(opener());
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(named('external_product_clicked').slice(1)).toEqual(itemIds.map((id) => ({ animalTypeId: DW, supplyItemId: id, merchant: 'COUPANG' })));
+    click(opener()); // 모두 열었어요(aria-disabled) — 이동 없음
+    expect(named('external_product_clicked')).toHaveLength(4);
+    offClicks();
+    off();
   });
 });

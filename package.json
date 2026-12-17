@@ -24,10 +24,13 @@
     "seed:validate": "npm run seed:validate --workspace server",
     "e2e": "playwright test",
     "typecheck:e2e": "tsc -p e2e/tsconfig.json",
-    "lint:e2e": "eslint --no-eslintrc -c e2e/.eslintrc.cjs --ext .ts,.mts --max-warnings 0 e2e playwright.config.ts"
+    "lint:e2e": "eslint -c e2e/eslint.config.mjs --max-warnings 0 e2e playwright.config.ts"
+  },
+  "overrides": {
+    "glob": "^14.0.9"
   },
   "engines": {
-    "node": ">=20 <23"
+    "node": ">=22.12 <25"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2"

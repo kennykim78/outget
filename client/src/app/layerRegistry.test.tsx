@@ -30,7 +30,8 @@ describe('layerRegistry', () => {
   it.each(['L1', 'L2', 'L5', 'L8'] as const)('%s: 빈 데이터에서도 렌더 안전', async (k) => {
     host();
     act(() => layerStore.open(k));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    // first open loads the layer chunk; 1s default is short on a loaded CI runner
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it.each(['L4', 'L7'] as const)('%s: ws-data 에 대상이 없으면 레이어를 닫는다', async (k) => {

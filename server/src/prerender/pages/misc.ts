@@ -163,7 +163,7 @@ function homeStarters(types: WsPageData['data']['types']): string[] {
     return [
       `<li class="ws-starter-item"><a class="ws-starter" data-ws-action="start-card" data-ws-intent="${x}" href="${PICK_PATH}">`,
       // 사진 자리 — 사용 가능 사진이 없으면 지금 그대로 빈 블록(photoTile, 359 단계 4).
-      photoTile(scenes?.[STARTER_SCENE[x]], 'ws-starter-photo'),
+      photoTile(scenes?.[STARTER_SCENE[x]], 'ws-starter-photo', x === acts[0]), // 첫 카드 = 모바일 LCP
       `<span class="ws-starter-head"><span class="ws-t-cta ws-starter-title">${h(c.title)}</span><span class="ws-starter-go">${PICK_BAR_ARROW}</span></span>`,
       `<span class="ws-t-meta ws-muted ws-starter-sub">${h(c.sub)}</span>`,
       '</a></li>',
