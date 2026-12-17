@@ -326,6 +326,10 @@ function negotiate(req: Request, res: Response, file: string, cache: Map<string,
 }
 const s16 = (n: number): string => n.toString(16);
 
+// Vite 해시 자산(assets 바로 아래 `이름-8자.js|css|woff2`)은 내용이 바뀌면 이름이 바뀐다 → send 의 1년 immutable.
+const HASHED_ASSET = /^\/assets\/[^/\\]+-[A-Za-z0-9_-]{8}\.(?:js|css|woff2)$/;
+const HASHED_CACHE = { maxAge: '1y', immutable: true } as const;
+
 /** 협상해 보내고, 사본 전송이 시작 전에 실패하면 인코딩 헤더를 걷고 fallback(원본 경로). */
 function sendNegotiated(req: Request, res: Response, file: string, cache: Map<string, VariantCheck>, fallback: () => void): void {
   const target = negotiate(req, res, file, cache);
@@ -333,7 +337,7 @@ function sendNegotiated(req: Request, res: Response, file: string, cache: Map<st
     fallback();
     return;
   }
-  res.sendFile(target, (err) => {
+  res.sendFile(target, HASHED_ASSET.test(req.path) ? HASHED_CACHE : {}, (err) => {
     if (!err) return;
     if (res.headersSent) {
       res.destroy();
@@ -476,20 +480,13 @@ export function mountSpa(app: Express, opts: MountSpaOptions = {}): void {
     }
     sendNegotiated(req, res, abs, variants, () => next());
   };
-  // Vite 해시 자산(assets 바로 아래 `이름-8자.js|css|woff2`)은 내용이 바뀌면 이름이 바뀐다 → 1년 immutable.
-  //   있는 파일만(404 가 1년 캐시되지 않게). 뒤의 사전 압축·express.static 은 미리 정한 Cache-Control 을 유지한다.
-  app.use((req, res, next) => {
-    if (/^\/assets\/[^/\\]+-[A-Za-z0-9_-]{8}\.(?:js|css|woff2)$/.test(req.path)) {
-      const abs = containedFile(clientDist, req.path.slice(1));
-      if (abs && isRegularFile(abs)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    }
-    next();
-  });
   app.use(precompressedStatic);
 
   // 정적 자산 서빙. index:false → 디렉터리 요청에 자동 index.html 응답 금지, redirect:false → 디렉터리 301 금지
   //   (아래 핸들러가 CSP 와 함께 처리). '..' 등은 send 가 거부 → fallthrough 로 아래에서 404.
-  app.use(express.static(clientDist, { index: false, redirect: false }));
+  const plainStatic = express.static(clientDist, { index: false, redirect: false });
+  const hashedStatic = express.static(clientDist, { index: false, redirect: false, ...HASHED_CACHE });
+  app.use((req, res, next) => (HASHED_ASSET.test(req.path) ? hashedStatic : plainStatic)(req, res, next));
 
   if (manifest) {
     // 프리렌더 모드(D16): manifest 라우트 → 파일, /save → 셸, 그 외 404.html(404).
