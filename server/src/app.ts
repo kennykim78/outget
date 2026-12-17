@@ -13,6 +13,7 @@ import { makeCors, parseAllowedOrigins } from './middleware/cors.js';
 import { makeAppLimiters, makeLimiter } from './middleware/rate-limit.js';
 import { assertJwtSecrets, parseTrustProxy } from './config/env.js';
 import { makeEventsRoutes } from './analytics/events.routes.js';
+import { makeMetricsHandler } from './analytics/metrics.js';
 import { resolveSaveConfig, type SaveConfig } from './save/config.js';
 import { createMagicRouter } from './save/magic.routes.js';
 import { createSaveRouter, SAVE_ERASE_LIMIT } from './save/save.routes.js';
@@ -212,6 +213,9 @@ export function createApp(repos: Repos = makeInMemoryRepos(), opts: CreateAppOpt
   app.get('/admin/ping', requireAuth, requireRole('OPERATOR'), (_req, res) => {
     res.status(200).json({ ok: true });
   });
+
+  // 운영자 지표(US-018) — 집계 수치만.
+  app.get('/api/admin/metrics', requireAuth, requireRole('OPERATOR'), makeMetricsHandler(repos.event, capNow));
 
   // 프로덕션 동일 오리진 배포: 모든 라우터 뒤·errorHandler 직전에 SPA 정적 서빙 마운트.
   //   /api·/auth·/health 는 위에서 라우팅되어 SPA fallback 에 도달하지 않는다.
