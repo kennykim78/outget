@@ -394,7 +394,7 @@ export function fixtureNeedles(root) {
   if (!existsSync(abs)) return [];
   let doc;
   try {
-    doc = JSON.parse(stripBom(readFileSync(abs, 'utf8')));
+    doc = JSON.parse(stripBom(readText(abs)));
   } catch {
     return [];
   }
@@ -413,7 +413,7 @@ export function checkFixtureOut({ root, dist, m, all, add }) {
   const needles = fixtureNeedles(root);
   if (needles.length === 0) return;
   for (const abs of all.filter((f) => OUT_TEXT_EXT.test(f))) {
-    const text = readFileSync(abs, 'utf8');
+    const text = readText(abs);
     const hit = needles.find((n) => text.includes(n) || text.includes(n.replace(/[&<>"']/g, (c) => HTML_ESC[c])));
     if (hit !== undefined) add('C10-FIXTURE', 'FAIL', relPosix(root, abs), null, `데모 픽스처 피드 행(${L(hit.slice(0, 40))})이 산출물에 있다 — 픽스처는 WS_DEMO_FIXTURE=1 비운영 빌드 전용`);
   }
@@ -550,14 +550,14 @@ function checkPrivacyOff({ root, dist, m, routes, routeFiles, all, add }) {
   }
   // ⑥
   for (const f of all.filter((x) => x.endsWith('.html') && routeFiles.has(resolve(x)))) {
-    const html = readFileSync(f, 'utf8');
+    const html = readText(f);
     if (tags(html).some((t) => t.name === 'a' && typeof t.attrs.href === 'string' && t.attrs.href.trim() === '/privacy')) {
       add('C9-PRIVACY', 'FAIL', relPosix(root, f), null, 'privacyPage:false 인데 처리방침 링크(href="/privacy")가 있다(없는 페이지로 가는 링크)');
     }
   }
   // ⑦
   for (const f of all.filter((x) => OUT_TEXT_EXT.test(x))) {
-    const text = readFileSync(f, 'utf8');
+    const text = readText(f);
     const at = text.indexOf(KENNY_NEEDLE);
     if (at >= 0) add('C9-PRIVACY', 'FAIL', relPosix(root, f), lineIndex(text)(at), `privacyPage:false 인데 Kenny 미정 자리표시 ${KENNY_NEEDLE}…}} 가 산출물에 있다`);
   }
@@ -580,7 +580,7 @@ function checkPrivacy({ root, dist, m, routes, routeFiles, all, add }) {
 
   // ② 모든 라우트 페이지에 /privacy 링크
   for (const f of all.filter((x) => x.endsWith('.html') && routeFiles.has(resolve(x)))) {
-    const html = readFileSync(f, 'utf8');
+    const html = readText(f);
     const ok = tags(html).some((t) => t.name === 'a' && typeof t.attrs.href === 'string' && t.attrs.href.trim() === '/privacy');
     if (!ok) add('C9-PRIVACY', 'FAIL', relPosix(root, f), null, '처리방침 링크(href="/privacy") 없음');
   }
@@ -589,7 +589,7 @@ function checkPrivacy({ root, dist, m, routes, routeFiles, all, add }) {
   //   공개 차단은 운영 기동 검사(server/src/config/env.ts privacyPlaceholderProblem — docker-entrypoint 의 env 검사 단계)가 맡는다.
   const dev = isObj(m) && m.mode === 'development';
   for (const f of all.filter((x) => OUT_TEXT_EXT.test(x))) {
-    const text = readFileSync(f, 'utf8');
+    const text = readText(f);
     const at = text.indexOf(KENNY_NEEDLE);
     if (at < 0) continue;
     const keys = [...new Set([...text.matchAll(/\{\{KENNY:([A-Za-z0-9]*)\}\}/g)].map((x) => x[1]))].join(', ');
@@ -604,8 +604,8 @@ function checkPrivacy({ root, dist, m, routes, routeFiles, all, add }) {
     add('C9-PRIVACY', 'FAIL', PRIVACY_POLICY_FILE, null, '보존 기간 단일 출처(policy.ts) 없음 — /privacy 기간 숫자를 대조할 수 없다');
     return;
   }
-  const consts = parsePolicyConstants(stripBom(readFileSync(policyAbs, 'utf8')));
-  const html = readFileSync(abs, 'utf8');
+  const consts = parsePolicyConstants(stripBom(readText(policyAbs)));
+  const html = readText(abs);
   const lineOf = lineIndex(html);
   const re = /<span\b[^>]*\bdata-ws-policy="([^"]*)"[^>]*>([^<]*)<\/span>/g;
   const seen = new Set();
@@ -672,7 +672,7 @@ function checkTips({ root, dist, routes, all, ex, add, seed }) {
   }
   for (const abs of all.filter((f) => f.endsWith('.html'))) {
     const rel = relPosix(root, abs);
-    const html = readFileSync(abs, 'utf8');
+    const html = readText(abs);
     const lineOf = lineIndex(html);
     const route = tipsFiles.get(resolve(abs));
     for (const t of tags(html)) {
@@ -806,7 +806,7 @@ function checkGeneralInfo({ root, dist, routes, ex, seed, add }) {
       want = hasGi ? 1 : 0;
     }
     if (!existsSync(abs)) continue; // 파일 없음은 C3-OUT-ROUTE 가 FAIL
-    const n = generalInfoNoticeCount(readFileSync(abs, 'utf8'));
+    const n = generalInfoNoticeCount(readText(abs));
     if (n !== want) {
       add('C9-GENERAL', 'FAIL', relPosix(root, abs), null, `${L(r.typeId)} 라우트 ${L(r.path)}: 일반 참고 정보 고지 ${n}회(기대 ${want}회)`);
     }
@@ -879,7 +879,7 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
     const abs = join(dist, r.file);
     if (!existsSync(abs)) continue; // 파일 없음은 C3-OUT-ROUTE
     const rel = relPosix(root, abs);
-    const html = readFileSync(abs, 'utf8');
+    const html = readText(abs);
     const lineOf = lineIndex(html);
     const homeLike = HOME_LIKE.has(r.kind);
     const rTypes = routeTypes(r);
@@ -1175,7 +1175,7 @@ function feedVariantRoutes({ root, dist, routes, all, add }) {
   if (existsSync(fmPath)) {
     let fm = null;
     try {
-      fm = JSON.parse(stripBom(readFileSync(fmPath, 'utf8')));
+      fm = JSON.parse(stripBom(readText(fmPath)));
     } catch {
       // 파싱 실패는 C11-FEED-OUT(rules-affiliate scanAffiliateOutputs)이 FAIL — 디스크 변형 파일은 그대로 본다.
     }
@@ -1211,14 +1211,26 @@ function feedVariantRoutes({ root, dist, routes, all, add }) {
   return out;
 }
 
-export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, seed }) {
+// scanOutputs 한 번 동안만 쓰는 읽기 캐시 — 같은 산출물 파일을 규칙마다 다시 읽던 비용 제거(스캔 중 dist 는 바뀌지 않는다).
+let readCache = null;
+function readText(abs) {
+  if (readCache === null) return readFileSync(abs, 'utf8');
+  let t = readCache.get(abs);
+  if (t === undefined) {
+    t = readFileSync(abs, 'utf8');
+    readCache.set(abs, t);
+  }
+  return t;
+}
+
+function scanOutputsImpl({ root, dist, ex, digest, bw, add, requireOutput, seed }) {
   const manPath = join(dist, 'prerender-manifest.json');
   if (!existsSync(manPath)) {
     if (requireOutput) add('C0-OUTPUT', 'FAIL', relPosix(root, manPath), null, 'NOT RUN — prerender-manifest.json 없음(--require-output)');
     return 'NOT RUN';
   }
   let m;
-  const manText = stripBom(readFileSync(manPath, 'utf8'));
+  const manText = stripBom(readText(manPath));
   try {
     m = JSON.parse(manText);
   } catch {
@@ -1236,7 +1248,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
   // sitemap ⊆ manifest indexable
   const smPath = join(dist, 'sitemap.xml');
   if (existsSync(smPath)) {
-    const sm = readFileSync(smPath, 'utf8');
+    const sm = readText(smPath);
     const re = /<loc>\s*([^<]+?)\s*<\/loc>/g;
     let mm;
     while ((mm = re.exec(sm)) !== null) {
@@ -1252,7 +1264,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
 
   // robots: 사이트 비공개면 Disallow: /
   const rbPath = join(dist, 'robots.txt');
-  const robots = existsSync(rbPath) ? readFileSync(rbPath, 'utf8') : null;
+  const robots = existsSync(rbPath) ? readText(rbPath) : null;
   if (m.indexable !== true) {
     if (robots === null || !/^\s*Disallow:\s*\/\s*$/im.test(robots)) add('C8-OUT-SAFE', 'FAIL', 'robots.txt', null, 'manifest.indexable≠true 인데 robots 에 "Disallow: /" 없음');
   }
@@ -1267,7 +1279,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
   const creditsRoute = routes.find((r) => r.kind === 'CREDITS' && typeof r.file === 'string');
   const creditsAbs = creditsRoute ? join(dist, creditsRoute.file) : null;
   if (needCredits && creditsAbs && existsSync(creditsAbs)) {
-    const html = readFileSync(creditsAbs, 'utf8');
+    const html = readText(creditsAbs);
     const rel = relPosix(root, creditsAbs);
     for (const id of ex.ccByPhotos) {
       const at = html.indexOf(`data-ws-id="photos#${id}"`);
@@ -1294,7 +1306,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
   checkPhotoSpecies({ root, dist, routes: pageRoutes, ex, add, seed });
   for (const abs of all.filter((f) => f.endsWith('.html'))) {
     const rel = relPosix(root, abs);
-    const html = readFileSync(abs, 'utf8');
+    const html = readText(abs);
     const lineOf = lineIndex(html);
 
     // C8 — script
@@ -1401,7 +1413,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
     const ids = new Set([m?.[1]]);
     let d;
     try {
-      d = JSON.parse(stripBom(readFileSync(abs, 'utf8')));
+      d = JSON.parse(stripBom(readText(abs)));
       if (isObj(d) && d.supplyItemId !== undefined) ids.add(d.supplyItemId);
     } catch {
       // 파싱 실패는 C11-FEED-OUT(rules-affiliate checkFeedJsonOut)이 FAIL — 여기선 경로 품목만 본다.
@@ -1433,7 +1445,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
     const rel = relPosix(root, abs);
     let c;
     try {
-      c = JSON.parse(stripBom(readFileSync(abs, 'utf8')));
+      c = JSON.parse(stripBom(readText(abs)));
     } catch {
       add('C3-OUT-ID', 'FAIL', rel, null, 'JSON 파싱 실패');
       continue;
@@ -1450,7 +1462,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
   const needles = hiddenTaxonNeedles(seed, ex);
   if (needles.length > 0) {
     for (const abs of all.filter((f) => OUT_TEXT_EXT.test(f))) {
-      const text = readFileSync(abs, 'utf8');
+      const text = readText(abs);
       const seen = new Set();
       for (const n of needles) {
         const key = `${n.taxonId}|${n.what}`;
@@ -1465,7 +1477,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
   const srcNeedles = hiddenSourceNeedles(seed, ex);
   if (srcNeedles.length > 0) {
     for (const abs of all.filter((f) => OUT_TEXT_EXT.test(f))) {
-      const text = readFileSync(abs, 'utf8');
+      const text = readText(abs);
       const seen = new Set();
       for (const n of srcNeedles) {
         if (seen.has(n.raw) || !text.includes(n.v)) continue;
@@ -1477,7 +1489,7 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
 
   // C3-OUT-REVIEWMETA(보안 79 H-1, Kenny 2026-10-25) — 검수 방식(reviewBasis)·서명 매니페스트 메타는 시드 전용, 산출물 0(불변식 7).
   for (const abs of all.filter((f) => OUT_TEXT_EXT.test(f))) {
-    const text = readFileSync(abs, 'utf8');
+    const text = readText(abs);
     for (const n of REVIEW_META_NEEDLES) {
       if (!text.includes(n)) continue;
       add('C3-OUT-REVIEWMETA', 'FAIL', relPosix(root, abs), lineIndex(text)(text.indexOf(n)), `검수 방식·서명 메타 "${n}" 가 산출물에(시드 전용)`);
@@ -1512,4 +1524,13 @@ export function scanOutputs({ root, dist, ex, digest, bw, add, requireOutput, se
     if (!same) add('C8-OUT-SAFE', 'FAIL', rel, null, '압축 사본 ≠ 원본 — node scripts/precompress.mjs 재실행');
   }
   return 'RUN';
+}
+
+export function scanOutputs(args) {
+  readCache = new Map();
+  try {
+    return scanOutputsImpl(args);
+  } finally {
+    readCache = null;
+  }
 }
