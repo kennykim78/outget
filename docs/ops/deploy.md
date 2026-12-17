@@ -5,6 +5,8 @@
 
 ## 1. 배포
 
+**main 머지만으로는 배포되지 않는다.** 머지 뒤 `gh workflow run deploy.yml --ref main -f action=deploy` 를 직접 돌리고, 끝나면 `node scripts/dev/live-check.mjs` 로 health·홈 빌드 시각·종별 상품 카드 수를 확인한다.
+
 동일 오리진 단일 컨테이너. 기동 순서(`docker-entrypoint.sh`):
 
 1. 환경 변수 검사(`node dist/config/env.js`) — 누락·무효면 이름만 출력하고 중단. 시크릿 값은 출력하지 않는다.
