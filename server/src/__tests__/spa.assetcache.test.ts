@@ -9,7 +9,7 @@ import { mountSpa } from '../middleware/spa.js';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ws-assetcache-'));
 mkdirSync(path.join(dir, 'assets', 'photos'), { recursive: true });
-for (const f of ['index.html', 'assets/index-DXr5Nk_u.js', 'assets/plain.js', 'assets/photos/hero-portrait.jpg', 'assets/hero-portrait.jpg']) {
+for (const f of ['index.html', 'assets/index-DXr5Nk_u.js', 'assets/plain.js', 'assets/photos/hero-portrait.jpg', 'assets/hero-portrait.jpg', 'sw.js', 'workbox-27fa234e.js']) {
   writeFileSync(path.join(dir, f), 'x');
 }
 const app = express();
@@ -27,5 +27,24 @@ describe('해시 자산 캐시', () => {
     for (const p of ['/', '/assets/plain.js', '/assets/photos/hero-portrait.jpg', '/assets/hero-portrait.jpg', '/assets/gone-AAAAAAAA.js']) {
       expect(await cc(p), p).not.toContain('immutable');
     }
+  });
+});
+
+// 서비스워커는 자기 응답의 CSP 를 따른다. 기본값 default-src 'none' 이면 importScripts·fetch 가 막혀 캐시가 0이다.
+describe('서비스워커 CSP', () => {
+  const csp = async (p: string): Promise<string> => {
+    const r = await request(app).get(p);
+    expect(r.status, p).toBe(200);
+    return String(r.headers['content-security-policy'] ?? '');
+  };
+
+  it('sw.js·workbox 는 같은 오리진 스크립트·연결만 허용', async () => {
+    for (const p of ['/sw.js', '/workbox-27fa234e.js']) {
+      expect(await csp(p), p).toBe("default-src 'none'; script-src 'self'; connect-src 'self'");
+    }
+  });
+
+  it('그 밖의 js 에는 붙이지 않는다', async () => {
+    expect(await csp('/assets/plain.js')).not.toContain('script-src');
   });
 });
