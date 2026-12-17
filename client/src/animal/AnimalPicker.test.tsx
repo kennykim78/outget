@@ -100,7 +100,7 @@ describe('L1 친구 선택', () => {
     expect(within(rows[0] as HTMLElement).getByText('사막다람쥐라고도 불러요')).toBeInTheDocument();
     expect(within(d).getByText(COPY.picker.candidateNote)).toBeInTheDocument();
     // US-002: 저빌 후보에는 햄스터가 아니라는 한 줄 설명(PRD 문장 그대로).
-    expect(within(rows[0] as HTMLElement).getByText('흔히 사막다람쥐로 불리지만 햄스터가 아닌 모래쥐(저빌)입니다')).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText('흔히 사막다람쥐로 불리지만 햄스터가 아닌 모래쥐(저빌)예요')).toBeInTheDocument();
     fireEvent.click(within(rows[0] as HTMLElement).getByRole('button', { name: COPY.picker.confirm }));
     expect(calls).toEqual([['species_selected', { animalTypeId: gerbil.id, group: 'SMALL_MAMMAL', via: 'alias' }]]);
     expect(assign).toHaveBeenCalledWith('/gerbil/mongolian');
