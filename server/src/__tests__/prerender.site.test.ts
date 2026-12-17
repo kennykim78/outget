@@ -608,6 +608,8 @@ describe('R4 A2 프리렌더 보강', () => {
     const home = pageOf(b, '/hamster/golden');
     const ctxSec = home.slice(home.indexOf('<section class="ws-context"'), home.indexOf('</section>', home.indexOf('<section class="ws-context"')));
     expect(ctxSec).not.toContain('ws-avatar');
+    // US-003: 컨텍스트 헤더 별칭 한 줄.
+    expect(ctxSec).toMatch(/<p class="ws-t-meta ws-muted ws-context-alias">[^<]+라고도 불러요<\/p>/);
     // U2b(D1·R4 시안): 헤더 칩 = 이름만 — 아바타 없음.
     const header = home.slice(home.indexOf('<header'), home.indexOf('</header>'));
     expect(header).not.toMatch(/ws-avatar|<img/);
