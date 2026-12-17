@@ -685,7 +685,8 @@ export function renderTypePage(m: SiteModel, ctx: PageContext, t: TypeModel): Re
     if (layer.kind === 'L4') affReq = r;
     const label = layer.kind === 'L4' ? r.item.name : `${COPY.checkLayer.title} · ${r.item.name}`;
     title = `${t.pub.displayName} ${label}${COPY.site.titleSuffix}`;
-    description = r.pub.why;
+    // /check/{item} 은 /supplies/{item} 과 설명문이 겹치지 않게 앞에 화면 이름을 둔다.
+    description = layer.kind === 'L4' ? r.pub.why : `${formatCopy(COPY.checkLayer.metaDescription, { animal: t.pub.displayName, item: r.item.name })} ${r.pub.why}`;
     crumbs.push({ name: label, path: ctx.route.path });
   } else if (layer && layer.kind === 'L7') {
     const p = t.products.find((x) => x.id === layer.productId);

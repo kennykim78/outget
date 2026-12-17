@@ -379,6 +379,8 @@ export const COPY = deepFreeze({
   checkLayer: {
     /** 286 U5a — 제목행 「크기 확인」(R3 시안). 페이지 <title>·경로 표시는 「크기 확인 · {용품}」. */
     title: '크기 확인',
+    /** meta description 전용 — 용품 레이어(/supplies/{item})와 같은 문장이 되지 않게 앞에 화면 이름을 둔다. */
+    metaDescription: '{animal} {item} 규격 확인.',
     /** 286 U5a — 입력 상태 큰 문장. {name} = 용품명(시드). */
     ask: sent('{name} 규격을 알려 주세요'),
     noScript: sent('판정은 자바스크립트를 켜면 할 수 있어요'),

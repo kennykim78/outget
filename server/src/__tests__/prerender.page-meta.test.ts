@@ -51,6 +51,17 @@ describe('US-017 페이지 메타', () => {
     }
   });
 
+  it('규격 확인 페이지의 description 은 용품 레이어와 다르다', () => {
+    const desc = new Map(site.pages.map((x) => [x.route.path, /<meta name="description" content="([^"]+)">/.exec(x.html)?.[1]]));
+    const checks = [...desc.keys()].filter((p) => p.includes('/check/'));
+    expect(checks.length).toBeGreaterThan(0);
+    for (const p of checks) {
+      const supplies = p.replace('/check/', '/supplies/');
+      expect(desc.has(supplies), supplies).toBe(true);
+      expect(desc.get(p), p).not.toBe(desc.get(supplies));
+    }
+  });
+
   it('JSON-LD 는 파싱되고 BreadcrumbList 가 모든 페이지에, ItemList 는 내용이 있는 것만', () => {
     let itemLists = 0;
     for (const { route, html } of site.pages) {
