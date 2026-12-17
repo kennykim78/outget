@@ -293,7 +293,7 @@ function verifiedVariant(file: string, enc: Encoding, cache: Map<string, Variant
   const sig = `${o.size}:${o.mtimeMs}:${s.size}:${s.mtimeMs}`;
   const hit = cache.get(encFile);
   if (hit && hit.sig === sig) return hit.ok ? s : null;
-  let ok = false;
+  let ok: boolean;
   try {
     ok = decode(enc, fs.readFileSync(encFile)).equals(fs.readFileSync(file));
   } catch {

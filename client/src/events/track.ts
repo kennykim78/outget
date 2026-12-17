@@ -204,7 +204,6 @@ function defaultTracker(): Tracker {
     now: () => Date.now(),
     uuid: randomUuid,
     dev: Boolean(import.meta.env.DEV),
-    // eslint-disable-next-line no-console
     warn: (m) => console.warn(m),
   });
 }

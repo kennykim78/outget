@@ -2,7 +2,7 @@
 //   서버 buildSite(승격 픽스처, 고정 asOf) 가 만든 body + ws-data 를 jsdom(390, desktop=false, 빈 localStorage)에 넣고
 //   boot() 전/후 main 골격(skeleton)이 같아야 한다. 하이드레이션 순간 레이아웃이 바뀌지 않게(무JS 첫 화면 = React 첫 화면).
 //
-//   서버 모듈 import 예외(사유): 클라 규칙은 서버 파일을 @ws/* 별칭으로만 가져온다(.eslintrc no-restricted-imports, tsconfig paths).
+//   서버 모듈 import 예외(사유): 클라 규칙은 서버 파일을 @ws/* 별칭으로만 가져온다(eslint.config.mjs no-restricted-imports, tsconfig paths).
 //   프리렌더(site.ts)·픽스처는 node:fs/node:crypto 를 쓰는 빌드 타임 코드라 별칭 대상이 아니다. 이 테스트만 lazy import.meta.glob 으로
 //   가져온다(번들에 들어가지 않음 — *.test.tsx, 클라 tsconfig 에 node 타입을 들이지 않음). 반환 타입은 아래 최소 인터페이스.
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
@@ -1395,7 +1395,7 @@ describe('383 /supplies/{item}/{type} — 프리렌더 ↔ 하이드레이션 L4
     if (!p) throw new Error('골든이 아닌 SUPPLY_ITEM_TYPE 페이지 없음');
     const entryTypeId = p.route.path.split('/').at(-1)!;
     const nav = vi.spyOn(layerNav, 'replace').mockImplementation(() => undefined);
-    let parentPath = '';
+    let parentPath!: string;
     let entrySlug = '';
     try {
       localStorage.setItem('ws.animalType', GOLDEN);
