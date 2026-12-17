@@ -13,6 +13,8 @@ export interface PageContext {
   vetMap?: boolean;
   route: RoutePlan;
   catalogUrl: string;
+  /** Link-preview picture: asset path of the route animal's habitat photo. Unset = no og:image tag. */
+  ogImage?: string;
   /** 자산 이름 → 정제된 인라인 SVG(prerender/mascot.ts). 비어 있으면 마스코트 없이 렌더. */
   mascots: ReadonlyMap<string, string>;
   /** 294: false 면 /privacy 를 내보내지 않은 빌드 — 푸터 처리방침 링크 0(site.ts privacyPagePublished). 생략 = true(바이트 동일). */
@@ -120,6 +122,7 @@ export function renderHead(
     `<meta property="og:description" content="${a(o.description)}">`,
     `<meta property="og:url" content="${a(canonical)}">`,
     `<meta property="og:type" content="website">`,
+    ctx.ogImage ? `<meta property="og:image" content="${a(urlOf(origin, ctx.ogImage))}">` : '',
     noindex ? `<meta name="robots" content="noindex">` : '',
     `<script type="application/ld+json">${jsonForScript(ld.length === 1 ? ld[0] : ld)}</script>`,
   ]
