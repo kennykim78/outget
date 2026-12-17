@@ -476,6 +476,15 @@ export function mountSpa(app: Express, opts: MountSpaOptions = {}): void {
     }
     sendNegotiated(req, res, abs, variants, () => next());
   };
+  // Vite 해시 자산(assets 바로 아래 `이름-8자.js|css|woff2`)은 내용이 바뀌면 이름이 바뀐다 → 1년 immutable.
+  //   있는 파일만(404 가 1년 캐시되지 않게). 뒤의 사전 압축·express.static 은 미리 정한 Cache-Control 을 유지한다.
+  app.use((req, res, next) => {
+    if (/^\/assets\/[^/\\]+-[A-Za-z0-9_-]{8}\.(?:js|css|woff2)$/.test(req.path)) {
+      const abs = containedFile(clientDist, req.path.slice(1));
+      if (abs && isRegularFile(abs)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+    next();
+  });
   app.use(precompressedStatic);
 
   // 정적 자산 서빙. index:false → 디렉터리 요청에 자동 index.html 응답 금지, redirect:false → 디렉터리 301 금지
