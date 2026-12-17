@@ -3,7 +3,7 @@
 //   D18: ① 은 L3 이전 상태 — 숫자 없이 "필수 준비를 먼저 확인해요" + REQUIRED 항목 카드(neutral).
 import { PICK_PATH, SET_TIERS, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type SetProductView, type WsPageData } from '../../engine/index.js';
 import { affiliateDisclosureOn, renderableSearchLinks } from '../affiliate.js';
-import { COPY, formatCopy, objectParticle } from '../copy.js';
+import { COPY, aliasWithParticle, formatCopy, objectParticle } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
 import type { RequirementModel, SiteModel, TipModel, TypeModel } from '../project.js';
 import {
@@ -167,6 +167,12 @@ function specTarget(t: TypeModel): { r: RequirementModel; figure: MinSpecFigure 
   return null;
 }
 
+/** US-003 별칭 한 줄(첫 별칭). 별칭이 없으면 빈 문자열 — client HomeB 와 같은 마크업. */
+function contextAlias(t: Pick<TypeModel, 'pub'>): string {
+  const alias = t.pub.aliases[0];
+  return alias ? `<p class="ws-t-meta ws-muted ws-context-alias">${h(formatCopy(COPY.homeB.aliasLine, { alias: aliasWithParticle(alias) }))}</p>` : '';
+}
+
 /**
  * 타입 홈 본문(부모 페이지, R4 시안 home_selected 톤 · R4-2b PRD US-003 섹션 복원) — client home/HomeB.tsx 의 빈 저장소(2질문 전·내 케이지 없음·이메일 미연결)
  *   출력과 같은 태그·클래스·id·aria. 12/14 홈 시안 순서: 컨텍스트 헤더(+ S8 준비물 찾기 폼) → 지금 필요한 것(항목 칩 + 텍스트 링크)
@@ -312,7 +318,7 @@ function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): s
   return [
     mainOpen(ctx, t.id, {}, 'ws-home-b'),
     `<section class="ws-context" data-ws-id="animalTypes#${a(t.id)}" aria-labelledby="ws-context-title">`,
-    `<div class="ws-context-text"><h1 id="ws-context-title" class="ws-t-display">${h(t.pub.displayName)}</h1>${generalInfoNote(t)}</div>`,
+    `<div class="ws-context-text"><h1 id="ws-context-title" class="ws-t-display">${h(t.pub.displayName)}</h1>${generalInfoNote(t)}${contextAlias(t)}</div>`,
     `<a class="ws-context-change" data-ws-action="change-animal" href="${PICK_PATH}" aria-label="${a(COPY.nav.changeFriend)}">${h(COPY.homeB.change)}</a>`,
     homeSearch(),
     '</section>',

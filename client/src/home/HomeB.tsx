@@ -11,7 +11,7 @@
 //   route.typeId ≠ 저장된 ws.animalType 이면 저장 + species_selected{via:'url'} 1회(selection 이 같은 값이면 생략).
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { FEED_EXCLUDED_CATEGORIES, FEED_PROVIDERS, SET_TIERS, figureValueText, minSpecFigure, reasonLine, specLine, type PublicAnimalType, type PublicRequirement, type WsPageData } from '@ws/engine';
-import { COPY, formatCopy, objectParticle } from '@ws/copy';
+import { COPY, aliasWithParticle, formatCopy, objectParticle } from '@ws/copy';
 import { useAnimalSelection } from '../animal/selection';
 import { deriveChecklist, type ChecklistRow, type ItemState } from '../checklist/derive';
 import { toDeriveOptions, useCageCompatState } from '../checklist/cageCompat';
@@ -259,6 +259,9 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
             <p className="ws-t-meta ws-muted ws-context-note" data-ws-notice="general-info">
               {COPY.generalInfo.notice}
             </p>
+          ) : null}
+          {type.aliases[0] ? (
+            <p className="ws-t-meta ws-muted ws-context-alias">{copyFmt('homeB.aliasLine', { alias: aliasWithParticle(type.aliases[0]) })}</p>
           ) : null}
         </div>
         <a className="ws-context-change" data-ws-action="change-animal" href={PICK_PATH} aria-label={COPY.nav.changeFriend} onClick={pickLinkClick(onOpenL1)}>
