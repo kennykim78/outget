@@ -102,11 +102,39 @@ jobs:
       - name: Test (client)
         run: npm test --workspace client
 
-      - name: Test (server)
-        run: npm test --workspace server
-
       - name: Test (scripts)
         run: npm run test:scripts
+
+  # 서버 시험(약 5분)은 위 작업과 나란히 돈다 — 검사 내용은 같다. 빌드를 먼저 해 산출물을 읽는 시험이 건너뛰지 않게 한다.
+  #   deploy.yml 의 초록 확인은 실행 전체 결과라 이 작업도 포함한다.
+  test-server:
+    name: test (server)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (npm ci)
+        run: npm ci
+
+      - name: Prisma generate
+        run: npm run prisma:generate --workspace server
+
+      - name: Build
+        run: npm run build
+
+      - name: Test (server)
+        run: npm test --workspace server
 
   docker:
     name: docker build + boot smoke
