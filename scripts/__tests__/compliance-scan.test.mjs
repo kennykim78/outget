@@ -415,6 +415,28 @@ test('C1-FETCH: localhost·상대경로·주석은 통과', async () => {
   expectClean(scan(await makeRoot({ source: (s) => { s['client/src/x.ts'] = src; } })));
 });
 
+test('C1-FETCH: URL argument on a later line', async () => {
+  const src = j('await ', FETCH, '(\n  `', HTTPS, 'shop.ex/p/${id}`,\n);\n');
+  expectFail(scan(await makeRoot({ source: (s) => { s['server/src/x.ts'] = src; } })), 'C1-FETCH');
+});
+
+test('C1-FETCH: external constant on a later line', async () => {
+  const src = j("const B = '", HTTPS, "shop.ex';\nawait ", FETCH, '(\n  `${B}/p`,\n);\n');
+  expectFail(scan(await makeRoot({ source: (s) => { s['server/src/x.ts'] = src; } })), 'C1-FETCH');
+});
+
+test('C1-FETCH: constant built from an external constant', async () => {
+  for (const derived of ['`${B}/p`', "B + '/p'", "new URL('/p', B)"]) {
+    const src = j("const B = '", HTTPS, "shop.ex';\nconst U = ", derived, ';\nawait ', FETCH, '(U);\n');
+    expectFail(scan(await makeRoot({ source: (s) => { s['server/src/x.ts'] = src; } })), 'C1-FETCH');
+  }
+});
+
+test('C1-FETCH: multi-line call with a local URL and an external link in the body passes', async () => {
+  const src = j('await ', FETCH, "(\n  '/api/x',\n  { body: '", HTTPS, "shop.ex/p' },\n);\n");
+  expectClean(scan(await makeRoot({ source: (s) => { s['client/src/x.ts'] = src; } })));
+});
+
 test('C1-LIB: 코드 import', async () => {
   expectFail(scan(await makeRoot({ source: (s) => { s['server/src/x.ts'] = j("import * as c from '", 'chee', "rio';\n"); } })), 'C1-LIB');
 });
