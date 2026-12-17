@@ -40,6 +40,17 @@ describe('US-017 페이지 메타', () => {
     expect(new Set(titles).size).toBe(titles.length);
   });
 
+  it('색인 대상 페이지의 description 은 전체 상품 목록과 용품 레이어가 서로 다르다', () => {
+    const desc = new Map(site.pages.map((x) => [x.route.path, /<meta name="description" content="([^"]+)">/.exec(x.html)?.[1]]));
+    const lists = [...desc.keys()].filter((p) => p.includes('/list/'));
+    expect(lists.length).toBeGreaterThan(0);
+    for (const p of lists) {
+      const supplies = p.replace('/list/', '/supplies/');
+      expect(desc.has(supplies), supplies).toBe(true);
+      expect(desc.get(p), p).not.toBe(desc.get(supplies));
+    }
+  });
+
   it('JSON-LD 는 파싱되고 BreadcrumbList 가 모든 페이지에, ItemList 는 내용이 있는 것만', () => {
     let itemLists = 0;
     for (const { route, html } of site.pages) {

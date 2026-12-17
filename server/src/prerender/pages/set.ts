@@ -396,7 +396,7 @@ export function renderItemList(m: SiteModel, ctx: PageContext): RenderedPage {
     plainSearch(r),
     '</main>',
   ].filter((x) => x !== '');
-  return typePage(m, ctx, t, { title: `${formatCopy(COPY.list.metaTitle, { animal: t.pub.displayName, item: r.item.name })}${COPY.site.titleSuffix}`, description: r.pub.why, crumbName: r.item.name, main, aff: { coupang: false, ali: false } }); // 리스트 행은 운영자 offers 만 — 피드 고지 대상 0
+  return typePage(m, ctx, t, { title: `${formatCopy(COPY.list.metaTitle, { animal: t.pub.displayName, item: r.item.name })}${COPY.site.titleSuffix}`, description: `${formatCopy(COPY.list.metaDescription, { animal: t.pub.displayName, item: r.item.name })} ${r.pub.why}`, crumbName: r.item.name, main, aff: { coupang: false, ali: false } }); // 리스트 행은 운영자 offers 만 — 피드 고지 대상 0
 }
 
 /** /search — 준비물 찾기(05 §4.4). 정적 파일 하나: 폼(GET /search?q=) + 타입별 준비물 → 공용 리스트 링크. 결과 거르기는 클라(S9). */

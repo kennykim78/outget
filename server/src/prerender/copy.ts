@@ -669,6 +669,8 @@ export const COPY = deepFreeze({
     title: '{animal} {item}',
     /** <title> 전용 — 용품 레이어(/supplies/{item}) 제목과 겹치지 않게. */
     metaTitle: '{animal} {item} 전체 상품',
+    /** meta description 전용 — 용품 레이어와 같은 문장이 되지 않게 앞에 화면 이름을 둔다. */
+    metaDescription: '{animal} {item} 전체 상품 목록.',
     curatedHead: '운영자가 확인한 상품',
     empty: sent('기준을 통과한 상품이 아직 없어요'),
     /** 기준 한 줄(05 §4.4): 「최소 {base}」 + 큰 숫자 + 「내 {item} 크기 확인하기 →」. */
