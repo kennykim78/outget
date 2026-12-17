@@ -147,7 +147,7 @@ export default function ProductLayer({ props, close }: LayerContentProps) {
             <LikeToggle productId={p.id} count={count} />
           </div>
           {core ? <p className="ws-t-body ws-product-detail-spec">{core}</p> : null}
-          {p.offer ? <ProductOffer offer={p.offer} /> : null}
+          {p.offer ? <ProductOffer offer={p.offer} animalTypeId={typeId} supplyItemId={p.supplyItemId} /> : null}
           <details className="ws-fold" data-ws-fold="detail" open={warn || undefined}>
             <summary className="ws-t-label">{COPY.product.foldDetail}</summary>
             {spec && spec !== core ? <p className="ws-t-body ws-product-detail-spec-full">{spec}</p> : null}

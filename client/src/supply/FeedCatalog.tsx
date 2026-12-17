@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import { COPY } from '@ws/copy';
 import { feedPriceText, shortFeedTitle, type PublicFeedCatalog, type PublicFeedCatalogRow, type PublicRequirement } from '@ws/engine';
 import { FeedNote, FeedThumb, feedCheckedLine, feedNoteId } from '../home/FeedCard';
+import { trackMerchantClick } from '../events/merchantClick';
 import StateBlock from '../ui/StateBlock';
 import { feedGoLabel, feedLinkProps, providerNoteId } from './feedLink';
 
@@ -37,12 +38,15 @@ export function catalogTitle(title: string, itemId: string): string {
 
 /** 「전체 상품」 카드 — L4 목록과 동물 홈 격자가 같이 쓴다. 카드 전체가 몰 링크 하나. */
 export function CatalogCard({
+  animalTypeId,
   row,
   itemId,
   fallback,
   noteId,
   checked,
 }: {
+  /** 이벤트용(US-012) — 이 카드가 속한 동물 id. */
+  animalTypeId: string;
   row: PublicFeedCatalogRow;
   itemId: string;
   fallback: PublicRequirement['photo'];
@@ -52,7 +56,7 @@ export function CatalogCard({
 }) {
   return (
     <li className="ws-catalog-card" data-ws-fit={row.fit}>
-      <a className="ws-catalog-link" {...feedLinkProps(row.provider, row.url, noteId)}>
+      <a className="ws-catalog-link" {...feedLinkProps(row.provider, row.url, noteId)} onClick={() => trackMerchantClick(animalTypeId, itemId, row.provider)}>
         <FeedThumb imageUrl={row.imageUrl} fallback={fallback} />
         <span className="ws-t-meta ws-feed-title">{catalogTitle(row.title, itemId)}</span>
         {checked !== null && row.price ? (
@@ -106,6 +110,7 @@ export default function FeedCatalog({
             {catalog.rows.slice(0, limit).map((row) => (
               <CatalogCard
                 key={row.url}
+                animalTypeId={requirement.animalTypeId}
                 row={row}
                 itemId={itemId}
                 fallback={requirement.photo}
