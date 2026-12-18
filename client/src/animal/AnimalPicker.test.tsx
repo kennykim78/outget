@@ -248,8 +248,11 @@ describe('L1 친구 선택', () => {
       fireEvent.click(headerBack(d));
       await waitFor(() => expect(stepOf(screen.getByRole('dialog'))).toBe('types'));
       fireEvent.click(headerBack(screen.getByRole('dialog')));
-      await waitFor(() => expect(stepOf(screen.getByRole('dialog'))).toBe('groups'));
-      expect(headerBack(screen.getByRole('dialog'))).toBeNull();
+      // the header button is set in an effect, one commit after the step body — wait for both
+      await waitFor(() => {
+        expect(stepOf(screen.getByRole('dialog'))).toBe('groups');
+        expect(headerBack(screen.getByRole('dialog'))).toBeNull();
+      });
       expect(window.history.length).toBe(before + 2); // ‹ 는 push 가 아니라 뒤로
       act(() => window.history.back());
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
