@@ -463,6 +463,8 @@ export function mountSpa(app: Express, opts: MountSpaOptions = {}): void {
   //   프리캐시·오프라인이 0이 된다. 워커 두 파일에만 같은 오리진 스크립트·연결을 연다.
   app.use((req, res, next) => {
     if (SW_SCRIPT.test(req.path)) res.setHeader('Content-Security-Policy', SW_CSP);
+    // 오프라인 안내 페이지 — SW 가 이 헤더째 담아 문서로 내놓는다.
+    if (req.path === '/offline.html') res.setHeader('Content-Security-Policy', SPA_CSP);
     next();
   });
 

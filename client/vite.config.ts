@@ -81,7 +81,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: null,
         // woff2 는 프리캐시하지 않는다 — dynamic-subset(D-1) 조각 92개를 설치 때 전부 받지 않고, 쓴 조각만 런타임 캐시.
-        globPatterns: ['**/*.{js,css,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,svg,png,webmanifest}', 'offline.html'],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
@@ -95,6 +95,8 @@ export default defineConfig({
               expiration: { maxEntries: 50, maxAgeSeconds: 7 * 24 * 60 * 60 },
               // 377 S1: no-store(피드 변형 HTML)는 담지도 내놓지도 않는다.
               plugins: [wsHtmlNoStore],
+              // 네트워크도 캐시도 없을 때(처음 여는 페이지) 브라우저 오류 화면 대신 안내 페이지.
+              precacheFallback: { fallbackURL: '/offline.html' },
             },
           },
           {
