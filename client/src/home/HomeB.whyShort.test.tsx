@@ -74,7 +74,7 @@ describe('L2 체크리스트 행 — 이유 줄', () => {
     // L3(질문) 먼저 — 「이미 있어요」 + 보유 0 → [다음] → L2 행.
     fireEvent.click(within(d).getByLabelText(COPY.setupQ.already));
     fireEvent.click(within(d).getByRole('button', { name: COPY.setupQ.next }));
-    const row = (name: string) => within(d).getByRole('checkbox', { name: new RegExp(name) });
+    const row = (name: string) => within(d).getByRole('checkbox', { name: new RegExp(name) }).closest('li') as HTMLElement;
     expect(row('합성케이지')).toHaveTextContent('합성 짧은 이유예요.');
     expect(row('합성케이지')).not.toHaveTextContent('합성 첫 문장이에요.');
     expect(row('합성바퀴')).toHaveTextContent('바퀴 첫 문장이에요.');
