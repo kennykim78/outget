@@ -1,7 +1,7 @@
 // 타입 홈 B(R4 시안 home_selected 톤 + PRD US-003 섹션 — 컨텍스트 헤더 + 지금·나중·처음 준비·규격·준비물·병원·저장) · 구성안(/setup)
 //   · 레이어 L4/L5/L7(부모 페이지 + 레이어 본문, UX §2.2).
 //   D18: ① 은 L3 이전 상태 — 숫자 없이 "필수 준비를 먼저 확인해요" + REQUIRED 항목 카드(neutral).
-import { PICK_PATH, SET_TIERS, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type SetProductView, type WsPageData } from '../../engine/index.js';
+import { PICK_PATH, hasSpecStandard, SET_TIERS, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type SetProductView, type WsPageData } from '../../engine/index.js';
 import { affiliateDisclosureOn, renderableSearchLinks } from '../affiliate.js';
 import { COPY, aliasWithParticle, formatCopy, objectParticle } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
@@ -483,7 +483,7 @@ export function layerL4(t: TypeModel, r: RequirementModel, parentPath: string = 
         ]),
     ...(verified ? fold('source', COPY.supplyLayer.source, [verified]) : []),
     '<div class="ws-actions">',
-    `<a href="${a(hrefOf(`${base(t)}/check/${r.item.id}`))}">${h(COPY.supplyLayer.checkSpec)}</a>`,
+    ...(hasSpecStandard(r.pub) ? [`<a href="${a(hrefOf(`${base(t)}/check/${r.item.id}`))}">${h(COPY.supplyLayer.checkSpec)}</a>`] : []),
     ...(search ? (affiliateDisclosureOn(r.pub.searchLinks) ? [search] : fold('search', COPY.supplyLayer.findWithCondition, [search])) : []),
     '</div>',
     '</aside>',

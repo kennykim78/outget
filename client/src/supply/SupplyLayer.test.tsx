@@ -95,6 +95,12 @@ describe('L4 SupplyLayer', () => {
     expect(within(d).getByRole('link', { name: '접시형 바퀴' })).toHaveAttribute('href', '/hamster/golden/supplies/saucer');
   });
 
+  it("최소·권장 규칙이 없는 용품에는 규격 확인 버튼이 없다(찾기 버튼은 남는다)", () => {
+    const d = openL4(pageWith([wheel({ minSpec: { rules: [] }, recommendedSpec: { rules: [] } })]));
+    expect(within(d).queryByRole("link", { name: COPY.supplyLayer.checkSpec })).toBeNull();
+    expect(within(d).getByRole("button", { name: COPY.supplyLayer.findWithCondition })).toBeInTheDocument();
+  });
+
   // 359 T16(감사 356r M2): L4 사진 = 요구사항 photo(ws-data)만 — 고정 표(cage/bedding/food·대체 ph-03) 0. 합성 사진 id·경로.
   it('359 T16: photo 키 없음 → 빈 블록, data-ws-photo·ph-NN 0(cage·water 포함) / photo 있음 → 그 img 만', () => {
     for (const itemId of ['cage', 'water']) {

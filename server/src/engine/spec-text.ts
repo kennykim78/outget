@@ -78,6 +78,11 @@ export function specLine(schema: SpecSchema, values: Readonly<Record<string, Spe
   return parts.join(' · ');
 }
 
+/** 견줄 기준(최소·권장 규칙)이 있는 용품인가 — 없으면 「규격 확인」 진입을 만들지 않는다(L5 딥링크 자체는 남는다). */
+export function hasSpecStandard(r: { item: { specSchema: SpecSchema }; minSpec?: RuleSet | null; recommendedSpec?: RuleSet | null }): boolean {
+  return r.item.specSchema.fields.length > 0 && (r.minSpec?.rules.length ?? 0) + (r.recommendedSpec?.rules.length ?? 0) > 0;
+}
+
 /** 최소 규격 숫자 한 덩이(홈 B 「{용품} 규격 확인」 큰 숫자 · 칩 요약 공용). values·keys 는 스키마 필드 순서. */
 export interface MinSpecFigure {
   values: number[];

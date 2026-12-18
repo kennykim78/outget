@@ -329,3 +329,20 @@ describe('홈 ws-data types[].setupAvailable(286 U3b — 시작 카드 「구성
     }
   });
 });
+
+describe('기준 없는 용품의 규격 확인 진입', () => {
+  const s = realSeed();
+  const b = build(s);
+  it('최소·권장 규칙이 없으면 L4 에 확인 링크 0, 있으면 그대로', () => {
+    expect(html(b, '/hamster/golden/supplies/saucer')).not.toContain('href="/hamster/golden/check/saucer"');
+    expect(html(b, '/hamster/golden/supplies/wheel')).toContain('href="/hamster/golden/check/wheel"');
+  });
+  it('호환 규칙이 걸린 용품은 최소·권장 규칙도 있다(링크를 숨겨도 호환 확인을 잃지 않는다)', () => {
+    const inCompat = new Set(s.compatibilityRules.flatMap((r) => [r.a, r.b]));
+    for (const q of s.supplyRequirements.filter((x) => inCompat.has(x.supplyItemId))) {
+      const item = s.supplyItems.find((i) => i.id === q.supplyItemId)!;
+      if (item.specSchema.fields.length === 0) continue;
+      expect((q.minSpec?.rules.length ?? 0) + (q.recommendedSpec?.rules.length ?? 0), q.id).toBeGreaterThan(0);
+    }
+  });
+});
