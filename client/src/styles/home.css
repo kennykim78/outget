@@ -1088,8 +1088,11 @@ li.ws-product img,
   font-size: var(--ws-type-cta-size);
   line-height: var(--ws-type-cta-lh);
   font-weight: var(--ws-type-cta-weight);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow-wrap: anywhere;
 }
 
 .ws-spec {
