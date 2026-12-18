@@ -97,7 +97,7 @@ test('Caddyfile: 비밀번호 없음(basic_auth 0 · env 자리 0, ORDERS §40) 
 
 // 264(Kenny ORDERS §41, security 257 4a·4b): Phase 0 동안 운영자 경로만 외부 404. 저장 흐름(US-025)은 열어 둔다.
 //   /auth/logout 은 저장 흐름이 아니라 운영자 로그아웃(auth.routes.ts:134), 클라 미사용 — 막지 않아도 무해(bcrypt 없음·refresh 쿠키 필요).
-const OPERATOR_BLOCKED = ['/auth/login', '/auth/login/', '/auth/refresh', '/auth/refresh/', '/auth/me', '/auth/me/', '/admin', '/admin/*'];
+const OPERATOR_BLOCKED = ['/auth/login', '/auth/login/', '/auth/refresh', '/auth/refresh/', '/auth/me', '/auth/me/', '/admin', '/admin/*', '/api/admin', '/api/admin/*'];
 // 열어 두는 경로: 저장 흐름(server/src/save/magic.routes.ts) + 운영자 로그아웃(위 주석) — 하나라도 매처에 걸리면 안 된다.
 const SAVE_FLOW_OPEN = ['/auth/magic/request', '/auth/magic/verify', '/auth/session', '/auth/logout'];
 
@@ -144,7 +144,7 @@ function operatorGuard(text) {
 test('Caddyfile 264: 운영자 경로 외부 404 — 목록 정확히, 저장 흐름(/auth/magic/*·/auth/session)·운영자 로그아웃(/auth/logout) 미차단', () => {
   assert.deepEqual(operatorGuard(CADDY), OPERATOR_BLOCKED);
   // 실제 운영자 경로가 전부 막힌다(대소문자 무시 — Express 라우팅도 같음).
-  for (const x of ['/auth/login', '/AUTH/Login', '/auth/login/', '/auth/refresh', '/auth/refresh/', '/auth/me', '/auth/me/', '/admin', '/admin/', '/admin/ping', '/Admin/Ping']) {
+  for (const x of ['/auth/login', '/AUTH/Login', '/auth/login/', '/auth/refresh', '/auth/refresh/', '/auth/me', '/auth/me/', '/admin', '/admin/', '/admin/ping', '/Admin/Ping', '/api/admin/metrics', '/API/Admin/Metrics']) {
     assert.ok(OPERATOR_BLOCKED.some((p) => caddyPathMatches(p, x)), x);
   }
   // 앱 공개 경로는 그대로.
@@ -158,12 +158,12 @@ test('Caddyfile 264 변이: 경로 빠짐·저장 흐름 차단·error 로 바�
     assert.ok(CADDY.includes(a), `변이 원본 없음: ${a}`);
     return CADDY.replace(a, b);
   };
-  const line = '@operator path /auth/login /auth/login/ /auth/refresh /auth/refresh/ /auth/me /auth/me/ /admin /admin/*';
+  const line = '@operator path /auth/login /auth/login/ /auth/refresh /auth/refresh/ /auth/me /auth/me/ /admin /admin/* /api/admin /api/admin/*';
   const mutants = {
     '로그인 빠짐': swap(line, line.replace('/auth/login /auth/login/ ', '')),
     'admin/* 빠짐': swap(line, line.replace(' /admin/*', '')),
     'magic 차단': swap(line, `${line} /auth/magic/*`),
-    'auth 전체 차단': swap(line, '@operator path /auth/* /admin /admin/*'),
+    'auth 전체 차단': swap(line, '@operator path /auth/* /admin /admin/* /api/admin /api/admin/*'),
     'session 차단': swap(line, `${line} /auth/session`),
     'logout 차단': swap(line, `${line} /auth/logout`),
     'error 경로': swap('respond @operator 404', 'error @operator 404'),
