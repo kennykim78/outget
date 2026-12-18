@@ -116,7 +116,8 @@ describe('conditionLine', () => {
   });
   it('a conditional rule keeps its condition', () => {
     const r = { key: 'barGapMm', op: 'lte' as const, value: 6, reason: '간격 6mm 이하를 권해요', when: [{ key: 'type', op: 'eq' as const, value: 'WIRE' }] };
-    expect(conditionLine(cage, r)).toBe('형태 철망일 때 — 철망 간격 6mm 이하 — 간격 6mm 이하를 권해요');
+    expect(conditionLine(cage, r)).toBe('형태 철망일 때 — 간격 6mm 이하를 권해요');
+    expect(conditionLine(cage, { ...r, reason: '촘촘해야 해요' })).toBe('형태 철망일 때 — 철망 간격 6mm 이하 — 촘촘해야 해요');
   });
   it('hidden when ruleText is hidden', () => {
     expect(conditionLine(wheel, { key: 'surface', op: 'eq', value: 'MESH', reason: 'r' })).toBeNull();
