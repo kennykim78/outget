@@ -38,6 +38,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     }
   }
 
+  // Router errors that carry a client status without a body-parser type (bad percent-encoding in a route param).
+  if (bodyErr && typeof bodyErr.status === 'number' && bodyErr.status >= 400 && bodyErr.status < 500) {
+    res.status(400).json({ error: 'bad_request' });
+    return;
+  }
+
   res.status(500).json({ error: 'internal' });
 };
 

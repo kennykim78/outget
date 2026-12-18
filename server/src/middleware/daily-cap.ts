@@ -108,6 +108,9 @@ export const VET_REPORT_DAILY_CAP_ENV = 'WS_VET_REPORT_DAILY_CAP';
  *   180일 보존 × 100 = 최대 18,000행 ≈ 9MB.
  */
 export const DEFAULT_VET_REPORT_DAILY_CAP = 100;
+/** Magic-link mails per Seoul day, all addresses together (protects the mail quota and sender reputation). */
+export const MAGIC_MAIL_DAILY_CAP_ENV = 'WS_MAGIC_MAIL_DAILY_CAP';
+export const DEFAULT_MAGIC_MAIL_DAILY_CAP = 100;
 
 /** env 값 → 상한. 비우면 기본값, 0 이상 정수만(0 = 그 저장을 끈다). 아니면 throw(기동 실패 — WS_BACKUP_KEEP 와 같은 엄격함). */
 export function resolveDailyCap(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
