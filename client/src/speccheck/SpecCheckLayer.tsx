@@ -23,7 +23,7 @@ import SpecForm from './SpecForm';
 import SpecReview from './SpecReview';
 import { useSpecCatalog } from './useSpecCatalog';
 import VerdictCard, { verdictLiveText, type VerdictAlternative } from './VerdictCard';
-import { cageSummary, hasCageRule, perRuleVerdicts, toSpecInput, yearMonth } from './verdictView';
+import { cageSummary, formFields, hasCageRule, perRuleVerdicts, toSpecInput, yearMonth } from './verdictView';
 import '../styles/speccheck.css';
 
 interface Outcome {
@@ -164,8 +164,11 @@ export default function SpecCheckLayer({ props, close }: LayerContentProps) {
     layerStore.open('L4', { typeId, itemId }, { url: basisHref });
   };
 
+  // 넣은 값이 하나도 없으면 판정할 것이 없다(입력 칸이 없는 용품은 그대로 제출).
+  const empty = formFields(schema, requirement).length > 0 && Object.keys(toSpecInput(schema, raw, requirement)).length === 0;
+
   const onSubmit = () => {
-    if (!ready) return;
+    if (!ready || empty) return; // 빈 폼은 판정하지 않는다
     let result: SpecCheckResult;
     try {
       result = ready.engine.specCheck(typeId, itemId, toSpecInput(schema, raw, requirement), userContext);
@@ -305,7 +308,7 @@ export default function SpecCheckLayer({ props, close }: LayerContentProps) {
             </button>
           </div>
         ) : (
-          <button type="submit" form={formId} className="ws-btn ws-btn--fill ws-spec-submit" disabled={ready === null}>
+          <button type="submit" form={formId} className="ws-btn ws-btn--fill ws-spec-submit" disabled={ready === null || empty}>
             {COPY.checkLayer.submit}
           </button>
         )}

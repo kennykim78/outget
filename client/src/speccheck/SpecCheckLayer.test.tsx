@@ -262,7 +262,8 @@ async function openL5(itemId: string): Promise<HTMLElement> {
 const submitBtn = (d: HTMLElement) => within(d).getByRole('button', { name: COPY.checkLayer.submit });
 
 async function ready(d: HTMLElement): Promise<void> {
-  await waitFor(() => expect(submitBtn(d)).not.toBeDisabled());
+  // 카탈로그 로드 끝 = 폼 fieldset 이 풀림(제출 버튼은 값을 넣기 전까지 잠김).
+  await waitFor(() => expect(d.querySelector('[data-ws-spec-form]')).not.toBeDisabled());
 }
 
 // 286 U5b: 결과 상태는 입력 칸·[확인하기]를 걷는다 — 다시 넣으려면 「다시 입력하기」(값 유지). 아래 조작 도우미는 결과 상태면 먼저 누른다.
@@ -342,6 +343,18 @@ describe('L5 판정 — 경계값(제품 규격 단)', () => {
     if (verdict === 'BELOW_RECOMMENDED') expect(within(line).getByText(COPY.verdict.productBelowRecommended)).toBeInTheDocument();
     if (gap) expect(within(line).getByText(gap)).toBeInTheDocument();
     else expect(line.querySelector('.ws-verdict-gap')).toBeNull();
+  });
+
+  it('빈 폼은 판정하지 않는다: 값을 하나 넣기 전까지 [확인하기] 잠김, 폼 제출도 결과 0(JOURNEY 5)', async () => {
+    const d = await openL5('wheel');
+    await ready(d);
+    expect(submitBtn(d)).toBeDisabled();
+    fireEvent.submit(d.querySelector('form') as HTMLFormElement);
+    expect(within(d).queryByRole('region', { name: COPY.verdict.resultRegion })).toBeNull();
+    setNumber(d, /지름/, '30');
+    expect(submitBtn(d)).toBeEnabled();
+    setNumber(d, /지름/, '');
+    expect(submitBtn(d)).toBeDisabled();
   });
 
   it('입력 누락 → CHECK(?) "판정할 정보가 더 필요해요", 범위 밖도 엔진 CHECK(D-44)', async () => {
