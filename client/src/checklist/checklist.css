@@ -65,13 +65,12 @@
 }
 
 .ws-check-toggle {
-  flex: 1;
-  min-width: 0;
+  flex: none;
+  width: var(--ws-touch);
   min-height: var(--ws-row-h-mobile);
   display: flex;
   align-items: center;
-  gap: var(--ws-space-3);
-  padding: var(--ws-space-3) 0;
+  padding: 0;
   background: none;
   border: 0;
   color: var(--ws-ink);
@@ -144,15 +143,20 @@
 }
 
 .ws-check-more {
-  flex: none;
-  width: var(--ws-touch);
-  height: var(--ws-touch);
-  display: inline-flex;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
   align-items: center;
-  justify-content: flex-end;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-3) 0;
   color: var(--ws-ink);
-  font-size: var(--ws-type-section-size);
   text-decoration: none;
+}
+
+.ws-check-chevron {
+  flex: none;
+  font-size: var(--ws-type-section-size);
 }
 
 /* 꼬리: 주 버튼(전체 폭 52) + 보조 텍스트 */
@@ -309,7 +313,7 @@
 
 .ws-check-extra {
   flex-basis: 100%;
-  padding: 0 0 var(--ws-space-2) calc(var(--ws-space-6) + var(--ws-space-3));
+  padding: 0 0 var(--ws-space-2) var(--ws-touch);
 }
 
 .ws-check-cage {

@@ -106,8 +106,12 @@ describe('L2 + L3', () => {
     // 별도 상태칩·보유 알약·오른쪽 상자 없음
     expect(d.querySelector('.ws-check-owned, .ws-check-box, .ws-state-chip')).toBeNull();
     // 이유 한 줄 = 시드 why 첫 문장(기계적 절단)
-    expect(row(d, '합성바퀴')).toHaveTextContent('합성 첫 문장이에요.');
-    expect(row(d, '합성바퀴')).not.toHaveTextContent('합성 둘째 문장이에요.');
+    const wheelLink = within(d).getByRole('link', { name: COPY.checklist.itemDetailAria.replace('{name}', '합성바퀴') });
+    expect(wheelLink).toHaveTextContent('합성 첫 문장이에요.');
+    expect(wheelLink).not.toHaveTextContent('합성 둘째 문장이에요.');
+    // JOURNEY 6: 이름·이유를 누르면 › 와 같은 곳(상세)이지 「준비완료」가 아니다.
+    expect(within(wheelLink).getByText('합성바퀴')).toBeInTheDocument();
+    expect(row(d, '합성바퀴')).not.toHaveTextContent('합성 첫 문장이에요.');
     // 그룹 헤더: 필수는 머리 제목이 대신(별도 머리 없음), 나머지 = copy priority. 전부 펼침(K6) — 접힘 버튼 없음.
     const heads = Array.from(d.querySelectorAll('.ws-check-group-head')).map((h) => h.textContent);
     expect(heads).toEqual([COPY.priority.OPTIONAL, COPY.priority.NOT_NOW]);
