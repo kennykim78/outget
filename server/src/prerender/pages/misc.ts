@@ -263,7 +263,7 @@ function homeExplain(data: WsPageData['data']): string[] {
     [
       '<section class="ws-home-sec ws-explain ws-vet-split" data-ws-section="vet-split" aria-labelledby="ws-sec-vet-split-title">',
       '<div class="ws-explain-text">',
-      explainHead('ws-sec-vet-split-title', COPY.homeA.vetTitle, COPY.homeA.vetSub),
+      explainHead('ws-sec-vet-split-title', rows.length > 0 ? COPY.homeA.vetTitle : COPY.homeA.vetTitleEmpty, COPY.homeA.vetSub),
       `<a class="ws-home-link" href="/vet">${h(COPY.homeB.vetLink)}${HOME_ARROW}</a>`,
       '</div>',
       '<div class="ws-explain-side">',

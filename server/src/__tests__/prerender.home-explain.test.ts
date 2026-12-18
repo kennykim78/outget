@@ -131,6 +131,8 @@ describe('승격 골든(promoted): 숫자 · 함께 살 집 · 병원(1곳) — 
     const sec = sectionHtml(mainOf(build(t), '/'), 'vet-split');
     expect(sec).toContain(`<p class="ws-t-body ws-muted ws-vet-rows-empty">${COPY.homeB.vetEmpty}</p>`);
     expect(sec).not.toContain('ws-vet-rows"');
+    expect(sec).toContain(COPY.homeA.vetTitleEmpty);
+    expect(sec).not.toContain(COPY.homeA.vetTitle);
   });
 
   it('홈 ws-data: 요구사항 0 · 키 6개 · homeExplain 은 types[0] 에만, 홈 외 페이지엔 없음', () => {
