@@ -32,4 +32,15 @@ describe('seed:validate — 검수 나이(W-STALE·노출 요약 같은 경계)'
     expect(stale.length).toBeGreaterThan(0);
     expect(stale[0].message).toMatch(/181일 경과\(>180\)/);
   });
+
+  it('만료 30일 전부터 W-STALE-SOON(151~180일), 150일까지와 만료 뒤에는 없다', () => {
+    const soon = (age: number) => {
+      const now = new Date(Date.parse(FIXTURE_LAST_FRESH) + (age - 180) * 86_400_000).toISOString().slice(0, 10);
+      return validateSeed(rawOf(promoted({ publishable: true })), { now }).warnings.filter((w) => w.rule === 'W-STALE-SOON');
+    };
+    expect(soon(150)).toEqual([]);
+    expect(soon(151)[0]?.message).toMatch(/151일 경과 — 29일 뒤/);
+    expect(soon(180).length).toBeGreaterThan(0);
+    expect(soon(181)).toEqual([]);
+  });
 });
