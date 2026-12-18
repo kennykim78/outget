@@ -3,6 +3,7 @@
 //   홈 문서의 homeVetListed 추가분을 제외하고, 받침 있는 별칭의 「이라고도」를 옛 「라고도」로 되돌리면 갱신 전 sha256 과 바이트까지 같아야 한다 —
 //   즉 두 파일의 차이는 조사 한 글자뿐이다. 이후 의도한 산출물 변경이 이 파일들을 바꾸면 같은 방식의 증거를 남긴 뒤 이 시험을 지운다.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { COPY } from '../prerender/copy.js';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
 import { BASELINE_CASES, baseOptions, sha256 } from './fixtures/affiliate/baseline.js';
 import { withoutHomeVetListedHtml } from './fixtures/home-vet-baseline.js';
@@ -43,7 +44,8 @@ describe.each(Object.keys(PRE_PARTICLE))('410 별칭 조사 기준선 연속성 
     expect(html, label).toBeDefined();
     const current = withoutHomeVetListedHtml(file, html!);
     expect([...current.matchAll(LINE_RE)].map((m) => m[1]), label).toEqual(LINES[name][file]);
-    const restored = current.replace(LINE_RE, '>$1라고도 불러요<');
+    // 12/18: 병원 0 일 때의 홈 병원 제목 변경(의도)만 함께 되돌린다.
+    const restored = current.replace(COPY.homeA.vetTitleEmpty, COPY.homeA.vetTitle).replace(LINE_RE, '>$1라고도 불러요<');
     expect(sha256(restored), label).toBe(PRE_PARTICLE[name][file]);
     expect(sha256(current), label).not.toBe(PRE_PARTICLE[name][file]);
   });

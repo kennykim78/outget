@@ -130,7 +130,7 @@ export default function Explain({ page }: { page: WsPageData }) {
 
       <section className="ws-home-sec ws-explain ws-vet-split" data-ws-section="vet-split" aria-labelledby="ws-sec-vet-split-title">
         <div className="ws-explain-text">
-          <ExplainHead id="ws-sec-vet-split-title" title={COPY.homeA.vetTitle} lead={COPY.homeA.vetSub} />
+          <ExplainHead id="ws-sec-vet-split-title" title={rows.length > 0 ? COPY.homeA.vetTitle : COPY.homeA.vetTitleEmpty} lead={COPY.homeA.vetSub} />
           <a className="ws-home-link" href="/vet">
             {COPY.homeB.vetLink}
             <Arrow />

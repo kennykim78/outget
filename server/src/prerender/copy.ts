@@ -90,6 +90,8 @@ export const COPY = deepFreeze({
     habitatsTitle: sent('함께 살 집을 살펴봐요'),
     habitatsLead: sent('먹고, 쉬고, 움직이는 공간이에요.'),
     vetTitle: sent('진료하는 병원만 보여 드려요'),
+    /** 노출 병원 0 일 때의 제목 — 「보여 드려요」가 빈 안내와 어긋나지 않게(12/18 여정 점검 2). */
+    vetTitleEmpty: sent('우리 친구 병원을 찾아봐요'),
     vetSub: sent('우리 친구를 진료하는 곳을 찾아요.'),
     /** {name} = COPY.groups.* 표시명(287 S4 — 병원 행도 L1 과 같은 그룹명). 행 오른쪽 = 그 그룹 노출 타입 중 노출 병원이 진료하는 것(이름 · 구분). */
     vetRow: '{name} 진료 병원',

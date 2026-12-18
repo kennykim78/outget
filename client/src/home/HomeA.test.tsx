@@ -375,6 +375,7 @@ describe('홈 A 설명 섹션(286 U3c·U3d·U3e)', () => {
     sec = document.querySelector('[data-ws-section="vet-split"]') as HTMLElement;
     expect(sec.querySelector('li[data-ws-group]')).toBeNull();
     expect(sec).toHaveTextContent(COPY.homeB.vetEmpty);
+    expect(sec.querySelector('h2')).toHaveTextContent(COPY.homeA.vetTitleEmpty);
   });
 
   it('287 S4: 합성 PARROT 타입 노출 + 그 타입 진료 병원 → 병원 행 이름 「조류 진료 병원」, 같은 페이지 L1 그룹 머리도 「조류」', () => {
