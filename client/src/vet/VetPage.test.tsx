@@ -115,6 +115,21 @@ describe('S15 /vet 「주변 병원·소동물 샵 찾기」', () => {
     expect(window.location.search).toBe('');
   });
 
+  it("입력칸에서 Enter 는 첫 번째 지도 검색 링크를 연다(한글 조합 중 Enter 는 무시)", () => {
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    const input = screen.getByLabelText(VET_SEARCH_COPY.regionLabel);
+    const opened: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      opened.push(this.getAttribute("href") ?? "");
+    });
+    fireEvent.change(input, { target: { value: "서울 마포구" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(opened).toEqual([]);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(opened).toEqual([naverMapSearchUrl(`서울 마포구 ${VET_SEARCH_COPY.vetQuery}`)]);
+    click.mockRestore();
+  });
+
   it('vetSearchUrl: 빈 지역이면 검색어만, "/"·"?"·"#" 도 한 세그먼트로 인코딩', () => {
     expect(vetSearchUrl('   ', '특수동물병원')).toBe(naverMapSearchUrl('특수동물병원'));
     const u = vetSearchUrl('a/b?c#d', 'q');
