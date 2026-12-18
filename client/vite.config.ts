@@ -76,7 +76,7 @@ export default defineConfig({
         icons: [],
       },
       // D9: HTML 은 프리캐시하지 않는다(페이지마다 ws-data 가 달라 셸 하나로 대체 불가). navigateFallback 끔.
-      //   문서 이동 → NetworkFirst(3초, 오프라인이면 마지막 본 페이지), 카탈로그(내용 해시 파일명) → CacheFirst,
+      //   문서 이동 → NetworkFirst(시간 제한 없음 — 느린 망에서 옛 HTML 을 내놓지 않는다. 오프라인일 때만 마지막 본 페이지), 카탈로그(내용 해시 파일명) → CacheFirst,
       //   /api → NetworkOnly(사용자·이벤트 응답 캐시 0).
       workbox: {
         navigateFallback: null,
@@ -88,11 +88,10 @@ export default defineConfig({
             // 문서 이동만, 단 /api·/auth·/admin 최상위 이동은 캐시하지 않는다(SEC). 7일 지난 페이지는 오프라인에서도 버린다
             // (회수·강등된 페이지가 무기한 남지 않게).
             urlPattern: ({ request, url }) =>
-              request.mode === 'navigate' && !/^\/(?:api|auth|admin|save)(?:\/|$)/.test(url.pathname), // save: #t= 토큰이 캐시 요청 키에 남지 않게(perf-sec L2)
+              request.mode === 'navigate' && !/^\/(?:api|auth|admin|save|search)(?:\/|$)/.test(url.pathname), // save: #t= 토큰이 캐시 요청 키에 남지 않게(perf-sec L2)
             handler: 'NetworkFirst',
             options: {
               cacheName: 'ws-html',
-              networkTimeoutSeconds: 3,
               expiration: { maxEntries: 50, maxAgeSeconds: 7 * 24 * 60 * 60 },
               // 377 S1: no-store(피드 변형 HTML)는 담지도 내놓지도 않는다.
               plugins: [wsHtmlNoStore],
