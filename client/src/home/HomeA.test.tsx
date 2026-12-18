@@ -361,6 +361,13 @@ describe('홈 A 설명 섹션(286 U3c·U3d·U3e)', () => {
     expect(sec.querySelectorAll('button, .ws-btn--fill')).toHaveLength(0);
   });
 
+  it('함께 살 집 = 소동물 먼저, 앵무새 뒤(묶음 안은 받은 순서)', () => {
+    const t = (id: string, group: typeof golden.group) => ({ ...golden, id, slug: id.replace('-', '/'), group });
+    render(<App page={home({ types: [t('a-mammal', 'SMALL_MAMMAL'), t('b-parrot', 'PARROT'), t('c-mammal', 'SMALL_MAMMAL')] })} captured={NO_CAPTURE} />);
+    const ids = Array.from(document.querySelectorAll('[data-ws-section="habitats"] a.ws-habitat')).map((x) => x.getAttribute('data-ws-id'));
+    expect(ids).toEqual(['animalTypes#a-mammal', 'animalTypes#c-mammal', 'animalTypes#b-parrot']);
+  });
+
   it('병원 = 그룹별 진료 타입 집계(이름·주소·전화 0), 0곳이면 「확인된 병원이 아직 없어요」', () => {
     const { unmount } = render(<App page={full({ vets: [vet] })} captured={NO_CAPTURE} />);
     let sec = document.querySelector('[data-ws-section="vet-split"]') as HTMLElement;

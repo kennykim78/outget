@@ -246,7 +246,8 @@ function homeExplain(data: WsPageData['data']): string[] {
       tone: 'home',
       titleHtml: h(COPY.homeA.habitatsTitle),
       lead: [COPY.homeA.habitatsLead],
-      items: data.types.map((t) =>
+      // 소동물 먼저, 앵무새 뒤(묶음 안은 시드 순서) — client Explain 과 같은 규칙.
+      items: [...data.types].sort((x, y) => Number(x.group === 'PARROT') - Number(y.group === 'PARROT')).map((t) =>
         [
           `<li class="ws-starter-item"><a class="ws-starter ws-habitat" href="${a(hrefOf(`/${t.slug}`))}" data-ws-id="animalTypes#${a(t.id)}">`,
           // 359: 종별 종 자리 사진(engine resolvePhoto habitat) — 다른 종 장면 대체 없음(D-1 A).

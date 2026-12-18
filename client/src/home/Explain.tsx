@@ -112,7 +112,8 @@ export default function Explain({ page }: { page: WsPageData }) {
         prevLabel={null}
         nextLabel={null}
       >
-        {types.map((t) => (
+        {/* 소동물 먼저, 앵무새 뒤(묶음 안은 받은 순서) — 프리렌더(misc.ts)와 같은 규칙. */}
+        {[...types].sort((x, y) => Number(x.group === 'PARROT') - Number(y.group === 'PARROT')).map((t) => (
           <li key={t.id} className="ws-starter-item">
             <a className="ws-starter ws-habitat" href={typeHomeHref(t)} data-ws-id={`animalTypes#${t.id}`}>
               <PhotoTile photo={t.photos?.habitat} className="ws-starter-photo" />

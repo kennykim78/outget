@@ -871,3 +871,18 @@ describe('Taxon 미검수 — 타입 노출, legal 문구·Taxon 참조 비노�
     expect(all).not.toContain(note);
   });
 });
+
+describe('home habitat grid lists small mammals before parrots', () => {
+  it('keeps one block per group', () => {
+    // 로보로브스키는 GENERAL_INFO(작성일 2026-11-23)라 그 뒤 기준일이어야 목록에 있다.
+    const b = build(realSeed(), false, '2026-12-18');
+    const html = b.pages.find((x) => x.route.path === '/')?.html as string;
+    const ids = [...html.matchAll(/class="ws-starter ws-habitat"[^>]*data-ws-id="animalTypes#([^"]+)"/g)].map((x) => x[1]);
+    const rows = realSeed().animalTypes as unknown as { id: string; group: string }[];
+    const groups = ids.map((id) => rows.find((t) => t.id === id)?.group);
+    expect(groups).toContain('PARROT');
+    expect(groups).not.toContain(undefined);
+    expect(ids).toContain('hamster-robo');
+    expect(groups).toEqual([...groups].sort((x, y) => Number(x === 'PARROT') - Number(y === 'PARROT')));
+  });
+});
