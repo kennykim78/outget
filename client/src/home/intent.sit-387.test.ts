@@ -4,7 +4,8 @@ import { intentHref } from './intent';
 
 const cage = req('cage', 'REQUIRED');
 cage.item.specSchema.fields = [{ key: 'width', label: '폭', type: 'number', min: 1, max: 500 }];
-const wheel = { ...req('wheel', 'REQUIRED'), item: { ...req('wheel', 'REQUIRED').item, specSchema: cage.item.specSchema } };
+cage.minSpec = { rules: [{ key: 'width', op: 'gte', value: 10, reason: 'r' }] };
+const wheel = { ...req('wheel', 'REQUIRED'), item: { ...req('wheel', 'REQUIRED').item, specSchema: cage.item.specSchema }, minSpec: cage.minSpec };
 
 describe('387 SIT intent fallback', () => {
   it.each([wheel, req('bowl', 'REQUIRED')])('SIT는 route 품목 $supplyItemId만 fallback 후보', (item) => {

@@ -1,5 +1,5 @@
 // 홈 A(미선택 — 히어로·하단 CTA) · /{family} · /supplies · /supplies/{item}[/{type}] · /vet[/{region}] · /credits · 404.
-import {
+import { hasSpecStandard,
   ANIMAL_GROUPS,
   PICK_PATH,
   SPEC_WORDS,
@@ -96,6 +96,18 @@ function homeVets(m: SiteModel): SiteModel['vets'] {
   return sortVets(m.vets).slice(0, HOME_VETS_MAX);
 }
 
+/** 헤더 「크기 확인」 대상 = 견줄 기준(최소·권장 규칙)이 있는 첫 노출 요구사항. */
+const checkTargetId = (t: Pick<TypeModel, 'requirements'>): string | undefined =>
+  t.requirements.find((x) => hasSpecStandard(x.pub))?.item.id;
+
+/** /supplies·/vet 의 ws-data types — 홈과 같은 specCheckItemId 를 실어 헤더 「크기 확인」이 종 페이지로 빠지지 않게 한다. */
+function headerTypes(m: SiteModel): WsPageData['data']['types'] {
+  return allTypes(m).map((pub, i) => {
+    const itemId = checkTargetId(m.types[i]);
+    return itemId ? { ...pub, specCheckItemId: itemId } : pub;
+  });
+}
+
 /**
  * 홈 ws-data types(R6 G3b) — 노출 타입 전체 + 타입별 specCheckItemId: 노출 요구사항(t.requirements — 이미 엔진 순서
  *   orderHint → priority → 시드 순) 중 specSchema.fields 가 있는 첫 항목 id. 요구사항 전체는 싣지 않는다(LCP·ws-data 크기).
@@ -110,13 +122,13 @@ export function homeTypes(m: {
   // L-4: 목록 상한을 적용하기 전의 공개 병원만 집계한다(비공개 시드 행은 projectSite 에서 제외됨).
   const treated = new Set((includeVetSummary ? m.vets : []).flatMap((v) => (Array.isArray(v.treats) ? v.treats : [])));
   return m.types.map((t, i) => {
-    const r = t.requirements.find((x) => x.item.specSchema.fields.length > 0);
+    const itemId = checkTargetId(t);
     const explain = i === 0 ? homeAExplainOf(t.requirements.map((x) => x.pub)) : null;
     // 286 U3b: /{slug}/setup 이 있는 타입(routes.ts 와 같은 조건 — 노출 구성안 1개 이상)만 setupAvailable.
     return {
       ...t.pub,
       ...(treated.has(t.pub.id) ? { homeVetListed: true as const } : {}),
-      ...(r ? { specCheckItemId: r.item.id } : {}),
+      ...(itemId ? { specCheckItemId: itemId } : {}),
       ...(t.bundles.length > 0 ? { setupAvailable: true as const } : {}),
       ...(explain ? { homeExplain: explain } : {}),
       // 359 D-3: 대표 타입에만, 그 타입이 장면 허용 종일 때만(project.ts — engine publicHomeScenes). 없으면 키 없음.
@@ -451,7 +463,7 @@ export function renderSupplies(m: SiteModel, ctx: PageContext): RenderedPage {
       `<p>${h(m.items.length ? COPY.supplies.intro : COPY.supplies.empty)}</p>`,
       ...cells,
     ],
-    data: { ...emptyData(), types: allTypes(m) },
+    data: { ...emptyData(), types: headerTypes(m) },
   });
 }
 
@@ -591,7 +603,7 @@ export function renderVet(m: SiteModel, ctx: PageContext): RenderedPage {
     main: [`<h1>${h(COPY.vet.searchTitle)}</h1><p class="ws-vet-note">${h(COPY.vet.searchLead)}</p>${search}`],
     mainAttrs: { 'data-ws-vet-layout': 'list' },
     mainClass: 'ws-vet-page',
-    data: { ...emptyData(), types: allTypes(m), vets },
+    data: { ...emptyData(), types: headerTypes(m), vets },
   });
 }
 
