@@ -142,14 +142,15 @@ function homeSecHead(id: string, title: string, lead?: string | null): string {
   }</div>`;
 }
 
-/** 접히는 섹션 — client HomeB FoldSection 과 같은 마크업. */
-function foldSection(o: { section: string; className: string; titleId: string; title: string; dataId?: string; body: readonly string[] }): string[] {
+/** 접히는 섹션 — client HomeB FoldSection 과 같은 마크업. action(행동 링크)은 접힘 밖에 늘 보인다. */
+function foldSection(o: { section: string; className: string; titleId: string; title: string; dataId?: string; body: readonly string[]; action?: string }): string[] {
   return [
     `<section class="ws-home-sec ${o.className}" data-ws-section="${a(o.section)}"${o.dataId ? ` data-ws-id="${a(o.dataId)}"` : ''} aria-labelledby="${a(o.titleId)}">`,
     '<details class="ws-fold">',
     `<summary><h2 id="${a(o.titleId)}" class="ws-t-section ws-home-sec-title">${h(o.title)}</h2></summary>`,
     ...o.body,
     '</details>',
+    ...(o.action ? [o.action] : []),
     '</section>',
   ];
 }
@@ -235,6 +236,7 @@ function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): s
         titleId: 'ws-sec-spec-title',
         title: formatCopy(COPY.homeB.specTitle, { name: spec.r.item.name }),
         dataId: `supplyRequirements#${spec.r.requirementId}`,
+        action: `<a class="ws-home-link" href="${a(hrefOf(`${base(t)}/check/${spec.r.item.id}`))}">${h(formatCopy(COPY.homeB.specMine, { name: spec.r.item.name }))}${ARROW}</a>`,
         body: [
           '<div class="ws-spec-sec-body">',
           '<div class="ws-spec-sec-text">',
@@ -243,7 +245,6 @@ function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): s
           `<p class="ws-spec-sec-num"><span class="ws-spec-sec-value">${h(figureValueText(spec.figure))}</span>${
             spec.figure.unit ? `<span class="ws-spec-sec-unit">${h(spec.figure.unit)}</span>` : ''
           }</p>`,
-          `<a class="ws-home-link" href="${a(hrefOf(`${base(t)}/check/${spec.r.item.id}`))}">${h(formatCopy(COPY.homeB.specMine, { name: spec.r.item.name }))}${ARROW}</a>`,
           '</div>',
           photoTile(t.pub.photos?.spec, 'ws-spec-sec-photo'),
           '</div>',
@@ -299,8 +300,8 @@ function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): s
     body: [
       `<p class="ws-t-body ws-muted ws-home-sec-lead">${h(COPY.vet.searchLead)}</p>`,
       `<p class="ws-t-meta ws-muted">${h(COPY.find.note)}</p>`,
-      `<a class="ws-home-link" href="/vet">${h(COPY.homeB.vetLink)}${ARROW}</a>`,
     ],
+    action: `<a class="ws-home-link" href="/vet">${h(COPY.homeB.vetLink)}${ARROW}</a>`,
   });
   // 격자에 카드가 하나라도 있을 때만 「아직 비어 있는 품목」(접힘) — client HomeB 와 같은 규칙.
   const carded = new Set([...t.products.map((p) => p.supplyItemId), ...feedCards.map((c) => c.supplyItemId)]);

@@ -152,6 +152,8 @@ describe('홈 B 마크업 = React HomeB(빈 저장소)', () => {
     );
     // 접힘 섹션: JS 없이 열리는 details — 닫힘이 기본, 내용은 HTML 에 있다.
     for (const id of ['spec', 'vet']) expect(main).toMatch(new RegExp(`data-ws-section="${id}"[^>]*>\\s*<details class="ws-fold">\\s*<summary>\\s*<h2 `));
+    // 행동 링크는 접힘 밖(닫힌 상태에서도 보인다, 12/18 여정 점검 3)
+    for (const id of ['spec', 'vet']) expect(main).toMatch(new RegExp(`data-ws-section="${id}"(?:(?!</section>)[\\s\\S])*</details>\\s*<a class="ws-home-link" `));
     expect(main).not.toContain('<details class="ws-fold" open');
     expect(main).toContain(`<p class="ws-t-meta ws-muted">${COPY.find.note}</p>`);
     expect(main).toContain(`<a class="ws-home-link ws-save-link" href="/save">${COPY.homeB.saveLink}<span aria-hidden="true"> →</span></a>`);

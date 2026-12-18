@@ -76,13 +76,14 @@ export function specTarget(reqs: readonly PublicRequirement[]): { r: PublicRequi
   return null;
 }
 
-/** 접히는 섹션 — 제목(h2)이 summary. 서버 type.ts foldSection 과 같은 마크업. */
+/** 접히는 섹션 — 제목(h2)이 summary, action(행동 링크)은 접힘 밖에 늘 보인다. 서버 type.ts foldSection 과 같은 마크업. */
 function FoldSection({
   section,
   className,
   titleId,
   title,
   dataId,
+  action,
   children,
 }: {
   section: string;
@@ -90,6 +91,7 @@ function FoldSection({
   titleId: string;
   title: string;
   dataId?: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -102,6 +104,7 @@ function FoldSection({
         </summary>
         {children}
       </details>
+      {action}
     </section>
   );
 }
@@ -412,6 +415,12 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
           titleId="ws-sec-spec-title"
           title={formatCopy(COPY.homeB.specTitle, { name: spec.r.item.name })}
           dataId={`supplyRequirements#${spec.r.requirementId}`}
+          action={
+            <a className="ws-home-link" href={encodeURI(`/${type.slug}/check/${spec.r.item.id}`)}>
+              {formatCopy(COPY.homeB.specMine, { name: spec.r.item.name })}
+              <Arrow />
+            </a>
+          }
         >
           <div className="ws-spec-sec-body">
             <div className="ws-spec-sec-text">
@@ -423,10 +432,6 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
                 <span className="ws-spec-sec-value">{figureValueText(spec.figure)}</span>
                 {spec.figure.unit ? <span className="ws-spec-sec-unit">{spec.figure.unit}</span> : null}
               </p>
-              <a className="ws-home-link" href={encodeURI(`/${type.slug}/check/${spec.r.item.id}`)}>
-                {formatCopy(COPY.homeB.specMine, { name: spec.r.item.name })}
-                <Arrow />
-              </a>
             </div>
             <PhotoTile photo={type.photos?.spec} className="ws-spec-sec-photo" />
           </div>
@@ -437,13 +442,20 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
       <TipList slug={type.slug} tips={tips} reqs={reqs} />
 
       {/* 병원(접힘) — /vet(시·군·구 → 네이버 지도 검색, S15) 안내 + 「확인한 곳이 아니에요」 고지 + 링크. 병원 카드 레일 없음(ws-data vets 는 보존) */}
-      <FoldSection section="vet" className="ws-vet-sec" titleId="ws-sec-vet-title" title={vetTitle}>
+      <FoldSection
+        section="vet"
+        className="ws-vet-sec"
+        titleId="ws-sec-vet-title"
+        title={vetTitle}
+        action={
+          <a className="ws-home-link" href="/vet">
+            {COPY.homeB.vetLink}
+            <Arrow />
+          </a>
+        }
+      >
         <p className="ws-t-body ws-muted ws-home-sec-lead">{COPY.vet.searchLead}</p>
         <p className="ws-t-meta ws-muted">{COPY.find.note}</p>
-        <a className="ws-home-link" href="/vet">
-          {COPY.homeB.vetLink}
-          <Arrow />
-        </a>
       </FoldSection>
 
       {/* 저장 안내 — /save 는 텍스트 링크(L8) */}

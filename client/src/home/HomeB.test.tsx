@@ -228,6 +228,9 @@ describe('홈 B(R4-2)', () => {
     expect(spec.querySelector('.ws-spec-sec-label')).toHaveTextContent(COPY.verdict.minSpecLabel);
     expect(spec.querySelector('.ws-spec-sec-value')).toHaveTextContent('61×41');
     expect(spec.querySelector('.ws-spec-sec-unit')).toHaveTextContent('cm');
+    // 행동 링크는 접힘 밖(닫힌 상태에서도 보인다, 12/18 여정 점검 3)
+    expect(spec.querySelector(':scope > a.ws-home-link')).not.toBeNull();
+    expect(spec.querySelector('details a.ws-home-link')).toBeNull();
     expect(spec.querySelector('a')).toHaveAttribute('href', '/hamster/golden/check/cage');
     expect(spec.querySelector('a')).toHaveTextContent('내 케이지 확인하기');
     unmount();
