@@ -8,7 +8,7 @@
 //   - 데이터: 같은 문서 ws-data 요구사항(useLayerPage) + 공개 카탈로그 엔진. 대상 없으면 닫는다.
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { COPY, formatCopy } from '@ws/copy';
-import { buildSearchLinks, chipSpecText, type SpecCheckResult } from '@ws/engine';
+import { hasSpecStandard, buildSearchLinks, chipSpecText, type SpecCheckResult } from '@ws/engine';
 import { useLayerPage } from '../app/layerPage';
 import CageStep from '../context/CageStep';
 import { CAGE_ITEM_ID, toUserContext, useCage } from '../context/cageStore';
@@ -273,6 +273,9 @@ export default function SpecCheckLayer({ props, close }: LayerContentProps) {
                 <p id={describedId} className="ws-t-meta ws-spec-muted">{`${type.displayName} · ${requirement.item.name}`}</p>
                 <h3 className="ws-t-title ws-spec-ask">{formatCopy(COPY.checkLayer.ask, { name: requirement.item.name })}</h3>
                 <p className="ws-t-meta ws-spec-muted">{headMeta}</p>
+                {hasSpecStandard(requirement) ? null : (
+                  <p className="ws-t-body">{formatCopy(COPY.verdict.titleNoCriteria, { animal: type.displayName })}</p>
+                )}
               </div>
               {catalog.status === 'failed' ? (
                 <p className="ws-t-body ws-spec-notice" role="status" data-ws-notice="catalog">

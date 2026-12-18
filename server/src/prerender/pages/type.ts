@@ -547,6 +547,7 @@ function layerL5(t: TypeModel, r: RequirementModel): string {
     `<p id="ws-layer-desc" class="ws-meta">${h(t.pub.displayName)} · ${h(r.item.name)}</p>`,
     `<h3 class="ws-spec-ask">${h(formatCopy(COPY.checkLayer.ask, { name: r.item.name }))}</h3>`,
     `<p class="ws-meta">${h(headMeta)}</p>`,
+    ...(hasSpecStandard(r.pub) ? [] : [`<p class="ws-t-body">${h(formatCopy(COPY.verdict.titleNoCriteria, { animal: t.pub.displayName }))}</p>`]),
     '<form class="ws-check" data-ws-form="spec-check"><fieldset disabled>',
     ...fields.map((x) => `<div class="ws-field">${x}</div>`),
     `<button type="submit">${h(COPY.checkLayer.submit)}</button>`,
