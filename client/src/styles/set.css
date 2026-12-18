@@ -241,12 +241,13 @@ main.ws-page[data-ws-route='SET_DETAIL'] h2.ws-set-row-item {
 }
 
 /* 44 터치: 세트 상세·구매 목록·공용 리스트의 텍스트 링크(전체 보기·검색 링크·상품 제목·용품 링크) + /setup 비교 제목 링크 */
-main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST']) :is(.ws-set-all, .ws-search, .ws-list-more, .ws-list-check, .ws-buy-back, .ws-buy-group li) a,
+main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST']) :is(.ws-set-all, .ws-search, .ws-list-more, .ws-list-check, .ws-buy-back, .ws-buy-group li, .ws-set-find .ws-t-meta) a,
 main.ws-page:is([data-ws-route='SET_DETAIL'], [data-ws-route='SET_BUY'], [data-ws-route='ITEM_LIST']) a.ws-set-title,
 main.ws-page[data-ws-route='SETUP'] .ws-bundle > h2 > a {
   display: inline-flex;
   align-items: center;
   min-height: var(--ws-touch);
+  min-width: var(--ws-touch);
 }
 
 .ws-list-base {
