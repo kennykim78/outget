@@ -198,6 +198,11 @@ export function isSmallOnly(schema: SpecSchema, product: SpecCheckResult['produc
   return mins.length > 0 && shortfalls(schema, product, minSpec).length === mins.length;
 }
 
+/** 최소 규칙이 없는 품목(권장만) — 「최소 기준 충족」이라 말할 근거가 없다. */
+export function hasNoMinRules(minSpec: RuleSet | null | undefined): boolean {
+  return !(Array.isArray(minSpec?.rules) && minSpec.rules.length > 0);
+}
+
 /** 판정 제목 문장(제품 단 기준). 제품 충족·권장 미만인데 호환(compatVerdict)이 CHECK·BELOW_MIN 이면 호환을 반영한 문장 — 성공 문장 금지. */
 export function verdictTitle(
   schema: SpecSchema,
@@ -213,6 +218,11 @@ export function verdictTitle(
       if (compatVerdict === 'BELOW_MIN') return formatCopy(COPY.verdict.titleOkCompatBelowMin, { name: names.item });
       return formatCopy(COPY.verdict.titleOk, { name: names.item });
     case 'BELOW_RECOMMENDED':
+      if (hasNoMinRules(minSpec)) {
+        if (compatVerdict === 'CHECK') return COPY.verdict.titleRecOnlyCompatCheck;
+        if (compatVerdict === 'BELOW_MIN') return COPY.verdict.titleRecOnlyCompatBelowMin;
+        return COPY.verdict.titleRecOnly;
+      }
       if (compatVerdict === 'CHECK') return COPY.verdict.titleBelowRecommendedCompatCheck;
       if (compatVerdict === 'BELOW_MIN') return COPY.verdict.titleBelowRecommendedCompatBelowMin;
       return COPY.verdict.titleBelowRecommended;

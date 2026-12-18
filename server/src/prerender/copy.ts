@@ -287,6 +287,7 @@ export const COPY = deepFreeze({
     input: '입력',
     productOk: '권장 기준까지 충족',
     productBelowRecommended: '최소 기준 충족 · 권장 미만',
+    productRecOnly: '권장 조건 미충족',
     productBelowMin: '최소 규격 미달',
     productCheck: '판정할 정보가 더 필요해요',
     /** arch-23 A6 — 종별 규격 기준 없음(엔진 isNoCriteria). 사유 문장은 엔진 Reason.message 를 그대로 쓴다. */
@@ -311,6 +312,9 @@ export const COPY = deepFreeze({
     markNone: '기준 없음',
     markInput: '입력 필요',
     titleOk: sent('{name} 기준을 충족해요'),
+    titleRecOnly: sent('권장 조건과는 달라요'),
+    titleRecOnlyCompatCheck: sent('권장 조건과는 달라요, 케이지와도 확인이 필요해요'),
+    titleRecOnlyCompatBelowMin: sent('권장 조건과는 다르고, 케이지와는 맞지 않는 조건이 있어요'),
     titleBelowRecommended: sent('최소 기준은 충족하고 권장에는 못 미쳐요'),
     titleSmall: sent('{name} 크기가 최소 기준보다 작아요'),
     titleBelowMin: sent('{name} 최소 기준에 맞지 않는 항목이 있어요'),
