@@ -51,6 +51,10 @@ export const VET_CSP = [
   ...CSP_COMMON_TAIL,
 ].join('; ');
 
+// 서비스워커 스크립트 전용(루트의 sw.js 와 workbox 런타임).
+const SW_SCRIPT = /^\/(?:sw|workbox-[A-Za-z0-9_-]+)\.js$/;
+export const SW_CSP = "default-src 'none'; script-src 'self'; connect-src 'self'";
+
 /**
  * 362 N11(353 §7): 피드 이미지 핫링크 호스트 — 런타임 env WS_FEED_IMG_HOSTS(쉼표 구분). 빈 값(기본) = SPA_CSP 바이트 동일.
  *   각 값은 엔진 상수 FEED_IMAGE_HOSTS(공급자별) 의 항목과 정확히 같아야 한다 — 아니면 기동 거부(fail-closed).
@@ -454,6 +458,13 @@ export function mountSpa(app: Express, opts: MountSpaOptions = {}): void {
     }
     return r.file;
   };
+
+  // 서비스워커는 자기 응답의 CSP 를 따른다 — 기본값(default-src 'none')이면 workbox importScripts 와 fetch 가 막혀
+  //   프리캐시·오프라인이 0이 된다. 워커 두 파일에만 같은 오리진 스크립트·연결을 연다.
+  app.use((req, res, next) => {
+    if (SW_SCRIPT.test(req.path)) res.setHeader('Content-Security-Policy', SW_CSP);
+    next();
+  });
 
   // F2a: 정적 자산의 사전 압축본 — 원본이 dist 안의 실제 파일이고 사본이 검증될 때만. 아니면 express.static 이 원본.
   //   '..'·dot 세그먼트·역슬래시·NUL 은 손대지 않고 express.static 에 넘긴다(기존 거부 동작 유지).

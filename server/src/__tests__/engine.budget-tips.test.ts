@@ -231,6 +231,15 @@ describe('tipReferenceUrlProblem — 글 페이지만(O-4)', () => {
     'https://dcinside.com/board/1',
   ])('거부 %s', (u) => expect(tipReferenceUrlProblem(u)).not.toBeNull());
 
+  it('isTipReferenceValid 링크 확인일: STALE_DAYS 까지 통과, 하루 넘거나 미래면 탈락', () => {
+    const d = Date.UTC(2026, 10, 22) / 86400000;
+    const at = (n: number) => ({ ...REF, checkedAt: new Date((d + n) * 86400000).toISOString().slice(0, 10) });
+    expect(isTipReferenceValid(at(-STALE_DAYS), d)).toBe(true);
+    expect(isTipReferenceValid(at(-STALE_DAYS - 1), d)).toBe(false);
+    expect(isTipReferenceValid(at(0), d)).toBe(true);
+    expect(isTipReferenceValid(at(1), d)).toBe(false);
+  });
+
   it('isTipReferenceValid 는 키 정확히 4개', () => {
     const d = Date.UTC(2026, 10, 22) / 86400000;
     expect(isTipReferenceValid(REF, d)).toBe(true);

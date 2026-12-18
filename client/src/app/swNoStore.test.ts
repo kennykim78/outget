@@ -28,3 +28,10 @@ describe('wsHtmlNoStore', () => {
     expect(viteConfig).toMatch(/cacheName: 'ws-html',[\s\S]{0,300}plugins: \[wsHtmlNoStore\]/);
   });
 });
+
+describe('ws-html 런타임 캐시', () => {
+  it('시간 제한 없음(옛 HTML 은 오프라인에서만) · 검색어 주소는 담지 않음', () => {
+    expect(viteConfig).not.toContain('networkTimeoutSeconds:');
+    expect(viteConfig).toContain('(?:api|auth|admin|save|search)');
+  });
+});

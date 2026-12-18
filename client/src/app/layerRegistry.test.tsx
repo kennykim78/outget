@@ -27,17 +27,18 @@ describe('layerRegistry', () => {
     expect(layerRegistry.L8.title).toBe(COPY.save.title);
   });
 
-  it.each(['L1', 'L2', 'L5', 'L8'] as const)('%s: 빈 데이터에서도 렌더 안전', async (k) => {
+  it.each(['L1', 'L2', 'L8'] as const)('%s: 빈 데이터에서도 렌더 안전', async (k) => {
     host();
     act(() => layerStore.open(k));
     // first open loads the layer chunk; 1s default is short on a loaded CI runner
     expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
-  it.each(['L4', 'L7'] as const)('%s: ws-data 에 대상이 없으면 레이어를 닫는다', async (k) => {
+  it.each(['L4', 'L5', 'L7'] as const)('%s: ws-data 에 대상이 없으면 레이어를 닫는다', async (k) => {
     host();
     act(() => layerStore.open(k, { typeId: golden.id, itemId: 'none', productId: 'none' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // the layer closes itself once its chunk has loaded; allow a slow first load
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 4000 });
   });
 
   it('layerWsId: L4·L5 = supplyRequirements#{requirementId}, L7 = curatedProducts#{id}, 없으면 null', () => {

@@ -19,7 +19,7 @@ import type { UserRepository } from '../auth/user.repo.js';
 import type { SaveConfig } from './config.js';
 import { clearSessionCookie, readSessionId, serializeSessionCookie, SESSION_MAX_AGE_S } from './cookie.js';
 import { OPAQUE_RE, randomOpaque, sha256Hex } from './crypto.js';
-import { normalizeEmail } from './email.js';
+import { emailThrottleKey, normalizeEmail } from './email.js';
 import { maskEmail } from './mail.js';
 import type { MagicTokenRepository, SessionRepository } from './save.repo.js';
 import {
@@ -31,6 +31,7 @@ import {
   SESSION_RETENTION_MS,
   type Clock,
 } from './session.js';
+import type { DailyCap } from '../middleware/daily-cap.js';
 
 export const MAGIC_TTL_MS = 15 * 60 * 1000;
 export const MAGIC_ENTRIES = ['home', 'checklist', 'direct'] as const;
@@ -86,6 +87,7 @@ export interface MagicDeps {
   sessions: SessionRepository;
   config: SaveConfig;
   now: Clock;
+  mailCap: DailyCap;
 }
 
 /**
@@ -116,7 +118,7 @@ export function isErasedDuringVerify(err: unknown): boolean {
 }
 
 export function createMagicRouter(deps: MagicDeps): Router {
-  const { users, tokens, sessions, config, now } = deps;
+  const { users, tokens, sessions, config, now, mailCap } = deps;
   const throttle = new EmailThrottle();
   const router = Router();
 
@@ -135,7 +137,12 @@ export function createMagicRouter(deps: MagicDeps): Router {
         return;
       }
       const t = now();
-      if (!throttle.take(sha256Hex(email), t.getTime())) {
+      if (!throttle.take(sha256Hex(emailThrottleKey(email)), t.getTime())) {
+        res.status(429).json({ error: 'rate_limited' });
+        return;
+      }
+      const slot = await mailCap.take(1, t);
+      if (slot.allowed === 0) {
         res.status(429).json({ error: 'rate_limited' });
         return;
       }
@@ -153,6 +160,7 @@ export function createMagicRouter(deps: MagicDeps): Router {
       try {
         await config.transport.send({ to: email, subject: MAGIC_MAIL_SUBJECT, text: magicMailText(link) });
       } catch {
+        mailCap.release(slot);
         res.status(503).json(UNAVAILABLE);
         return;
       }

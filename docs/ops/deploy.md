@@ -35,6 +35,7 @@
 | `WS_EVENT_DAILY_CAP` | 익명 이벤트(`/api/events`) 하루 저장 행 상한(서울 날짜 기준, 기본 10000, 0 이상 정수 — 0이면 저장 안 함, 비숫자·음수면 기동 중단). 넘친 이벤트는 저장하지 않고 응답은 그대로 204. 근거: 행 약 250B(최대 1.4KB) × 90일 보존 → 평균 약 225MB, 최악 약 1.3GB(+VACUUM 사본·백업 5개) |
 | `WS_VET_REPORT_DAILY_CAP` | 병원 제보(`/api/vets/reports`) 하루 저장 상한(기본 100, 0 이상 정수). 넘친 제보는 저장하지 않고 응답은 그대로 202. 제보는 접수 후 180일 지나면 자동 정리(확인된 병원은 남김). 상한을 그날 처음 치면 `[cap] vetReports daily cap reached date=… limit=…` 한 줄(이벤트는 `[cap] events …`, 날짜·숫자만) |
 | `WS_VET_REPORT_PER_IP_DAILY` | 병원 제보 IP별 하루 한도(기본 10, 0 이상 정수). 넘친 제보는 전역 상한을 쓰지 않고 응답은 그대로 202. IP 는 서버 메모리에서 그날의 무작위 키로 만든 해시로만 세고 날짜가 바뀌면 버린다 — DB·파일·로그에 남지 않는다 |
+| `WS_MAGIC_MAIL_DAILY_CAP` | Magic-link mails per Seoul day, all addresses together (default 100, integer 0 or more). Over the cap: 429, no mail. Counted in memory, so a restart resets it |
 | `WS_ALLOW_PRIVACY_PLACEHOLDER` | `1`이면 `/privacy`에 `{{KENNY:` 자리표시가 남아도 기동(경고). 점검·CI·내부 테스트 전용, 공개 운영 금지 — 운영 기동 시 처리방침에 자리표시가 있으면 기동을 거부한다. **공개 빌드(빌드 인자 WS_INDEXABLE=1 → prerender-manifest.json indexable=true)에서는 이 값이 있어도 무시하고 거부한다**(security 139 MED-2). 내부 테스트는 WS_INDEXABLE=0 유지 |
 
 백업 나이는 런타임 규칙(`now − N×24h`보다 오래된 파일)과 같게 분 단위로 판정한다. 7일이 지난 백업은 다음 정리 작업(기동 시·24시간마다) 때 지워진다 — 실제로는 최대 약 8일 남을 수 있다.
