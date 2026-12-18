@@ -30,9 +30,17 @@ function setHidden(el: HTMLElement, on: boolean): void {
 const SUFFIX = norm(formatCopy(COPY.search.animalItems, { animal: '' }));
 const animalOf = (sec: HTMLElement): string => norm(sec.querySelector('h2')?.textContent ?? '').replace(SUFFIX, '');
 
+/** 붙여 쓴 말("햄스터케이지")은 앞쪽의 가장 긴 동물 이름 조각(2자 이상)에서 끊는다. */
+function unglue(w: string, names: readonly string[]): string[] {
+  for (let i = w.length; i > 1; i -= 1) {
+    if (names.some((n) => n.includes(w.slice(0, i)))) return [w.slice(0, i), w.slice(i)];
+  }
+  return [w];
+}
+
 /** 동물 이름 조각(2자 이상)과 준비물 말로 나눔. 동물 조각이 없으면 null. */
 function splitAnimal(q: string, names: readonly string[]): { animals: string[]; rest: string } | null {
-  const words = q.split(/\s+/).map(norm).filter((w) => w !== '' && w !== SUFFIX);
+  const words = q.split(/\s+/).map(norm).flatMap((w) => unglue(w, names)).filter((w) => w !== '' && w !== SUFFIX);
   const animals = words.filter((w) => w.length > 1 && names.some((n) => n.includes(w)));
   return animals.length ? { animals, rest: words.filter((w) => !animals.includes(w)).join('') } : null;
 }

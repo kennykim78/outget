@@ -175,3 +175,12 @@ describe('S10 animal words in the query', () => {
     }
   });
 });
+
+describe('S10 animal and item without a space', () => {
+  it('splits a leading animal name from the item word', () => {
+    const main = load(searchPage());
+    expect(applySearch(main, '햄스터케이지', null)).toBe(3);
+    expect(applySearch(main, '골든햄스터케이지', null)).toBe(1);
+    for (const q of ['햄스터냉장고', '냉장고케이지']) expect(applySearch(main, q, null), q).toBe(0);
+  });
+});
