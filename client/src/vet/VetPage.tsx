@@ -65,6 +65,7 @@ export default function VetPage({ page }: VetPageProps) {
   const [found, setFound] = useState<Found | null>(null);
   const off = useRef(false);
   const shown = useRef(false);
+  const linksRef = useRef<HTMLParagraphElement>(null);
   const put = (v: Found | null) => {
     if (v === null && !shown.current) return;
     shown.current = v !== null;
@@ -122,9 +123,13 @@ export default function VetPage({ page }: VetPageProps) {
             autoComplete="off"
             maxLength={40}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter = 첫 번째 지도 검색 링크. 한글 조합 확정용 Enter 는 건너뛴다.
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) linksRef.current?.querySelector('a')?.click();
+            }}
           />
         </p>
-        <p className="ws-vet-search-links">
+        <p className="ws-vet-search-links" ref={linksRef}>
           {link(vetSearchUrl(text, C.vetQuery), C.vetLink, 'fill')}
           {link(vetSearchUrl(text, C.shopQuery), C.shopLink, 'outline')}
         </p>
