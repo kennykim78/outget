@@ -4,7 +4,7 @@
   "templateSha256": "3e13f48faee605886ac0e00a7cdc0ebc4ee71f4e0269e3ddbe25dc3fa675ceab",
   "cases": {
     "real": {
-      "404.html": "aa8b91e06af46ab9b35699a848f65ec9fd345e85698dc3f1e72addf35117ecbe",
+      "404.html": "70adec8076bb3f6bbd0c2f5d5b338db38258bf233164741037f89af721e0c95f",
       "credits/index.html": "6db72d5a9a34daa5754089bee64b887c8c73653bf6a172eef90f620429e5ed7e",
       "data/catalog.v1.a2e3e5c5.json": "a2e3e5c5648bf0a37ed2534dd54546144e77611792606ba2a151fcede000b2ad",
       "gerbil/check/bedding/index.html": "dcd61479e7e1d6e753ebb2016ed842c208ead24d36eb7b85722fab7b3ed088d5",
@@ -280,7 +280,7 @@
       "vet/index.html": "46cd015648f6e6aed1e371aed6591deb952cfe5ed5df8b6a79be9cf4abe5cf34"
     },
     "promotedTwo": {
-      "404.html": "ab930d3c93f3ce7a04e7670a9617b4b9cacc68c2d6756688e9289f8ca91a3eb1",
+      "404.html": "33012b425e9b30c049965df925e41f23e4e61e684579fc7cd7d275886c71b30d",
       "credits/index.html": "25656cec577f4bb59eaf19e56313ef4691849854c13e30ce52cd5405d546a99c",
       "data/catalog.v1.d6754d50.json": "d6754d502d41344eb780318b533f6a05610a1f0eaeb26f350468172387166a7b",
       "hamster/fixture/check/cage/index.html": "0782d25655f9463e8bfb3b3fec8d240a0491366b01a1a099618392c8a9da7aec",
@@ -323,7 +323,7 @@
       "vet/서울-마포구/index.html": "f3b15fb2e574ebf7500064d82df13a453650502e4dbdf13871255aacad5eb811"
     },
     "dwarfPreview": {
-      "404.html": "88a9fba44b356618476530720b8f3a1c61b2a9b2923334dc6ae7f48b1163220c",
+      "404.html": "36d41e54fac5b711aa14546e9f32be120f8553b9a8b4fc834f47c3ebf6596ccd",
       "credits/index.html": "88be645e85f0cbc82757950f1fff9d8329d73534d9a535ce438da23c2f57d478",
       "data/catalog.v1.b6f5556a.json": "b6f5556acda14d3ea48398ed7d373c65f1184aa7f414bf07f0fa6f3b319f3230",
       "hamster/dwarf/check/bedding/index.html": "17c6930ea1c19535d416777caee721af8dbb8400208ab25bfced2c04cf9ebcf2",
