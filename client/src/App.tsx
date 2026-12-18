@@ -14,6 +14,7 @@ import { LayerPageProvider } from './app/layerPage';
 import { installLayerWarmup, layerRegistry, layerWsId } from './app/layerRegistry';
 import { routeView } from './app/routeView';
 import StaticMain from './app/StaticMain';
+import { Setup100Watcher } from './checklist/reached100';
 import type { CapturedStatic } from './app/staticCapture';
 import HomeA from './home/HomeA';
 import HomeBFeed from './home/HomeBFeed';
@@ -102,7 +103,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
       </ChunkBoundary>
     );
   } else {
-    view = <StaticMain kind={page.route.kind} html={captured.main} />;
+    view = <StaticMain kind={page.route.kind} html={captured.main} requirements={page.data.requirements} />;
   }
 
   return (
@@ -124,6 +125,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
           (feedFooterAli(livePage, open) || gridAli ? COPY.affiliate.aliexpress : undefined)
         }
       />
+      <Setup100Watcher page={page} typeId={type?.id ?? null} />
       <LayerPageProvider page={livePage}>
         <LayerHost registry={layerRegistry} wsIdFor={(k, p) => layerWsId(page, k, p)} />
       </LayerPageProvider>

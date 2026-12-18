@@ -132,6 +132,26 @@ describe('L1 친구 선택', () => {
     expect(window.localStorage.getItem(ANIMAL_TYPE_KEY)).toBeNull();
   });
 
+  it('US-002 privacy: unmatched name typed but not submitted, then close (ESC) → nothing sent', async () => {
+    const d = openL1([golden, gerbil]);
+    const input = goUnsure(d);
+    for (const q of ['팬더', ' 고슴도치!! ']) fireEvent.change(input, { target: { value: q } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls).toEqual([]);
+  });
+
+  it('US-002: Enter then close with the same query → no duplicate; matched name on close → nothing', async () => {
+    const d = openL1([golden, gerbil]);
+    const input = goUnsure(d);
+    fireEvent.change(input, { target: { value: '고슴도치' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+    fireEvent.change(input, { target: { value: '사막다람쥐' } });
+    act(() => layerStore.close());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls).toEqual([['unknown_species_clicked', { query: '고슴도치' }]]);
+  });
+
   it('② 노출 타입 밖 이름 0 — 다른 이름·별칭으로 찾아도 data.types 에 없는 친구는 나오지 않는다', () => {
     const d = openL1([golden]);
     enterGroup(d, 1); // 앵무새: 노출 타입 없음
