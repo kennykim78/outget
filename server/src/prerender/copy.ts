@@ -695,6 +695,7 @@ export const COPY = deepFreeze({
     placeholder: '준비물 이름으로 찾기',
     submit: '찾기',
     none: sent('「{q}」에 맞는 준비물을 찾지 못했어요'),
+    covered: sent('지금은 햄스터·저빌·기니피그·앵무새 준비물을 다뤄요'),
     animalItems: '{animal} 준비물',
   },
   /** 세트 상세 맨 끝 「주변에서 찾기」 축약(05 spec §3.8) — 링크 문구·검색어는 COPY.vet 것 그대로. */

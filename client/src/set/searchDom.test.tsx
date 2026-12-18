@@ -120,6 +120,7 @@ describe('S10 /search 거르기', () => {
     const none = main.querySelector('[data-ws-search-none]')!;
     expect(none.textContent).toContain(formatCopy(COPY.search.none, { q: '없는준비물zz' }));
     expect(none.querySelector('a')!.getAttribute('href')).toBe('/supplies');
+    expect(none.textContent).toContain(COPY.search.covered);
     expect(visible(main)).toEqual([]);
     const input = main.querySelector<HTMLInputElement>('input[name="q"]')!;
     input.value = '';
