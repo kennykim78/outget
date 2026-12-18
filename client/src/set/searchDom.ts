@@ -34,6 +34,24 @@ const animalOf = (sec: HTMLElement): string => norm(sec.querySelector('h2')?.tex
 const parrot = (w: string): string => w.replace(/앵무새(?!장)/g, '앵무');
 const isAnimal = (name: string, w: string): boolean => name.includes(w) || (w === '앵무' && name.includes('코뉴어'));
 
+/** 준비물 이름과 다르게 흔히 쓰는 말. 낱말 전체가 같을 때만 바꾼다(「밥」이 「톱밥」에 걸리지 않게). */
+const ALIASES: ReadonlyMap<string, readonly string[]> = new Map(
+  Object.entries({
+    챗바퀴: ['쳇바퀴'],
+    휠: ['쳇바퀴'],
+    톱밥: ['베딩'],
+    바닥재: ['베딩'],
+    깔개: ['베딩'],
+    물통: ['급수기'],
+    물병: ['급수기'],
+    먹이: ['사료', '새모이'],
+    밥: ['사료', '새모이'],
+    밥그릇: ['사료그릇'],
+    사료통: ['사료그릇'],
+    이동가방: ['이동장'],
+  }),
+);
+
 /** 붙여 쓴 말("햄스터케이지")은 앞쪽의 가장 긴 동물 이름 조각(2자 이상)에서 끊는다. */
 function unglue(w: string, names: readonly string[]): string[] {
   for (let i = w.length; i > 1; i -= 1) {
@@ -59,8 +77,9 @@ export function applySearch(main: HTMLElement, q: string, scopeTypeId: string | 
     for (const sec of sections) {
       const inScope = secs.includes(sec);
       let n = 0;
+      const terms = ALIASES.get(word) ?? [word];
       for (const li of sec.querySelectorAll<HTMLElement>('li[data-ws-set-item]')) {
-        const hit = inScope && (word === '' || norm(li.textContent ?? '').includes(word));
+        const hit = inScope && (word === '' || terms.some((t) => norm(li.textContent ?? '').includes(t)));
         setHidden(li, !hit);
         if (hit) n += 1;
       }
