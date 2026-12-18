@@ -313,7 +313,7 @@ describe('(b) golden 체인 승격(메모리) → §4 전체 트리', () => {
     const order = ['why', 'conditions', 'caution', 'avoid'].map((k) => aside.indexOf(`data-ws-part="${k}"`));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
-    expect(aside).toContain('지름 27cm 이상');
+    expect(aside).toContain('지름 27cm 미만');
     expect(aside).toContain('마지막 검수 2026.09');
     expect(aside).toContain('data-ws-id="curatedProducts#cp-001"');
     for (const m of aside.matchAll(/<a href="https:[^"]*"[^>]*>/g)) expect(m[0]).toContain('rel="noopener noreferrer nofollow"');
@@ -575,7 +575,7 @@ describe('R4 A2 프리렌더 보강', () => {
     }
     const l4 = pageOf(b, '/hamster/golden/supplies/wheel');
     const cond = /<section data-ws-part="conditions">[\s\S]*?<\/section>/.exec(l4)?.[0] as string;
-    expect(cond).toContain('지름 27cm 이상');
+    expect(cond).toContain('지름 27cm 미만');
     expect(cond).not.toContain('바닥면');
     const l5 = pageOf(b, '/hamster/golden/check/wheel');
     expect(l5).toContain('name="diameterCm"');
