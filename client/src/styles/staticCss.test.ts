@@ -97,3 +97,12 @@ describe('search groups', () => {
     expect(setCss).toMatch(/\.ws-search-type\[hidden\]\s*\{\s*display:\s*none;/);
   });
 });
+
+describe('animal and return link lists', () => {
+  it('supply item and 404 links are block rows at least one touch target tall', () => {
+    const rule = appCss.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]*ul\.ws-notfound-links[^{}]*> li > a\s*\{[^}]*\}/)?.[0] ?? '';
+    for (const part of ["[data-ws-route='SUPPLY_ITEM']", "[data-ws-route='SUPPLY_ITEM_TYPE']", "[data-ws-route='NOT_FOUND']", 'ul.ws-types', 'ul.ws-groups']) expect(rule).toContain(part);
+    expect(rule).toMatch(/min-height:\s*var\(--ws-touch\)/);
+    expect(rule).toMatch(/display:\s*flex/);
+  });
+});
