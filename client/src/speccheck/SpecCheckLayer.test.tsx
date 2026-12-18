@@ -318,7 +318,7 @@ describe('L5 판정 — 경계값(제품 규격 단)', () => {
     // 286 U5b: 큰 숫자 = 요구사항 minSpec(합성 15) · 내 값 = 입력 14 · 차이 = Reason.expected − actual
     expect(r.querySelector('.ws-verdict-num--min .ws-verdict-num-value')?.textContent).toBe('15');
     expect(r.querySelector('.ws-verdict-num--mine .ws-verdict-num-value')?.textContent).toBe('14');
-    expect(within(r).getByText('최소 폭보다 1cm 작아요')).toBeInTheDocument();
+    expect(within(r).getByText('최소 폭 15cm보다 1cm 작아요')).toBeInTheDocument();
   }, 20000); // 파일 첫 테스트 = L5 지연 청크 콜드 로드(openL5 findByText 15s) — 기본 5s 타임아웃 초과(FE1 F1-2, 오케스트레이터 승인).
 
   // 286 U5b · R4 fix 4상태: OK ○ 기준 충족 · 권장 미만 △ 확인 필요(보조줄) · 최소 미달 ✕ 조금 작아요(+ 차이 줄). 글리프·단어 함께.
@@ -326,8 +326,8 @@ describe('L5 판정 — 경계값(제품 규격 단)', () => {
     ['30', 'OK', '○', COPY.verdict.markOk, null],
     ['28', 'BELOW_RECOMMENDED', '△', COPY.verdict.markCheck, null],
     ['29', 'BELOW_RECOMMENDED', '△', COPY.verdict.markCheck, null],
-    ['27', 'BELOW_MIN', '✕', COPY.verdict.markSmall, '최소 지름보다 1cm 작아요'],
-    ['25', 'BELOW_MIN', '✕', COPY.verdict.markSmall, '최소 지름보다 3cm 작아요'],
+    ['27', 'BELOW_MIN', '✕', COPY.verdict.markSmall, '최소 지름 28cm보다 1cm 작아요'],
+    ['25', 'BELOW_MIN', '✕', COPY.verdict.markSmall, '최소 지름 28cm보다 3cm 작아요'],
   ])('쳇바퀴 지름 %s → %s', async (dia, verdict, glyph, label, gap) => {
     const d = await openL5('wheel');
     await ready(d);
@@ -342,6 +342,11 @@ describe('L5 판정 — 경계값(제품 규격 단)', () => {
     if (verdict === 'BELOW_RECOMMENDED') expect(within(line).getByText(COPY.verdict.productBelowRecommended)).toBeInTheDocument();
     if (gap) expect(within(line).getByText(gap)).toBeInTheDocument();
     else expect(line.querySelector('.ws-verdict-gap')).toBeNull();
+    // 미달 하나 = 한 번만: 차이 줄이 있으면 같은 규칙의 엔진 문장을 또 싣지 않고, 규칙 사유만 그 아래에 붙인다.
+    if (gap) {
+      expect(line.textContent).not.toContain('최소 기준 미달');
+      expect(line.querySelectorAll('.ws-verdict-gap-why')).toHaveLength(1);
+    }
   });
 
   it('입력 누락 → CHECK(?) "판정할 정보가 더 필요해요", 범위 밖도 엔진 CHECK(D-44)', async () => {
