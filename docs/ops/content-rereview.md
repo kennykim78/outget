@@ -15,6 +15,8 @@ The site is prerendered, so a static page changes at the next build and deploy.
 
 Recompute these after any seed change. Start in the first week of April 2027.
 
+`node scripts/dev/rereview-list.mjs --within 45` lists the rows that are due, with their source links.
+
 ## VERIFIED rows
 
 1. List what expires: run `npm run seed:validate` (W-STALE appears after expiry; with #92, W-STALE-SOON 30 days before).
