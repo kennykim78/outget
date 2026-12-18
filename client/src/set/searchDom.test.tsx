@@ -184,3 +184,25 @@ describe('S10 animal and item without a space', () => {
     for (const q of ['햄스터냉장고', '냉장고케이지']) expect(applySearch(main, q, null), q).toBe(0);
   });
 });
+
+describe('S10 「앵무새」', () => {
+  const BIRDS = ['사랑앵무', '왕관앵무', '벚꽃모란앵무', '썬코뉴어'].map((animal) => formatCopy(COPY.search.animalItems, { animal }));
+  const shownHeadings = (main: HTMLElement): string[] => [...main.querySelectorAll<HTMLElement>('section.ws-search-type')].filter((s) => !s.hidden).map((s) => s.querySelector('h2')!.textContent!);
+
+  it('lists every parrot with all its items, sun conure included', () => {
+    const main = load(searchPage());
+    const all = [...main.querySelectorAll('section.ws-search-type')].filter((s) => BIRDS.includes(s.querySelector('h2')!.textContent!)).reduce((n, s) => n + s.querySelectorAll('li[data-ws-set-item]').length, 0);
+    for (const q of ['앵무새', '앵무']) {
+      expect(applySearch(main, q, null), q).toBe(all);
+      expect([...shownHeadings(main)].sort(), q).toEqual([...BIRDS].sort());
+    }
+  });
+
+  it('narrows by the item word, with or without spaces', () => {
+    const main = load(searchPage());
+    for (const q of ['앵무새 새장', '앵무새새장', '앵무새장']) {
+      expect(applySearch(main, q, null), q).toBe(8);
+      expect(shownHeadings(main).length, q).toBe(4);
+    }
+  });
+});

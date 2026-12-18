@@ -30,6 +30,10 @@ function setHidden(el: HTMLElement, on: boolean): void {
 const SUFFIX = norm(formatCopy(COPY.search.animalItems, { animal: '' }));
 const animalOf = (sec: HTMLElement): string => norm(sec.querySelector('h2')?.textContent ?? '').replace(SUFFIX, '');
 
+/** 묶음 이름에는 「앵무새」가 없고 썬코뉴어는 「앵무」도 없다. 「앵무장」(앵무새장)은 건드리지 않는다. */
+const parrot = (w: string): string => w.replace(/앵무새(?!장)/g, '앵무');
+const isAnimal = (name: string, w: string): boolean => name.includes(w) || (w === '앵무' && name.includes('코뉴어'));
+
 /** 붙여 쓴 말("햄스터케이지")은 앞쪽의 가장 긴 동물 이름 조각(2자 이상)에서 끊는다. */
 function unglue(w: string, names: readonly string[]): string[] {
   for (let i = w.length; i > 1; i -= 1) {
@@ -40,8 +44,8 @@ function unglue(w: string, names: readonly string[]): string[] {
 
 /** 동물 이름 조각(2자 이상)과 준비물 말로 나눔. 동물 조각이 없으면 null. */
 function splitAnimal(q: string, names: readonly string[]): { animals: string[]; rest: string } | null {
-  const words = q.split(/\s+/).map(norm).flatMap((w) => unglue(w, names)).filter((w) => w !== '' && w !== SUFFIX);
-  const animals = words.filter((w) => w.length > 1 && names.some((n) => n.includes(w)));
+  const words = q.split(/\s+/).map((w) => parrot(norm(w))).flatMap((w) => unglue(w, names)).filter((w) => w !== '' && w !== SUFFIX);
+  const animals = words.filter((w) => w.length > 1 && names.some((n) => isAnimal(n, w)));
   return animals.length ? { animals, rest: words.filter((w) => !animals.includes(w)).join('') } : null;
 }
 
@@ -68,7 +72,7 @@ export function applySearch(main: HTMLElement, q: string, scopeTypeId: string | 
   let shown = filter(scoped ? [scoped] : sections, key);
   const split = shown === 0 ? splitAnimal(q, sections.map(animalOf)) : null;
   if (split) {
-    const named = sections.filter((sec) => split.animals.every((w) => animalOf(sec).includes(w)));
+    const named = sections.filter((sec) => split.animals.every((w) => isAnimal(animalOf(sec), w)));
     // 적은 동물이 우선, 선택한 동물이 그 안에 있으면 그 묶음만.
     shown = filter(scoped && named.includes(scoped) ? [scoped] : named, split.rest);
   }
