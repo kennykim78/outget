@@ -25,6 +25,7 @@ import {
   renderHead,
   renderHeader,
   ruleText,
+  conditionLine,
   railSection,
   sortVets,
   specLine,
@@ -396,8 +397,8 @@ export function layerL4(t: TypeModel, r: RequirementModel, parentPath: string = 
   // 스펙22 §4-3: 라벨 없는 enum 값(규칙·when)이 들어간 조건 행은 숨긴다 — 원시 코드 비노출.
   const rules = (title: string, rs: typeof p.minSpec.rules): string => {
     const rows = rs.flatMap((x) => {
-      const text = ruleText(schema, x);
-      return text === null ? [] : [`<li>${h(text)}${x.reason ? ` — ${h(x.reason)}` : ''}</li>`];
+      const line = conditionLine(schema, x);
+      return line === null ? [] : [`<li>${h(line)}</li>`];
     });
     return rows.length ? `<h4>${h(title)}</h4>\n<ul>\n${rows.join('\n')}\n</ul>` : '';
   };

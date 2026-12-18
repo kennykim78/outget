@@ -61,6 +61,19 @@ export function ruleText(schema: SpecSchema, r: SpecRule): string | null {
   return when ? `${when}${SPEC_WORDS.when} — ${main}` : main;
 }
 
+/**
+ * L4 조건 목록 한 줄 = "{ruleText} — {reason}". 문장에 그 숫자(단위 포함)가 이미 있으면 reason 만(같은 말 반복 제거).
+ *   when 조건부 규칙은 조건이 사라지지 않게 접두를 남긴다. ruleText 가 null 이면 null.
+ */
+export function conditionLine(schema: SpecSchema, r: SpecRule): string | null {
+  const text = ruleText(schema, r);
+  if (text === null || !r.reason) return text;
+  const f = fieldOf(schema, r.key);
+  const unit = f?.type === 'number' ? splitLabel(f.label).unit : '';
+  const said = unit !== '' && typeof r.value === 'number' && r.when === undefined && new RegExp(`(?<![\\d.])${String(r.value).replace('.', '\\.')}${unit}`).test(r.reason);
+  return said ? r.reason : `${text} — ${r.reason}`;
+}
+
 /** 상품 규격 한 줄: "지름 30cm · 바닥면 통면 · 설치 스탠드". 라벨 없는 enum 필드·값 없는 필드는 생략. */
 export function specLine(schema: SpecSchema, values: Readonly<Record<string, SpecValue | undefined>>): string {
   const parts: string[] = [];

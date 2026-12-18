@@ -1,6 +1,6 @@
 // R5 B2-1·G-1(C-R5-8, D17): ruleText·specLine·chipSpecText 엔진 단일 소스.
 import { describe, expect, it } from 'vitest';
-import { SPEC_WORDS, chipSpecText, ruleText, specLine, type RuleSet, type SpecSchema } from '../engine/index.js';
+import { SPEC_WORDS, chipSpecText, conditionLine, ruleText, specLine, type RuleSet, type SpecSchema } from '../engine/index.js';
 import * as common from '../prerender/pages/common.js';
 import { COPY } from '../prerender/copy.js';
 
@@ -101,5 +101,24 @@ describe('단일 소스', () => {
   });
   it('엔진 SPEC_WORDS = COPY.spec(어휘 표류 방지)', () => {
     expect({ ...SPEC_WORDS }).toEqual({ ...COPY.spec });
+  });
+});
+
+describe('conditionLine', () => {
+  const w = { key: 'floorWcm', op: 'gte' as const, value: 100 };
+  it('a sentence that carries the number stands alone', () => {
+    expect(conditionLine(cage, { ...w, reason: '바닥 가로 100cm 미만은 최소에 못 미쳐요' })).toBe('바닥 가로 100cm 미만은 최소에 못 미쳐요');
+  });
+  it('a sentence without the number keeps the rule prefix (digit boundary included)', () => {
+    expect(conditionLine(cage, { ...w, reason: '넓어야 해요' })).toBe('바닥 가로 100cm 이상 — 넓어야 해요');
+    expect(conditionLine(cage, { ...w, value: 10, reason: '110cm 를 권해요' })).toBe('바닥 가로 10cm 이상 — 110cm 를 권해요');
+    expect(conditionLine(cage, { ...w, reason: '' })).toBe('바닥 가로 100cm 이상');
+  });
+  it('a conditional rule keeps its condition', () => {
+    const r = { key: 'barGapMm', op: 'lte' as const, value: 6, reason: '간격 6mm 이하를 권해요', when: [{ key: 'type', op: 'eq' as const, value: 'WIRE' }] };
+    expect(conditionLine(cage, r)).toBe('형태 철망일 때 — 철망 간격 6mm 이하 — 간격 6mm 이하를 권해요');
+  });
+  it('hidden when ruleText is hidden', () => {
+    expect(conditionLine(wheel, { key: 'surface', op: 'eq', value: 'MESH', reason: 'r' })).toBeNull();
   });
 });
