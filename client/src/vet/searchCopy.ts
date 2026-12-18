@@ -10,6 +10,7 @@ export const VET_SEARCH_COPY = {
   regionPlaceholder: COPY.vet.regionPlaceholder,
   /** 입력값은 화면 안에서만 쓰고 어디에도 남기지 않는다(불변식 ⑧). */
   privacyNote: COPY.vet.searchPrivacy,
+  noScript: COPY.vet.noScript,
   vetLink: COPY.vet.vetLink,
   shopLink: COPY.vet.shopLink,
   /** 네이버 지도 검색어(지역 뒤에 붙는다). */

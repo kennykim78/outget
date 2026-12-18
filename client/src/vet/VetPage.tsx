@@ -129,6 +129,9 @@ export default function VetPage({ page }: VetPageProps) {
             }}
           />
         </p>
+        <noscript>
+          <p className="ws-vet-hint">{C.noScript}</p>
+        </noscript>
         <p className="ws-vet-search-links" ref={linksRef}>
           {link(vetSearchUrl(text, C.vetQuery), C.vetLink, 'fill')}
           {link(vetSearchUrl(text, C.shopQuery), C.shopLink, 'outline')}

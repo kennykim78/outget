@@ -591,6 +591,7 @@ export function renderVet(m: SiteModel, ctx: PageContext): RenderedPage {
   const search = [
     '<div class="ws-vet-search">',
     `<p class="ws-vet-search-field"><label for="${VET_REGION_INPUT_ID}">${h(COPY.vet.regionLabel)}</label><input id="${VET_REGION_INPUT_ID}" type="text" name="region" value="${a(text)}" placeholder="${a(COPY.vet.regionPlaceholder)}" autocomplete="off" maxlength="40"></p>`,
+    `<noscript><p class="ws-vet-hint">${h(COPY.vet.noScript)}</p></noscript>`,
     `<p class="ws-vet-search-links">${vetSearchLink(vetSearchUrl(text, COPY.vet.vetQuery), COPY.vet.vetLink, 'fill')}${vetSearchLink(vetSearchUrl(text, COPY.vet.shopQuery), COPY.vet.shopLink, 'outline')}</p>`,
     `<p class="ws-vet-hint">${h(COPY.vet.searchPrivacy)}</p>`,
     `<p class="ws-vet-hint">${h(COPY.vet.visitNote)}</p>`,
