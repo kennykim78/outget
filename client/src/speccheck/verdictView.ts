@@ -191,6 +191,27 @@ export function shortfalls(schema: SpecSchema, product: SpecCheckResult['product
   return out;
 }
 
+const FLOOR_KEYS = ['floorWcm', 'floorDcm'];
+
+/** 바닥 가로·세로를 서로 바꾼 입력. 둘 다 있고 값이 다를 때만. */
+export function swapFloor(input: Readonly<Record<string, SpecValue>>): Record<string, SpecValue> | null {
+  const { floorWcm: w, floorDcm: d } = input;
+  return w === undefined || d === undefined || w === d ? null : { ...input, floorWcm: d, floorDcm: w };
+}
+
+/** 지금은 바닥 최소에 못 미치는데, 바꾼 입력의 판정(엔진 결과)에는 바닥 사유가 하나도 없는가. */
+export function floorSwapFits(
+  schema: SpecSchema,
+  product: SpecCheckResult['product'],
+  swapped: SpecCheckResult['product'],
+  minSpec: RuleSet | null | undefined,
+): boolean {
+  return (
+    shortfalls(schema, product, minSpec).some((g) => FLOOR_KEYS.includes(g.reason.key ?? '')) &&
+    !swapped.reasons.some((r) => FLOOR_KEYS.includes(r.key ?? ''))
+  );
+}
+
 /** BELOW_MIN 이 전부 「숫자가 최소보다 작음」인가 — ✕ 단어를 「조금 작아요」로 쓸 수 있는 경우. */
 export function isSmallOnly(schema: SpecSchema, product: SpecCheckResult['product'], minSpec: RuleSet | null | undefined): boolean {
   if (product.verdict !== 'BELOW_MIN') return false;

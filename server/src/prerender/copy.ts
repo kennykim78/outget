@@ -326,6 +326,8 @@ export const COPY = deepFreeze({
     mine: '내 {name}',
     /** 차이 줄 — {min} = Reason.expected, {n} = Reason.expected − Reason.actual(표시용 뺄셈만), {unit} = specSchema 라벨 단위. */
     shortBy: sent('최소 {name} {min}{unit}보다 {n}{unit} 작아요'),
+    /** 바닥 가로·세로를 서로 바꾸면 바닥 최소 기준을 채울 때만. 판정은 바꾸지 않는다. */
+    floorSwapped: sent('가로와 세로를 바꿔 넣으면 바닥 최소 기준을 채워요'),
     reenter: '다시 입력하기',
     seeBasis: '{name} 기준 살펴보기',
     /** D6-B(Kenny 2026-11-14) — L5 결과 아래 승인 후기 1건의 제목. 후기가 0건이면 제목째 그리지 않는다(빈 상태 문구 없음). */

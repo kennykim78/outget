@@ -23,7 +23,7 @@ import SpecForm from './SpecForm';
 import SpecReview from './SpecReview';
 import { useSpecCatalog } from './useSpecCatalog';
 import VerdictCard, { verdictLiveText, type VerdictAlternative } from './VerdictCard';
-import { cageSummary, formFields, hasCageRule, perRuleVerdicts, toSpecInput, yearMonth } from './verdictView';
+import { cageSummary, floorSwapFits, formFields, hasCageRule, perRuleVerdicts, swapFloor, toSpecInput, yearMonth } from './verdictView';
 import '../styles/speccheck.css';
 
 interface Outcome {
@@ -191,6 +191,14 @@ export default function SpecCheckLayer({ props, close }: LayerContentProps) {
   const openAlternative = (altId: string) =>
     layerStore.open('L4', { typeId, itemId: altId }, { url: `/${type.slug}/supplies/${altId}` });
 
+  // 바닥 가로·세로를 바꿔 넣었을 때의 판정도 같은 엔진에 묻는다(불변식 ⑥).
+  const swapped = outcome && ready ? swapFloor(toSpecInput(schema, outcome.raw, requirement)) : null;
+  const floorSwapHint =
+    outcome !== null &&
+    ready !== null &&
+    swapped !== null &&
+    floorSwapFits(schema, outcome.result.product, ready.engine.specCheck(typeId, itemId, swapped).product, requirement.minSpec);
+
   // 검색어 = 엔진 buildSearchKeyword(같은 카탈로그), 링크 = buildSearchLinks. 엔진에 없으면 ws-data(빌드 때 같은 함수로 만든 값).
   let keyword = requirement.searchKeyword;
   if (ready) {
@@ -266,6 +274,7 @@ export default function SpecCheckLayer({ props, close }: LayerContentProps) {
               contextRow={cageRow}
               reviewSlot={<SpecReview testimonials={page.data.testimonials} animalTypeId={typeId} animalName={type.displayName} />}
               onOpenAlternative={openAlternative}
+              floorSwapHint={floorSwapHint}
             />
           ) : (
             <>
