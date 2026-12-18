@@ -50,7 +50,7 @@ const { knownTypeIds, knownTargetIds } = await loadKnownIds(prisma);
 
 // 운영(development·test 외): PUBLIC_ORIGIN 없음·console 메일·REACTION_KEY_SECRET·JWT 시크릿 부족·TRUST_PROXY 오류면
 //   createApp 이 throw(fail-closed).
-const app = createApp(repos, { knownTypeIds, knownTargetIds });
+const app = createApp(repos, { knownTypeIds, knownTargetIds, dbPing: () => prisma.$queryRaw`SELECT 1` });
 
 const server = app.listen(PORT, () => {
    
