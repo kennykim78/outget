@@ -1,5 +1,5 @@
 // 페이지 공통 조각(계획 §6-2) — head·헤더·푸터·규격 문장. 모든 시드 텍스트는 escapeHtml/escapeAttr 를 거친다.
-import { PICK_PATH, naverMapSearchUrl, type PublicAnimalType, type PublicPhoto, type PublicVet, type WsPageData } from '../../engine/index.js';
+import { hasSpecStandard, PICK_PATH, naverMapSearchUrl, type PublicAnimalType, type PublicPhoto, type PublicVet, type WsPageData } from '../../engine/index.js';
 import { COPY, GLYPH } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h, jsonForScript } from '../html.js';
 import type { SiteModel } from '../project.js';
@@ -175,7 +175,7 @@ export function specCheckHref(type: Pick<PublicAnimalType, 'id' | 'slug'> | null
     typeof fromType === 'string' && fromType !== ''
       ? fromType
       : data.requirements.find((x) =>
-          x.animalTypeId === type.id && x.item.specSchema.fields.length > 0 &&
+          x.animalTypeId === type.id && hasSpecStandard(x) &&
           (route?.kind !== 'SUPPLY_ITEM_TYPE' || x.supplyItemId === route.itemId),
         )?.supplyItemId;
   return itemId ? `${home}/check/${encodeURIComponent(itemId)}` : home;

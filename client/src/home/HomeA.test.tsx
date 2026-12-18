@@ -239,7 +239,7 @@ describe('홈 A 시작 카드(286 U3b)', () => {
 
   it('SPEC_CHECK: 요구사항이 실린 문서는 규격 필드가 있는 첫 요구사항으로(타입 데이터 폴백)', () => {
     const r = req('cage-2', 'REQUIRED');
-    const specReq = { ...r, item: { ...r.item, specSchema: { fields: [{ key: 'w' }] } } } as unknown as typeof r;
+    const specReq = { ...r, item: { ...r.item, specSchema: { fields: [{ key: 'w' }] } }, minSpec: { rules: [{ key: 'w', op: 'gte', value: 1, reason: 'r' }] } } as unknown as typeof r;
     render(
       <App
         page={pageOf('HOME', { types: [golden, { ...other, specCheckItemId: 'wheel-1' }], requirements: [specReq] })}

@@ -144,8 +144,10 @@ describe('GlobalHeader 메뉴(U2b)', () => {
     unmount();
     const noSpec = req('bowl', 'REQUIRED');
     const base = req('cage-2', 'REQUIRED');
-    const withSpec = { ...base, item: { ...base.item, specSchema: { fields: [{ key: 'floorWcm', label: '바닥 가로', type: 'number', min: 1, max: 500 }] } } } as typeof base;
-    const typePage = pageOf('TYPE', { requirements: [noSpec, withSpec] }, { typeId: golden.id, path: '/hamster/golden' });
+    const withSpec = { ...base, item: { ...base.item, specSchema: { fields: [{ key: 'floorWcm', label: '바닥 가로', type: 'number', min: 1, max: 500 }] } }, minSpec: { rules: [{ key: 'floorWcm', op: 'gte', value: 10, reason: 'r' }] } } as typeof base;
+    // 입력 칸은 있지만 견줄 기준이 없는 용품은 대상이 아니다.
+    const noRule = { ...withSpec, supplyItemId: 'water', item: { ...withSpec.item, id: 'water' }, minSpec: { rules: [] } } as typeof base;
+    const typePage = pageOf('TYPE', { requirements: [noSpec, noRule, withSpec] }, { typeId: golden.id, path: '/hamster/golden' });
     const second = render(<App page={typePage} captured={NO_CAPTURE} />);
     expect(specLink()).toHaveAttribute('href', '/hamster/golden/check/cage-2');
     second.unmount();

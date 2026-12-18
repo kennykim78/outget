@@ -1,3 +1,4 @@
+import { hasSpecStandard } from '@ws/engine';
 // 51 레인 T — 프리렌더 ↔ 하이드레이션 DOM 동등성(계획 _workspace/51_architect_persona_fix.md §3.1 테스트 전략 1).
 //   서버 buildSite(승격 픽스처, 고정 asOf) 가 만든 body + ws-data 를 jsdom(390, desktop=false, 빈 localStorage)에 넣고
 //   boot() 전/후 main 골격(skeleton)이 같아야 한다. 하이드레이션 순간 레이아웃이 바뀌지 않게(무JS 첫 화면 = React 첫 화면).
@@ -1228,7 +1229,7 @@ describe('383 /supplies/{item}/{type} — 프리렌더 ↔ 하이드레이션 L4
         const page = readPageData(document)!;
         const type = page.data.types.find((t) => t.id === page.route.typeId)!;
         const original = page.data.requirements.find((r) => r.supplyItemId === page.route.itemId)!;
-        const specItem = type.specCheckItemId || (original.item.specSchema.fields.length ? original.supplyItemId : null);
+        const specItem = type.specCheckItemId || (hasSpecStandard(original) ? original.supplyItemId : null);
         expect(document.querySelector('[data-ws-nav="spec-check"]')?.getAttribute('href'), path)
           .toBe(`/${type.slug}${specItem ? `/check/${encodeURIComponent(specItem)}` : ''}`);
         expect({ path, ...body(dialog, 'react') }).toEqual({ path, ...before.body });

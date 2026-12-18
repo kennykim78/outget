@@ -232,7 +232,7 @@ describe("renderHeader 칩·크기 확인(U2b)", () => {
     expect(spec(renderHeader(t, null))).toBe("/hamster/golden");
     const data = { types: [{ id: t.id, specCheckItemId: "wheel" }], requirements: [] } as unknown as Parameters<typeof renderHeader>[2];
     expect(spec(renderHeader(t, null, data))).toBe("/hamster/golden/check/wheel");
-    const req = (id: string, fields: number) => ({ animalTypeId: t.id, supplyItemId: id, item: { specSchema: { fields: Array.from({ length: fields }, () => ({})) } } });
+    const req = (id: string, fields: number) => ({ animalTypeId: t.id, supplyItemId: id, item: { specSchema: { fields: Array.from({ length: fields }, () => ({})) } }, minSpec: { rules: [{}] } });
     const data2 = { types: [{ id: t.id }], requirements: [req("bowl", 0), req("cage", 2)] } as unknown as Parameters<typeof renderHeader>[2];
     expect(spec(renderHeader(t, null, data2))).toBe("/hamster/golden/check/cage");
   });
@@ -254,9 +254,11 @@ describe('홈 ws-data types[].specCheckItemId(R6 G3b)', () => {
     // 딥링크 대상 라우트가 실재(L5).
     expect(b.pages.some((x) => x.route.path === `/hamster/golden/check/${expected}`)).toBe(true);
   });
-  it('홈 외 페이지 types 에는 키 없음', () => {
+  it('홈·/supplies·/vet 외 페이지 types 에는 키 없음', () => {
     const b = build(promoted());
-    for (const p of b.pages.filter((x) => !HOME_PATHS.includes(x.route.path))) {
+    // /supplies·/vet 는 헤더 「크기 확인」 대상을 싣는다(prerender.header-check-target).
+    const carries = (path: string) => HOME_PATHS.includes(path) || path === '/supplies' || path === '/vet' || path.startsWith('/vet/');
+    for (const p of b.pages.filter((x) => !carries(x.route.path))) {
       for (const t of p.data.data.types) expect(Object.prototype.hasOwnProperty.call(t, 'specCheckItemId'), p.route.path).toBe(false);
     }
   });

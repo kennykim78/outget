@@ -1,3 +1,4 @@
+import { hasSpecStandard } from '../engine/index.js';
 import { describe, expect, it } from 'vitest';
 import { buildSite } from '../prerender/site.js';
 import { WS_DATA_MAX_BYTES } from '../prerender/cli.js';
@@ -14,7 +15,7 @@ describe('387 SIT 확장 데이터의 화면·L4 계약', () => {
         const t = site.model.types.find((t) => t.id === p.route.typeId)!;
         const r = t.requirements.find((r) => r.item.id === p.route.itemId)!;
         const fromType = p.data.data.types.find((x) => x.id === t.id)?.specCheckItemId;
-        const id = fromType || (r.pub.item.specSchema.fields.length ? r.item.id : null);
+        const id = fromType || (hasSpecStandard(r.pub) ? r.item.id : null);
         const href = `/${t.pub.slug}${id ? `/check/${encodeURIComponent(id)}` : ''}`;
         expect(p.html.match(/data-ws-nav="spec-check" href="([^"]+)"/)?.[1], p.route.path).toBe(href);
       }
