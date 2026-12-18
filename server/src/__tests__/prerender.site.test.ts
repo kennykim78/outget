@@ -98,6 +98,18 @@ const visibleText = (html: string): string =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/&[a-z#0-9]+;/g, ' ');
 
+describe('404 quick links are one level (species only)', () => {
+  it('links every listed animal and no group page', () => {
+    const b = build(realSeed());
+    const html = b.pages.find((x) => x.route.path === '/404')?.html as string;
+    const list = /<ul class="ws-groups">(.*?)<\/ul>/s.exec(html)?.[1] ?? '';
+    const links = [...list.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    const homes = b.model.types.map((t) => `/${t.slug}`);
+    expect(homes.length).toBeGreaterThan(1);
+    expect([...links].sort()).toEqual([...homes].sort());
+  });
+});
+
 describe('(a) 노출 0 시드(서명 전 기준 실시드 — 4 패킷 미서명, 메모리) → /, /supplies, /vet + 404', () => {
   const b = build(unsignedRealSeed());
 

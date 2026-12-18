@@ -698,10 +698,8 @@ export function renderPrivacy(m: SiteModel, ctx: PageContext, policy: PrivacyPol
   });
 }
 
-/** 404 — 그룹 진입 링크(US-001). */
+/** 404 — 동물별 진입 링크(US-001). 한 단계(종)만 — 그룹과 종을 섞지 않는다. */
 export function renderNotFound(m: SiteModel, ctx: PageContext): RenderedPage {
-  const families = [...new Set(m.types.map((t) => t.family).filter((f): f is string => f !== null))];
-  const singles = m.types.filter((t) => t.family === null);
   return page(ctx, {
     title: `${COPY.notFound.title}${COPY.site.titleSuffix}`,
     description: COPY.notFound.body,
@@ -710,10 +708,7 @@ export function renderNotFound(m: SiteModel, ctx: PageContext): RenderedPage {
       `<h1>${h(COPY.notFound.title)}</h1>`,
       `<p>${h(COPY.notFound.body)}</p>`,
       '<ul class="ws-groups">',
-      ...families.map((f) => {
-        return `<li><a href="${a(hrefOf(`/${f}`))}">${h(familyName(f))}</a></li>`;
-      }),
-      ...singles.map(typeLink),
+      ...m.types.map(typeLink),
       '</ul>',
       // 51 레인 A ⑦: 복귀 링크 — 홈·용품·병원(병원 라벨 notFound.vetLink).
       '<ul class="ws-notfound-links">',
