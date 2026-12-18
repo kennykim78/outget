@@ -103,12 +103,14 @@ export function applySearch(main: HTMLElement, q: string, scopeTypeId: string | 
     box.setAttribute('data-ws-search-none', '');
     const p = document.createElement('p');
     p.textContent = formatCopy(COPY.search.none, { q });
+    const covered = document.createElement('p');
+    covered.textContent = COPY.search.covered;
     const more = document.createElement('p');
     const a = document.createElement('a');
     a.href = '/supplies';
     a.textContent = `${COPY.supplies.title} ›`;
     more.append(a);
-    box.append(p, more);
+    box.append(p, covered, more);
     if (none) none.replaceWith(box);
     else main.querySelector('form.ws-search-form')?.after(box);
   } else none?.remove();
