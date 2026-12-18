@@ -301,6 +301,25 @@ function storeCage(c: Record<string, unknown>) {
   expect(writeCage(wsStorage, golden.id, c, CAGE_SCHEMA, '2026-10-03T00:00:00.000Z')).not.toBeNull();
 }
 
+describe('L5 판정 — 바닥 가로·세로를 바꿔 넣은 경우', () => {
+  it.each([
+    ['40', '60', true],
+    ['50', '30', false],
+    ['60', '40', false],
+    ['40', '50', false],
+  ])('가로 %s × 세로 %s → 안내 %s', async (w, depth, shown) => {
+    const d = await openL5('cage');
+    await ready(d);
+    pick(d, '철망');
+    setNumber(d, /바닥 가로/, w);
+    setNumber(d, /바닥 세로/, depth);
+    setNumber(d, /높이/, '35');
+    submit(d);
+    const r = await within(d).findByRole('region', { name: COPY.verdict.resultRegion });
+    expect(within(r).queryByText(COPY.verdict.floorSwapped) !== null).toBe(shown);
+  });
+});
+
 describe('L5 판정 — 경계값(제품 규격 단)', () => {
   it('최소만 있는 항목: 정확히 최소 → OK, 1 미만 → BELOW_MIN', async () => {
     const d = await openL5('bath');

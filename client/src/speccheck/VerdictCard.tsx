@@ -59,6 +59,7 @@ export interface VerdictCardProps {
   /** D6-B: 결과 설명(제품·호환 단·케이지 줄) 바로 다음, 대안·검색 링크 앞 — 「크기 확인에 도움 된 점」(0건이면 null). */
   reviewSlot?: ReactNode;
   onOpenAlternative(supplyItemId: string): void;
+  floorSwapHint?: boolean;
 }
 
 const REASONS_SHOWN = 3;
@@ -167,6 +168,7 @@ const VerdictCard = forwardRef<HTMLHeadingElement, VerdictCardProps>(function Ve
             {g.why ? <p className="ws-t-meta ws-spec-muted ws-verdict-gap-why">{g.why}</p> : null}
           </div>
         ))}
+        {p.floorSwapHint ? <p className="ws-t-body">{COPY.verdict.floorSwapped}</p> : null}
         <Reasons messages={productMessages} />
       </div>
       {compat ? (
