@@ -113,3 +113,11 @@ describe('item layer reference links', () => {
     expect(block).toMatch(/\.ws-supply-verified p > span > a\s*\{[^}]*min-height:\s*var\(--ws-touch\)/);
   });
 });
+
+describe('set detail text links', () => {
+  it('at least one touch target in both directions, including the /vet link under the nearby fold', () => {
+    const rule = setCss.match(/main\.ws-page:is\([^{}]*\.ws-set-find \.ws-t-meta\) a,[^{}]*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/min-height:\s*var\(--ws-touch\)/);
+    expect(rule).toMatch(/min-width:\s*var\(--ws-touch\)/);
+  });
+});
