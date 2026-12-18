@@ -105,6 +105,18 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+describe('홈 B 컨텍스트 헤더 별칭(US-003)', () => {
+  const aliasText = () => document.querySelector('.ws-context-alias')?.textContent ?? null;
+  it('별칭이 있으면 첫 별칭 한 줄, 없으면 줄 자체가 없다', () => {
+    const withAlias = { ...PAGE, data: { ...PAGE.data, types: [{ ...golden, aliases: ['골댕이', '시리안'] }] } };
+    const first = render(<App page={withAlias} captured={NO_CAPTURE} />);
+    expect(aliasText()).toBe('골댕이라고도 불러요');
+    first.unmount();
+    render(<App page={{ ...PAGE, data: { ...PAGE.data, types: [{ ...golden, aliases: [] }] } }} captured={NO_CAPTURE} />);
+    expect(aliasText()).toBeNull();
+  });
+});
+
 describe('홈 B 지금 필요한 것 — 케이지 호환 △(R4-2)', () => {
   it('L3 후 케이지 없음 → 카탈로그 요청 0 · 케이지·쳇바퀴 칩 ✓, 모래 목욕통 !', async () => {
     writeSetup(wsStorage, golden.id, ANSWERED);
