@@ -9,7 +9,7 @@
 //   사진은 ws-data 의 requirement.photo(서버 엔진 resolvePhoto 가 고른 PublicPhoto, 없으면 빈 블록) — 프리렌더 layerL4 와 같은 자리(363).
 import { useId, useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { COPY } from '@ws/copy';
-import { SPEC_WORDS, chipSpecText, ruleText, specLine, type PublicRequirement, type SpecSchema, type SpecRule } from '@ws/engine';
+import { SPEC_WORDS, chipSpecText, hasSpecStandard, ruleText, specLine, type PublicRequirement, type SpecSchema, type SpecRule } from '@ws/engine';
 import { useLayerPage } from '../app/layerPage';
 import { useLivePage } from '../app/feedClock';
 import { toDeriveOptions, useCageCompatState as useChecklistCompat } from '../checklist/cageCompat';
@@ -457,9 +457,11 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
       </LayerBody>
       <LayerFoot>
         <div className="ws-supply-foot">
-          <a className="ws-btn ws-btn--fill" href={checkHref}>
-            {COPY.supplyLayer.checkSpec}
-          </a>
+          {hasSpecStandard(r) ? (
+            <a className="ws-btn ws-btn--fill" href={checkHref}>
+              {COPY.supplyLayer.checkSpec}
+            </a>
+          ) : null}
           <button type="button" className="ws-btn ws-btn--outline" onClick={goSearch}>
             {COPY.supplyLayer.findWithCondition}
           </button>
