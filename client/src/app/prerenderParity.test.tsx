@@ -1349,7 +1349,7 @@ describe('383 /supplies/{item}/{type} — 프리렌더 ↔ 하이드레이션 L4
     const d = document.querySelector('[role="dialog"]') as HTMLElement;
     const submit = await waitFor(() => {
       const b = within(d).getByRole('button', { name: COPY.checkLayer.submit });
-      expect(b).not.toBeDisabled();
+      expect(d.querySelector('[data-ws-spec-form]')).not.toBeDisabled(); // 버튼은 값을 넣기 전까지 잠김
       return b;
     }, { timeout: 15000 });
     fireEvent.change(d.querySelector('input[name="diameterCm"]') as Element, { target: { value: '15' } });

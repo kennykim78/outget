@@ -180,7 +180,7 @@ async function failWheel(typeId: string, slug: string): Promise<HTMLElement> {
   const d = await screen.findByRole('dialog');
   await waitFor(() => expect(d.querySelector('.ws-spec-ask')).not.toBeNull(), { timeout: 15000 }); // 286 U5a 입력 상태 질문 문장
   const submit = within(d).getByRole('button', { name: COPY.checkLayer.submit });
-  await waitFor(() => expect(submit).not.toBeDisabled());
+  await waitFor(() => expect(d.querySelector('[data-ws-spec-form]')).not.toBeDisabled()); // 버튼은 값을 넣기 전까지 잠김
   fireEvent.change(within(d).getByLabelText(/지름/), { target: { value: '27' } });
   fireEvent.click(submit);
   return within(d).findByRole('region', { name: COPY.verdict.resultRegion });
