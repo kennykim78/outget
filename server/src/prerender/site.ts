@@ -284,8 +284,11 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
   const renderOne = (route: RoutePlan, feed?: PageFeed): BuiltPage => {
     const ctx: PageContext = { origin, route, catalogUrl, mascots, vetMap: opts.vetMap === true, privacyPage };
     if (feed) ctx.feed = feed;
-    // Only this route's own animal: a page without a type gets no picture (C6-IMG-SPECIES).
-    const ogImage = model.types.find((t) => t.pub.id === route.typeId)?.pub.photos?.habitat?.asset;
+    // Only this route's own animal; other pages without a type get no picture (C6-IMG-SPECIES).
+    const ogImage =
+      route.path === '/' // the home page has no type: it uses the home explain scene
+        ? model.types[0]?.homeScenes?.explainNeed?.asset
+        : model.types.find((t) => t.pub.id === route.typeId)?.pub.photos?.habitat?.asset;
     if (ogImage) ctx.ogImage = ogImage;
     const p = render(model, ctx, policy);
     const json = jsonForScript(opts.wsDataWire === 1 ? toWsPageV1(p.data) : encodeWsPage(p.data));
