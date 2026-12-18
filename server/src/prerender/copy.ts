@@ -624,6 +624,7 @@ export const COPY = deepFreeze({
     regionLabel: '시·군·구',
     regionPlaceholder: '예: 서울 마포구',
     searchPrivacy: sent('적은 지역은 저장하지 않아요. 현재 위치도 쓰지 않아요.'),
+    noScript: sent('적은 지역으로 찾으려면 자바스크립트를 켜 주세요'),
     vetLink: '특수동물 병원 찾기',
     shopLink: '소동물 용품점 찾기',
     /** 네이버 지도 검색어(지역 뒤에 붙는다). 「분양·펫샵」 금지(D-S12, 불변식 ②). */

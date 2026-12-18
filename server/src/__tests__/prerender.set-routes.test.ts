@@ -288,6 +288,7 @@ describe('S15 /vet 검색 마크업(client VetPage 와 같은 마크업)', () =>
         '<main id="main" class="ws-page ws-vet-page" data-ws-route="VET" data-ws-vet-layout="list">',
         `<h1>${COPY.vet.searchTitle}</h1><p class="ws-vet-note">${COPY.vet.searchLead}</p>`,
         '<div class="ws-vet-search"><p class="ws-vet-search-field"><label for="ws-vet-region">시·군·구</label><input id="ws-vet-region" type="text" name="region" value="" placeholder="예: 서울 마포구" autocomplete="off" maxlength="40"></p>',
+        `<noscript><p class="ws-vet-hint">${COPY.vet.noScript}</p></noscript>`,
         `<p class="ws-vet-search-links"><a class="ws-btn ws-btn--fill" href="${naverMapSearchUrl('특수동물병원')}" target="_blank" rel="noopener noreferrer">${COPY.vet.vetLink}<span class="ws-visually-hidden"> ${COPY.a11y.newWindow}</span></a>`,
         `<a class="ws-btn ws-btn--outline" href="${naverMapSearchUrl('소동물 용품점')}" target="_blank" rel="noopener noreferrer">${COPY.vet.shopLink}<span class="ws-visually-hidden"> ${COPY.a11y.newWindow}</span></a></p>`,
         `<p class="ws-vet-hint">${COPY.vet.searchPrivacy}</p><p class="ws-vet-hint">${COPY.vet.visitNote}</p></div>`,
