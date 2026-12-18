@@ -155,6 +155,12 @@
 - 하지 않는 것: OCI VCN Flow Logs·OCI Logging 에이전트 켜기(접속 IP 가 남는다). 켜려면 처리방침부터 바꾼다.
 - 로그를 바꾸는 변경(접속 기록 켜기, 보관 일수 변경)은 처리방침 변경 = 공개 후 시행 7일 전 고지.
 
+### 운영 지표 보기 (US-018)
+
+- `GET /api/admin/metrics?days=30` (1~90, 그 밖은 400). 응답은 집계 수치만이며 `Cache-Control: no-store`.
+- 운영자(`OPERATOR`) access 토큰이 필요하다: `POST /auth/login` 으로 받아 `Authorization: Bearer` 로 보낸다. 운영자 계정은 API 로 만들 수 없다(`/auth/register` 없음).
+- 값: `sessions`, `setupCompletion`·`supplyAction`(분자·분모·비율, 분모 = 종을 고른 세션), `ttfuaMedianMs`(첫 유용 행동까지 중앙값, 없으면 `null`).
+
 ## 8. Oracle Cloud 준비 (Kenny 콘솔 체크리스트, D6)
 
 순서대로. 값(IP·키·비밀번호)은 이 문서·저장소에 적지 않는다.
