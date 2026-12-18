@@ -5,7 +5,8 @@ test('오프라인: 처음 여는 페이지 → 안내, 본 페이지 → 캐시
   const context = await newContext({ serviceWorkers: 'allow' });
   const page = await context.newPage();
   await page.goto('/');
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 20_000 });
+  // 첫 방문 페이지는 워커가 잡지 않는다(clientsClaim 없음) — 활성화를 기다린 뒤 다시 연다.
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
   await page.reload(); // 워커를 거친 문서 이동 — '/' 가 ws-html 에 담긴다.
   const seenTitle = await page.title();
   await expect.poll(() => page.evaluate(async () => (await (await caches.open('ws-html')).keys()).length)).toBeGreaterThan(0);
