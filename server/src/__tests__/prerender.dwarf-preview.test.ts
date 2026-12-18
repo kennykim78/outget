@@ -95,7 +95,7 @@ describe('드워프 미리보기 — 경로 스냅샷', () => {
 
   it('L4 cage: 최소 규격 4개(철망 간격 9mm 는 "형태 철망일 때" 조건부) + 권장(철망 제외 · 철망일 때 간격 6mm — 2026-10-25 권장으로 강등)', () => {
     const html = pageAt(b, '/hamster/dwarf/supplies/cage').html;
-    expect(html).toContain('바닥 가로 100cm 이상');
+    expect(html).toContain('바닥 가로 100cm 미만');
     expect(html).toContain('형태 철망일 때 — 철망 간격 6mm 이하');
     expect(html).toContain('형태 철망 제외');
   });

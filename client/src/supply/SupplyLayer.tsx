@@ -9,7 +9,7 @@
 //   사진은 ws-data 의 requirement.photo(서버 엔진 resolvePhoto 가 고른 PublicPhoto, 없으면 빈 블록) — 프리렌더 layerL4 와 같은 자리(363).
 import { useId, useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { COPY } from '@ws/copy';
-import { SPEC_WORDS, chipSpecText, hasSpecStandard, ruleText, specLine, type PublicRequirement, type SpecSchema, type SpecRule } from '@ws/engine';
+import { SPEC_WORDS, chipSpecText, hasSpecStandard, conditionLine, specLine, type PublicRequirement, type SpecSchema, type SpecRule } from '@ws/engine';
 import { useLayerPage } from '../app/layerPage';
 import { useLivePage } from '../app/feedClock';
 import { toDeriveOptions, useCageCompatState as useChecklistCompat } from '../checklist/cageCompat';
@@ -44,12 +44,9 @@ export function yearMonth(d: string | null | undefined): string | null {
   return typeof d === 'string' && /^\d{4}-\d{2}/.test(d) ? `${d.slice(0, 4)}.${d.slice(5, 7)}` : null;
 }
 
-/** 조건 목록 한 줄 = 프리렌더와 같은 문장("{ruleText} — {reason}"). 라벨 없는 enum 행은 숨김(null). */
+/** 조건 목록 한 줄 = 프리렌더와 같은 문장(엔진 conditionLine). 라벨 없는 enum 행은 숨김(null). */
 function ruleLines(schema: SpecSchema, rules: SpecRule[]): string[] {
-  return rules.flatMap((r) => {
-    const t = ruleText(schema, r);
-    return t === null ? [] : [r.reason ? `${t} — ${r.reason}` : t];
-  });
+  return rules.flatMap((r) => conditionLine(schema, r) ?? []);
 }
 
 function Part({ part, title, children }: { part: string; title: string; children: ReactNode }) {
@@ -126,7 +123,8 @@ function Conditions({ r }: { r: PublicRequirement }) {
       ].map(([label, lines]) =>
         lines.length ? (
           <div key={label} className="ws-cond-list">
-            <h4 className="ws-t-meta">{label}</h4>
+            {/* 위 큰 숫자 칸이 이미 「최소」를 말한다 — 최소 목록에는 라벨을 다시 쓰지 않는다(「권장」 목록은 라벨 유지). */}
+            {label === COPY.supplyLayer.min && minChip ? null : <h4 className="ws-t-meta">{label}</h4>}
             <ul>
               {lines.map((l, i) => (
                 <li key={i} className="ws-t-meta">

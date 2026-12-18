@@ -316,7 +316,7 @@ export function yearMonth(d: string | null | undefined): string | null {
 }
 
 // ── 규격 문장 — 엔진 단일 소스(C-R5-8, D17). 기존 import 경로 호환용 re-export ──
-export { ruleText, specLine, chipSpecText } from '../../engine/index.js';
+export { ruleText, conditionLine, specLine, chipSpecText } from '../../engine/index.js';
 
 export function externalLink(href: string, text: string): string {
   return `<a href="${a(href)}" target="_blank" rel="noopener noreferrer nofollow">${h(text)}<span class="ws-visually-hidden">${h(` ${COPY.a11y.newWindow}`)}</span></a>`;
