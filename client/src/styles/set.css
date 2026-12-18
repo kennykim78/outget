@@ -270,6 +270,10 @@ main.ws-page[data-ws-route='SETUP'] .ws-bundle > h2 > a {
   margin-top: var(--ws-space-6);
 }
 
+.ws-search-type[hidden] {
+  display: none;
+}
+
 /* S14 「참고 글」 목록(05 spec §3.7 · D-S11) — 홈 B(section.ws-home-sec.ws-tiplist)·세트 상세(section.ws-set-tips.ws-tiplist) 공용.
    텍스트 목록(격자·사진 0), 항목 사이 구분선, 위험 상자는 /tips 와 같은 면(bg-100). 토큰만. */
 .ws-tiplist .ws-tiplist-items,

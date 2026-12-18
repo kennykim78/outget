@@ -1,6 +1,7 @@
 // app.css 정적 페이지 회귀 — 프리렌더 main.ws-page[data-ws-route] 직접 셀렉터, 헤더 메뉴(U2b) 표시 규칙, 탭바 참조 0.
 import { describe, expect, it } from 'vitest';
 import appCss from './app.css?raw';
+import setCss from './set.css?raw';
 import layersCss from './layers.css?raw';
 
 describe('app.css static pages', () => {
@@ -81,5 +82,11 @@ describe('app.css static pages', () => {
 
   it('385(382 F2): 정적 L4(하이드레이션 전) 피드 블록은 앞 구획과 space 토큰만큼 뗀다 — 레이어(React)는 .ws-supply gap 그대로', () => {
     expect(layersCss).toMatch(/aside\.ws-layer \.ws-feed\s*\{\s*margin-top:\s*var\(--ws-space-6\);\s*\}/);
+  });
+});
+
+describe('search groups', () => {
+  it('a hidden group stays hidden although the class sets display:flex', () => {
+    expect(setCss).toMatch(/\.ws-search-type\[hidden\]\s*\{\s*display:\s*none;/);
   });
 });
