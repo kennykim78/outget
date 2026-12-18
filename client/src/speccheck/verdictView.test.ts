@@ -272,3 +272,16 @@ describe('verdictView', () => {
     expect(yearMonth('bad')).toBeNull();
   });
 });
+
+describe('recommended-only items (no minimum rule)', () => {
+  const schema = { fields: [] };
+  const product = { verdict: 'BELOW_RECOMMENDED' as const, reasons: [] };
+  const names = { item: '모래', animal: '드워프햄스터' };
+  it('never says a minimum was met', () => {
+    for (const compat of [undefined, 'CHECK', 'BELOW_MIN'] as const) {
+      const title = verdictTitle(schema, product, { rules: [] }, names, compat);
+      expect(title).toContain('권장 조건과');
+      expect(title).not.toContain('최소');
+    }
+  });
+});

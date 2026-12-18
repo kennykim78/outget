@@ -17,6 +17,7 @@ import {
   productMark,
   reasonMessages,
   shortfalls,
+  hasNoMinRules,
   verdictTitle,
   visibleCompatMark,
   type VerdictMark,
@@ -159,7 +160,7 @@ const VerdictCard = forwardRef<HTMLHeadingElement, VerdictCardProps>(function Ve
           ) : null}
           <Mark mark={product} />
         </div>
-        {productStage.verdict === 'BELOW_RECOMMENDED' ? <p className="ws-t-meta ws-spec-muted">{COPY.verdict.productBelowRecommended}</p> : null}
+        {productStage.verdict === 'BELOW_RECOMMENDED' ? <p className="ws-t-meta ws-spec-muted">{hasNoMinRules(p.minSpec) ? COPY.verdict.productRecOnly : COPY.verdict.productBelowRecommended}</p> : null}
         {gaps.map((g) => (
           <div key={`${g.name}-${g.min}`}>
             <p className="ws-t-body ws-verdict-gap">{formatCopy(COPY.verdict.shortBy, { name: g.name, min: g.min, n: g.n, unit: g.unit })}</p>
