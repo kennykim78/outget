@@ -206,3 +206,36 @@ describe('S10 「앵무새」', () => {
     }
   });
 });
+
+describe('S10 other words for an item', () => {
+  const rows = (q: string): string[] => {
+    const main = load(searchPage());
+    applySearch(main, q, null);
+    return visible(main);
+  };
+
+  it.each([
+    ['챗바퀴', '쳇바퀴'],
+    ['휠', '쳇바퀴'],
+    ['톱밥', '베딩'],
+    ['바닥재', '베딩'],
+    ['깔개', '베딩'],
+    ['물통', '급수기'],
+    ['물병', '급수기'],
+    ['밥그릇', '사료 그릇'],
+    ['사료통', '사료 그릇'],
+    ['이동가방', '이동장'],
+    ['햄스터 톱밥', '햄스터 베딩'],
+    ['햄스터물통', '햄스터 급수기'],
+  ])('%s lists the same rows as %s', (word, item) => {
+    expect(rows(word).length).toBeGreaterThan(0);
+    expect(rows(word)).toEqual(rows(item));
+  });
+
+  it('먹이 and 밥 list both 사료 and 새 모이', () => {
+    for (const q of ['먹이', '밥']) {
+      expect([...rows(q)].sort(), q).toEqual([...new Set([...rows('사료'), ...rows('새 모이')])].sort());
+    }
+    expect(rows('앵무새 먹이')).toEqual(expect.arrayContaining(rows('앵무새 새 모이')));
+  });
+});
