@@ -515,7 +515,11 @@
 
 .ws-spec-submit.ws-btn--fill,
 .ws-cage-save,
-.ws-cage-edit {
+.ws-cage-edit.ws-btn--fill {
+  border: 1px solid transparent;
+}
+
+.ws-cage-edit:not(.ws-btn--fill) {
   border: 0;
 }
 
