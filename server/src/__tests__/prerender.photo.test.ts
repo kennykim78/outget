@@ -322,3 +322,37 @@ describe('세트(번들) 카드 사진 — 첫 사진 있는 품목의 item 사�
     }
   });
 });
+
+describe('og:image — link preview picture', () => {
+  const OG = /<meta property="og:image" content="([^"]*)">/g;
+  const og = (html: string) => [...html.matchAll(OG)].map((m) => m[1]);
+
+  it('a route with a type gets only its own habitat photo; other routes get no tag', () => {
+    const b = build(realSeed());
+    // Expected picture per type = the habitat photo listed in the data of that type's pages.
+    const own = new Map<string, string>();
+    for (const p of b.pages) {
+      const html = b.files.get(p.route.file as string);
+      const typeId = p.route.typeId;
+      if (!typeId || html === undefined) continue;
+      const asset = typeOf(decodeWsPage(wireOf(html)) as WsPageData, typeId)?.photos?.habitat?.asset;
+      if (asset) own.set(typeId, `http://localhost:3001${asset}`);
+    }
+    expect(own.size).toBeGreaterThan(1);
+    expect(new Set(own.values()).size).toBe(own.size);
+    let tagged = 0;
+    for (const p of b.pages) {
+      const html = b.files.get(p.route.file as string);
+      if (html === undefined) continue;
+      const expected = p.route.typeId ? own.get(p.route.typeId) : undefined;
+      expect(og(html), p.route.path).toEqual(expected ? [expected] : []);
+      if (expected) tagged += 1;
+    }
+    expect(tagged).toBeGreaterThan(own.size);
+  });
+
+  it('no usable photo = no tag anywhere', () => {
+    const b = build(realSeedPhotosSlot());
+    for (const [file, html] of b.files) expect(og(html), file).toEqual([]);
+  });
+});

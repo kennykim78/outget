@@ -4,7 +4,7 @@
 //   즉 두 파일의 차이는 조사 한 글자뿐이다. 이후 의도한 산출물 변경이 이 파일들을 바꾸면 같은 방식의 증거를 남긴 뒤 이 시험을 지운다.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
-import { BASELINE_CASES, baseOptions, sha256 } from './fixtures/affiliate/baseline.js';
+import { BASELINE_CASES, baseOptions, sha256, withoutOgImage } from './fixtures/affiliate/baseline.js';
 import { withoutHomeVetListedHtml } from './fixtures/home-vet-baseline.js';
 
 /** 갱신 전 off-baseline.sha256.json 값(조사 수정 이전 산출물). */
@@ -41,7 +41,7 @@ describe.each(Object.keys(PRE_PARTICLE))('410 별칭 조사 기준선 연속성 
     const label = `${name}/${file}`;
     const html = site.files.get(file);
     expect(html, label).toBeDefined();
-    const current = withoutHomeVetListedHtml(file, html!);
+    const current = withoutOgImage(withoutHomeVetListedHtml(file, html!));
     expect([...current.matchAll(LINE_RE)].map((m) => m[1]), label).toEqual(LINES[name][file]);
     const restored = current.replace(LINE_RE, '>$1라고도 불러요<');
     expect(sha256(restored), label).toBe(PRE_PARTICLE[name][file]);

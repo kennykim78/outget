@@ -284,6 +284,9 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
   const renderOne = (route: RoutePlan, feed?: PageFeed): BuiltPage => {
     const ctx: PageContext = { origin, route, catalogUrl, mascots, vetMap: opts.vetMap === true, privacyPage };
     if (feed) ctx.feed = feed;
+    // Only this route's own animal: a page without a type gets no picture (C6-IMG-SPECIES).
+    const ogImage = model.types.find((t) => t.pub.id === route.typeId)?.pub.photos?.habitat?.asset;
+    if (ogImage) ctx.ogImage = ogImage;
     const p = render(model, ctx, policy);
     const json = jsonForScript(opts.wsDataWire === 1 ? toWsPageV1(p.data) : encodeWsPage(p.data));
     const html = injectTemplate(opts.template, {

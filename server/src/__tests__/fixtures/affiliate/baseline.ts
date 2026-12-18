@@ -36,7 +36,10 @@ export function baseOptions(asOf: string): BuildSiteOptions {
 
 export const sha256 = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex');
 
+/** The stored baselines predate og:image; drop only that line before hashing. */
+export const withoutOgImage = (s: string): string => s.replace(/<meta property="og:image" content="[^"]*">\n/g, '');
+
 /** 빌드 파일 → sha256(경로 정렬). */
 export function hashFiles(b: SiteBuild): Record<string, string> {
-  return Object.fromEntries([...b.files.keys()].sort().map((k) => [k, sha256(b.files.get(k) as string)]));
+  return Object.fromEntries([...b.files.keys()].sort().map((k) => [k, sha256(withoutOgImage(b.files.get(k) as string))]));
 }
