@@ -59,6 +59,8 @@ export interface CreateAppOptions {
   knownTargetIds?: ReadonlySet<string>;
   /** Express 'trust proxy' 정수 홉 수(SEC-3 M-2). 기본: env TRUST_PROXY(미설정 0) — true·비정수는 기동 throw. */
   trustProxy?: number;
+  /** /health 의 DB 확인. 실패(reject)면 503. 미지정 = 확인 없음(인메모리). index.ts 가 DB 에서 주입. */
+  dbPing?: () => Promise<unknown>;
   /**
    * 일일 전역 저장 상한(264). 기본: env WS_EVENT_DAILY_CAP(10,000행)·WS_VET_REPORT_DAILY_CAP(100건) — 0 이상 정수 아니면 throw.
    *   넘치면 저장하지 않고 응답은 그대로(이벤트 204·제보 202). 카운터는 앱마다 새로(메모리 + 서울 날짜 경계, 날짜가 바뀌면 저장소에서 1회 복원).
@@ -123,8 +125,13 @@ export function createApp(repos: Repos = makeInMemoryRepos(), opts: CreateAppOpt
   //   상세 규칙은 middleware/cors.ts.
   app.use(['/api', '/auth', '/admin', '/health'], makeCors(parseAllowedOrigins(process.env.CORS_ORIGIN)));
 
-  app.get('/health', (_req, res) => {
-    res.status(200).json({ ok: true });
+  app.get('/health', async (_req, res) => {
+    try {
+      await opts.dbPing?.();
+      res.status(200).json({ ok: true });
+    } catch {
+      res.status(503).json({ ok: false });
+    }
   });
 
   // 운영자 비밀번호 인증(login/refresh/logout, OPERATOR 전용 — D3). /auth/register 없음(M-C).
