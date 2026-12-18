@@ -301,6 +301,8 @@ button {
   display: inline-flex;
   align-items: center;
   min-height: var(--ws-touch);
+  min-width: var(--ws-touch);
+  justify-content: flex-end;
   margin-left: auto;
   padding: 0 0 0 var(--ws-space-3);
   border: 0;

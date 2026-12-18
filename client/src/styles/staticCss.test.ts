@@ -113,3 +113,11 @@ describe('item layer reference links', () => {
     expect(block).toMatch(/\.ws-supply-verified p > span > a\s*\{[^}]*min-height:\s*var\(--ws-touch\)/);
   });
 });
+
+describe('header menu button', () => {
+  it('at least one touch target in both directions', () => {
+    const rule = appCss.match(/\.ws-menu-btn\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/min-height:\s*var\(--ws-touch\)/);
+    expect(rule).toMatch(/min-width:\s*var\(--ws-touch\)/);
+  });
+});
