@@ -133,3 +133,45 @@ describe('S10 /search 거르기', () => {
     expect(main.querySelector('[data-ws-search-none] img')).toBeNull();
   });
 });
+
+describe('S10 animal words in the query', () => {
+  const heading = (main: HTMLElement): string[] => [...main.querySelectorAll<HTMLElement>('section.ws-search-type')].filter((s) => !s.hidden).map((s) => s.querySelector('h2')!.textContent!);
+  const h = (animal: string): string => formatCopy(COPY.search.animalItems, { animal });
+  const scopeOf = (main: HTMLElement, animal: string): string =>
+    [...main.querySelectorAll<HTMLElement>('section.ws-search-type')].find((s) => s.querySelector('h2')!.textContent === h(animal))!.getAttribute('data-ws-type')!;
+
+  it('an animal name alone lists the sections that carry it', () => {
+    const main = load(searchPage());
+    expect(applySearch(main, '햄스터', null)).toBeGreaterThan(0);
+    expect(heading(main)).toEqual(['골든햄스터', '드워프햄스터', '로보로브스키햄스터'].map(h));
+    expect(main.querySelector('[data-ws-search-none]')).toBeNull();
+  });
+
+  it('animal word + item word narrows both, and every animal word must match', () => {
+    const main = load(searchPage());
+    expect(applySearch(main, '햄스터 케이지', null)).toBe(3);
+    expect(applySearch(main, '골든 햄스터 케이지', null)).toBe(1);
+    expect(heading(main)).toEqual([h('골든햄스터')]);
+    expect(applySearch(main, '햄스터 준비물', null)).toBeGreaterThan(3);
+  });
+
+  it('a typed animal wins over the selected one, a matching selection stays in scope', () => {
+    const main = load(searchPage());
+    const golden = scopeOf(main, '골든햄스터');
+    applySearch(main, '햄스터', golden);
+    expect(heading(main)).toEqual([h('골든햄스터')]);
+    applySearch(main, '앵무', golden);
+    expect(heading(main).length).toBeGreaterThan(0);
+    expect(heading(main).join()).toContain('앵무');
+  });
+
+  it('item matches keep priority and unknown words still give the empty state', () => {
+    const main = load(searchPage());
+    applySearch(main, '새장', null);
+    expect(visible(main).length).toBeGreaterThan(0);
+    for (const q of ['햄스터 냉장고', '냉장고', '새 냉장고']) {
+      expect(applySearch(main, q, null), q).toBe(0);
+      expect(main.querySelector('[data-ws-search-none]'), q).not.toBeNull();
+    }
+  });
+});
