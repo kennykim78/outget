@@ -1527,3 +1527,15 @@ main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-rout
   font-size: var(--ws-type-meta-size);
   line-height: var(--ws-type-meta-lh);
 }
+
+/* Animal links on /supplies/{item} and the 404 link lists: one tap row each (inline text was 19px, 5px apart). */
+main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='NOT_FOUND']) :is(ul.ws-types, ul.ws-groups, ul.ws-notfound-links) {
+  list-style: none;
+  padding: 0;
+}
+
+main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='NOT_FOUND']) :is(ul.ws-types, ul.ws-groups, ul.ws-notfound-links) > li > a {
+  display: flex;
+  align-items: center;
+  min-height: var(--ws-touch);
+}
