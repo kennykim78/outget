@@ -376,7 +376,7 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
                   {r.generalInfo ? null : `${COPY.supplyLayer.source} `}
                   {r.source.map((s, i) => (
                     <span key={s.url}>
-                      {i > 0 ? ' · ' : null}
+                      {i > 0 ? <span className="ws-source-sep"> · </span> : null}
                       {/^https:\/\//.test(s.url) ? (
                         <a href={s.url} target="_blank" rel="noopener noreferrer nofollow">
                           {s.title}

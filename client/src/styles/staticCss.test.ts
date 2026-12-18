@@ -106,3 +106,10 @@ describe('animal and return link lists', () => {
     expect(rule).toMatch(/display:\s*flex/);
   });
 });
+
+describe('item layer reference links', () => {
+  it('phone width only: one row per link, at least one touch target tall', () => {
+    const block = layersCss.match(/@media \(max-width: 767px\)\s*\{\s*\.ws-supply-verified p > span\s*\{[\s\S]*?\.ws-source-sep\s*\{\s*display:\s*none;\s*\}\s*\}/)?.[0] ?? '';
+    expect(block).toMatch(/\.ws-supply-verified p > span > a\s*\{[^}]*min-height:\s*var\(--ws-touch\)/);
+  });
+});

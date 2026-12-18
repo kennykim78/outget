@@ -364,3 +364,20 @@ aside.ws-layer .ws-feed {
 .ws-catalog-small {
   color: var(--ws-status-check);
 }
+
+/* Item layer reference links: on phones one tap row each (wrapped inline links were 34px and touched each other). */
+@media (max-width: 767px) {
+  .ws-supply-verified p > span {
+    display: block;
+  }
+
+  .ws-supply-verified p > span > a {
+    display: flex;
+    align-items: center;
+    min-height: var(--ws-touch);
+  }
+
+  .ws-source-sep {
+    display: none;
+  }
+}
