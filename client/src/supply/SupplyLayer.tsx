@@ -123,8 +123,8 @@ function Conditions({ r }: { r: PublicRequirement }) {
       ].map(([label, lines]) =>
         lines.length ? (
           <div key={label} className="ws-cond-list">
-            {/* 위 큰 숫자 칸이 이미 「최소」를 말한다 — 「권장」 목록이 없으면 라벨을 다시 쓰지 않는다. */}
-            {label === COPY.supplyLayer.min && minChip && recLines.length === 0 ? null : <h4 className="ws-t-meta">{label}</h4>}
+            {/* 위 큰 숫자 칸이 이미 「최소」를 말한다 — 최소 목록에는 라벨을 다시 쓰지 않는다(「권장」 목록은 라벨 유지). */}
+            {label === COPY.supplyLayer.min && minChip ? null : <h4 className="ws-t-meta">{label}</h4>}
             <ul>
               {lines.map((l, i) => (
                 <li key={i} className="ws-t-meta">
