@@ -5,11 +5,11 @@ import path from 'node:path';
 import express from 'express';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
-import { mountSpa } from '../middleware/spa.js';
+import { mountSpa, SPA_CSP } from '../middleware/spa.js';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ws-assetcache-'));
 mkdirSync(path.join(dir, 'assets', 'photos'), { recursive: true });
-for (const f of ['index.html', 'assets/index-DXr5Nk_u.js', 'assets/plain.js', 'assets/photos/hero-portrait.jpg', 'assets/hero-portrait.jpg', 'sw.js', 'workbox-27fa234e.js']) {
+for (const f of ['index.html', 'assets/index-DXr5Nk_u.js', 'assets/plain.js', 'assets/photos/hero-portrait.jpg', 'assets/hero-portrait.jpg', 'sw.js', 'workbox-27fa234e.js', 'offline.html']) {
   writeFileSync(path.join(dir, f), 'x');
 }
 const app = express();
@@ -46,5 +46,14 @@ describe('서비스워커 CSP', () => {
 
   it('그 밖의 js 에는 붙이지 않는다', async () => {
     expect(await csp('/assets/plain.js')).not.toContain('script-src');
+  });
+});
+
+// 오프라인 안내 페이지는 SW 가 헤더째 담아 내놓는다 — default-src 'none' 이면 페이지 안 style 이 막힌다.
+describe('오프라인 안내 CSP', () => {
+  it('offline.html 은 SPA CSP', async () => {
+    const r = await request(app).get('/offline.html');
+    expect(r.status).toBe(200);
+    expect(r.headers['content-security-policy']).toBe(SPA_CSP);
   });
 });

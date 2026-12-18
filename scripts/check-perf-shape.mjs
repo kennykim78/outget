@@ -79,6 +79,8 @@ export function checkPerfShape(distArg = 'client/dist') {
   if (htmls.length === 0) errs.push('프리렌더된 *.html 없음');
   for (const file of htmls) {
     const rel = file.slice(dist.length + 1).split(sep).join('/');
+    // 오프라인 안내 페이지는 프리렌더가 아닌 고정 파일(자산 0) — client/src/app/offlinePage.test.ts 가 지킨다.
+    if (rel === 'offline.html') continue;
     const src = readFileSync(file, 'utf8');
     const hm = src.match(/<head[^>]*>([\s\S]*?)<\/head>/i);
     if (!hm) {

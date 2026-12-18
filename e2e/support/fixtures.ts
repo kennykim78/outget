@@ -48,8 +48,8 @@ export async function gotoHydrated(page: Page, url: string): Promise<Response | 
   return res;
 }
 
-/** 추가 컨텍스트 옵션— 현재 프로젝트의 화면·기기 값을 이어받는다(서비스 워커 차단 고정). */
-export type ExtraContextOptions = Pick<BrowserContextOptions, 'javaScriptEnabled' | 'reducedMotion'>;
+/** 추가 컨텍스트 옵션— 현재 프로젝트의 화면·기기 값을 이어받는다(서비스 워커는 기본 차단 — offline.spec 만 켠다). */
+export type ExtraContextOptions = Pick<BrowserContextOptions, 'javaScriptEnabled' | 'reducedMotion' | 'serviceWorkers'>;
 
 export const test = base.extend<{ guard: Guard; newContext: (opts?: ExtraContextOptions) => Promise<BrowserContext> }>({
   baseURL: async ({}, use) => {
