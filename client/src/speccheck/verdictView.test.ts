@@ -108,8 +108,8 @@ describe('verdictView', () => {
       const p = below(26);
       expect(minFigure(SCHEMA, p, MIN27)).toEqual({ label: '최소 지름', value: '27', unit: 'cm', suffix: '이상', keys: ['diameterCm'] });
       expect(mineValue(minFigure(SCHEMA, p, MIN27), { diameterCm: 26 })).toBe('26');
-      expect(shortfalls(SCHEMA, p, MIN27)).toEqual([{ name: '지름', n: 1, unit: 'cm' }]);
-      expect(formatCopy(COPY.verdict.shortBy, { name: '지름', n: 1, unit: 'cm' })).toBe('최소 지름보다 1cm 작아요');
+      expect(shortfalls(SCHEMA, p, MIN27)).toEqual([{ name: '지름', n: 1, unit: 'cm', min: 27, why: 'r', reason: p.reasons[0] }]);
+      expect(formatCopy(COPY.verdict.shortBy, { name: '지름', min: 27, n: 1, unit: 'cm' })).toBe('최소 지름 27cm보다 1cm 작아요');
       expect(isSmallOnly(SCHEMA, p, MIN27)).toBe(true);
       expect(verdictTitle(SCHEMA, p, MIN27, NAMES)).toBe('쳇바퀴 크기가 최소 기준보다 작아요');
     });
@@ -129,7 +129,7 @@ describe('verdictView', () => {
     });
 
     it('소수 차이는 부동소수 잔차 없이(26.7 → 0.3)', () => {
-      expect(shortfalls(SCHEMA, below(26.7), MIN27)).toEqual([{ name: '지름', n: 0.3, unit: 'cm' }]);
+      expect(shortfalls(SCHEMA, below(26.7), MIN27)).toEqual([{ name: '지름', n: 0.3, unit: 'cm', min: 27, why: 'r', reason: expect.anything() }]);
     });
 
     it('숫자 아닌 미달(enum)이 섞이면 단어 「최소 규격 미달」, 차이 줄은 숫자 항목만', () => {
@@ -142,7 +142,7 @@ describe('verdictView', () => {
       };
       const min: RuleSet = { rules: [...MIN27.rules, { key: 'surface', op: 'eq', value: 'SOLID', reason: 'r' }] };
       expect(isSmallOnly(SCHEMA, p, min)).toBe(false);
-      expect(shortfalls(SCHEMA, p, min)).toEqual([{ name: '지름', n: 2, unit: 'cm' }]);
+      expect(shortfalls(SCHEMA, p, min)).toEqual([{ name: '지름', n: 2, unit: 'cm', min: 27, why: 'r', reason: p.reasons[1] }]);
       expect(verdictTitle(SCHEMA, p, min, NAMES)).toBe('쳇바퀴 최소 기준에 맞지 않는 항목이 있어요');
     });
 

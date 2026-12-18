@@ -111,7 +111,7 @@ const VerdictCard = forwardRef<HTMLHeadingElement, VerdictCardProps>(function Ve
   const mine = mineValue(figure, p.input);
   const mineText = mine === null ? specLine(p.schema, p.input) : '';
   const gaps = shortfalls(p.schema, productStage, p.minSpec);
-  const productMessages = productStage.verdict === 'OK' ? [] : reasonMessages(productStage.reasons);
+  const productMessages = productStage.verdict === 'OK' ? [] : reasonMessages(productStage.reasons.filter((r) => !gaps.some((g) => g.reason === r)));
   const basis = `${p.animalName} ${COPY.verdict.basisSuffix}`;
   const footMeta = [
     basis,
@@ -161,9 +161,10 @@ const VerdictCard = forwardRef<HTMLHeadingElement, VerdictCardProps>(function Ve
         </div>
         {productStage.verdict === 'BELOW_RECOMMENDED' ? <p className="ws-t-meta ws-spec-muted">{COPY.verdict.productBelowRecommended}</p> : null}
         {gaps.map((g) => (
-          <p key={g.name} className="ws-t-body ws-verdict-gap">
-            {formatCopy(COPY.verdict.shortBy, { name: g.name, n: g.n, unit: g.unit })}
-          </p>
+          <div key={`${g.name}-${g.min}`}>
+            <p className="ws-t-body ws-verdict-gap">{formatCopy(COPY.verdict.shortBy, { name: g.name, min: g.min, n: g.n, unit: g.unit })}</p>
+            {g.why ? <p className="ws-t-meta ws-spec-muted ws-verdict-gap-why">{g.why}</p> : null}
+          </div>
         ))}
         <Reasons messages={productMessages} />
       </div>

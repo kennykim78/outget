@@ -167,13 +167,26 @@ export function mineValue(figure: SpecFigure | null, input: Readonly<Record<stri
   return vals.map((v) => String(v)).join(FIGURE_JOIN);
 }
 
-/** 최소보다 작은 숫자 항목 — {name: 필드명, n: expected − actual(표시용 뺄셈만), unit}. gte 규칙의 MIN Reason 만. */
-export function shortfalls(schema: SpecSchema, product: SpecCheckResult['product'], minSpec: RuleSet | null | undefined): Array<{ name: string; n: number; unit: string }> {
-  const out: Array<{ name: string; n: number; unit: string }> = [];
+export interface Shortfall {
+  name: string;
+  n: number;
+  unit: string;
+  /** 필요한 최소값 = Reason.expected. */
+  min: number;
+  /** 그 규칙의 사유(있을 때) — 차이 줄 아래에 붙인다. */
+  why: string;
+  /** 이 차이 줄이 대신하는 엔진 Reason(같은 미달을 두 번 싣지 않기). */
+  reason: Reason;
+}
+
+/** 최소보다 작은 숫자 항목 — n = expected − actual(표시용 뺄셈만). gte 규칙의 MIN Reason 만. */
+export function shortfalls(schema: SpecSchema, product: SpecCheckResult['product'], minSpec: RuleSet | null | undefined): Shortfall[] {
+  const out: Shortfall[] = [];
   for (const r of minReasons(product)) {
     if (!numericReason(schema, r) || r.actual >= r.expected || opOf(minSpec, r) !== 'gte') continue;
     const { base, unit } = splitLabel(numberField(schema, r.key)?.label ?? '');
-    out.push({ name: base, n: Math.round((r.expected - r.actual) * 1000) / 1000, unit });
+    const why = minSpec?.rules.find((x) => x && x.key === r.key && x.value === r.expected && x.op === 'gte')?.reason?.trim() ?? '';
+    out.push({ name: base, n: Math.round((r.expected - r.actual) * 1000) / 1000, unit, min: r.expected, why, reason: r });
   }
   return out;
 }

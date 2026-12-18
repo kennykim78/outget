@@ -324,8 +324,8 @@ export const COPY = deepFreeze({
     minOf: '최소 {name}',
     minSpecLabel: '최소 규격',
     mine: '내 {name}',
-    /** 차이 줄 — {n} = Reason.expected − Reason.actual(표시용 뺄셈만), {unit} = specSchema 라벨 단위. */
-    shortBy: sent('최소 {name}보다 {n}{unit} 작아요'),
+    /** 차이 줄 — {min} = Reason.expected, {n} = Reason.expected − Reason.actual(표시용 뺄셈만), {unit} = specSchema 라벨 단위. */
+    shortBy: sent('최소 {name} {min}{unit}보다 {n}{unit} 작아요'),
     reenter: '다시 입력하기',
     seeBasis: '{name} 기준 살펴보기',
     /** D6-B(Kenny 2026-11-14) — L5 결과 아래 승인 후기 1건의 제목. 후기가 0건이면 제목째 그리지 않는다(빈 상태 문구 없음). */
@@ -907,7 +907,7 @@ export function allCopyStrings(opts: { sentencesOnly?: boolean } = {}): string[]
 }
 
 const TOKEN_RE = /\{([a-zA-Z]+)\}/g;
-const ALLOWED_TOKENS = new Set(['animal', 'n', 'total', 'alias', 'name', 'unit', 'amount', 'shop', 'item', 'q']);
+const ALLOWED_TOKENS = new Set(['animal', 'n', 'total', 'alias', 'name', 'unit', 'min', 'amount', 'shop', 'item', 'q']);
 
 /**
  * `{animal}`·`{n}`·`{total}`(숫자)·`{alias}`·`{name}`·`{unit}`(단위 — 빈 문자열 허용) 토큰을 채운다. 미지 토큰·값 누락은 throw. 결과는 호출부가 escapeHtml.
@@ -915,7 +915,7 @@ const ALLOWED_TOKENS = new Set(['animal', 'n', 'total', 'alias', 'name', 'unit',
  */
 export function formatCopy(
   template: string,
-  vars: { animal?: string; n?: number; total?: number; alias?: string; name?: string; unit?: string; amount?: string; shop?: string; item?: string; q?: string },
+  vars: { animal?: string; n?: number; total?: number; alias?: string; name?: string; unit?: string; min?: number; amount?: string; shop?: string; item?: string; q?: string },
 ): string {
   return template.replace(TOKEN_RE, (_m, name: string) => {
     if (!ALLOWED_TOKENS.has(name)) throw new Error(`copy: 알 수 없는 토큰 {${name}}`);
