@@ -1131,3 +1131,14 @@ describe('L5 후기 — 크기 확인에 도움 된 점(D6-B)', () => {
     }
   });
 });
+
+describe('L5 입력 — 견줄 기준이 없는 용품', () => {
+  it.each([
+    ['saucer', true],
+    ['bath', false],
+  ] as const)('%s: 「기준값이 없는 용품」 안내 %s', async (itemId, shown) => {
+    const d = await openL5(itemId);
+    const note = formatCopy(COPY.verdict.titleNoCriteria, { animal: golden.displayName });
+    expect(within(d).queryByText(note) !== null).toBe(shown);
+  });
+});
