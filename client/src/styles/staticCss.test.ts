@@ -4,6 +4,14 @@ import appCss from './app.css?raw';
 import setCss from './set.css?raw';
 import layersCss from './layers.css?raw';
 
+describe('header menu button', () => {
+  it('at least one touch target in both directions', () => {
+    const rule = appCss.match(/\.ws-menu-btn\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/min-height:\s*var\(--ws-touch\)/);
+    expect(rule).toMatch(/min-width:\s*var\(--ws-touch\)/);
+  });
+});
+
 describe('app.css static pages', () => {
   it('.ws-static-main > 셀렉터 없음', () => {
     expect(appCss).not.toContain('ws-static-main >');
