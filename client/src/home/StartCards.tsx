@@ -38,7 +38,8 @@ export interface StartCardsProps {
 }
 
 export default function StartCards({ page, selected, onIntent }: StartCardsProps) {
-  const acts = starterActions(page.data.types);
+  // 고른 동물에 구성안이 없으면 「구성안」 카드를 뺀다 — 눌러도 타입 홈만 열려 약속한 내용이 없다(D12 ① 「대상이 없는 카드는 빠진다」를 고른 동물에도).
+  const acts = starterActions(page.data.types).filter((x) => x !== 'SETUP' || !selected || intentHref(x, selected, page).endsWith('/setup'));
   if (acts.length === 0) return null;
   const scenes = page.data.types[0]?.homeScenes;
   return (
