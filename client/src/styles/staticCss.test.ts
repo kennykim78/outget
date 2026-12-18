@@ -79,6 +79,13 @@ describe('app.css static pages', () => {
     expect(appCss).not.toMatch(/aside\.ws-layer\[data-ws-layer=/); // L4·L7 별도 위치 규칙 없음
   });
 
+  // Visually hidden spans are absolute: without a positioned scroll box they stretch the fixed panel,
+  // and scrollIntoView then scrolls the panel (title and close button leave the screen).
+  it('layer scroll boxes are the containing block for their absolute children', () => {
+    expect(appCss).toMatch(/\.ws-layer-content\s*\{[^}]*position:\s*relative;/);
+    expect(appCss).toMatch(/\.ws-layer-body\s*\{[^}]*position:\s*relative;/);
+  });
+
   it('385(382 F2): 정적 L4(하이드레이션 전) 피드 블록은 앞 구획과 space 토큰만큼 뗀다 — 레이어(React)는 .ws-supply gap 그대로', () => {
     expect(layersCss).toMatch(/aside\.ws-layer \.ws-feed\s*\{\s*margin-top:\s*var\(--ws-space-6\);\s*\}/);
   });

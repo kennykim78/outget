@@ -874,6 +874,7 @@ aside.ws-layer .ws-spec-unit {
 }
 
 .ws-layer-content {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -884,6 +885,7 @@ aside.ws-layer .ws-spec-unit {
 
 /* 본문: 머리·발 사이에서만 스크롤(max-height 안). 안쪽 여백 16 / ≥768 40(720 → 내용 640). */
 .ws-layer-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
