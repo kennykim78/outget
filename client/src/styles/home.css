@@ -1015,6 +1015,7 @@ ul.ws-bundles > li {
 /* S8(05 §3.2, D-S14): 홈 B 컨텍스트 헤더 안 준비물 찾기 — 이름 행 아래 한 줄(입력 + 아웃라인 「찾기」). 섹션·카드 아님. */
 .ws-home-search {
   display: flex;
+  flex-wrap: wrap; /* large text: the button goes under the input so the hint stays readable */
   flex-basis: 100%;
   min-width: 0; /* 입력 고유 폭이 min-content 가 돼 좁은 화면·넓은 폰트에서 폼이 부모를 넘지 않게 */
   gap: var(--ws-space-2);
@@ -1022,7 +1023,7 @@ ul.ws-bundles > li {
 }
 
 .ws-home-search-input {
-  flex: 1;
+  flex: 1 1 12em;
   width: 0;
   min-width: 0;
   height: var(--ws-btn-h);
