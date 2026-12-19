@@ -137,4 +137,10 @@ describe('app.css print', () => {
     expect(print).toMatch(/\.ws-layer-panel,\s*aside\.ws-layer\s*\{[^}]*max-height:\s*none;[^}]*overflow:\s*visible;/);
     expect(print).toMatch(/\.ws-layer-content,\s*\.ws-layer-body\s*\{[^}]*overflow:\s*visible;/);
   });
+
+  it('the header does not repeat over rows and the skip link stays off paper', () => {
+    const print = appCss.slice(appCss.indexOf('@media print'));
+    expect(print).toMatch(/\.ws-header\s*\{\s*position:\s*static;/);
+    expect(print).toMatch(/\.ws-skip-link\s*\{\s*display:\s*none;/);
+  });
 });

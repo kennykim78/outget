@@ -1575,4 +1575,13 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
     display: block;
     overflow: visible;
   }
+
+  /* A sticky header prints at the scroll position, over rows on a later sheet. */
+  .ws-header {
+    position: static;
+  }
+
+  .ws-skip-link {
+    display: none;
+  }
 }
