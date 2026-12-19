@@ -1566,3 +1566,45 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
     max-height: calc(100dvh - 2 * var(--ws-space-2));
   }
 }
+
+/* Print: drop an open layer's fixed box and inner scroll so every row prints. It follows the page on a
+   new sheet; the page behind is never hidden, because it can carry the affiliate notice. */
+@media print {
+  .ws-scrim {
+    display: none;
+  }
+
+  html:has(> body > .ws-layer-root) {
+    overflow: visible !important;
+  }
+
+  .ws-layer-root {
+    break-before: page;
+  }
+
+  .ws-layer-root > .ws-layer-panel,
+  aside.ws-layer {
+    position: static;
+    display: block;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    transform: none;
+    animation: none;
+  }
+
+  .ws-layer-content,
+  .ws-layer-body {
+    display: block;
+    overflow: visible;
+  }
+
+  /* A sticky header prints at the scroll position, over rows on a later sheet. */
+  .ws-header {
+    position: static;
+  }
+
+  .ws-skip-link {
+    display: none;
+  }
+}

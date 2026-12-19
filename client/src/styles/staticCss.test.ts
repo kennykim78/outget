@@ -139,3 +139,18 @@ describe('app.css large text', () => {
     expect(appCss).toMatch(/@media \(min-width: 768px\) and \(max-height: 27em\)\s*\{\s*\.ws-layer-panel--modal,\s*aside\.ws-layer\s*\{\s*top:\s*var\(--ws-space-2\);/);
   });
 });
+
+describe('app.css print', () => {
+  it('an open layer prints in full: own sheet, no height limit or inner scroll', () => {
+    const print = appCss.slice(appCss.indexOf('@media print'));
+    expect(print).toMatch(/\.ws-layer-root\s*\{\s*break-before:\s*page;/);
+    expect(print).toMatch(/\.ws-layer-panel,\s*aside\.ws-layer\s*\{[^}]*max-height:\s*none;[^}]*overflow:\s*visible;/);
+    expect(print).toMatch(/\.ws-layer-content,\s*\.ws-layer-body\s*\{[^}]*overflow:\s*visible;/);
+  });
+
+  it('the header does not repeat over rows and the skip link stays off paper', () => {
+    const print = appCss.slice(appCss.indexOf('@media print'));
+    expect(print).toMatch(/\.ws-header\s*\{\s*position:\s*static;/);
+    expect(print).toMatch(/\.ws-skip-link\s*\{\s*display:\s*none;/);
+  });
+});
