@@ -29,11 +29,13 @@ for (const c of t.color.tokens) decl(c.name, c.value);
 lines.push('', '  /* 타입: 패밀리 */');
 for (const [k, v] of Object.entries(t.type.families)) decl(`font-${k}`, v);
 
+// Type sizes go out in rem so the browser's default text size applies (16px = 1rem, same pixels at the default).
+const rem = (v) => String(v).replace(/^([\d.]+)px$/, (_, n) => `${n / 16}rem`);
 lines.push('', '  /* 타입: 스타일 (size / lh / weight / tracking) */');
 const styles = t.type.groups.flatMap((g) => g.styles.map((s) => ({ ...s, family: g.family })));
 for (const s of styles) {
-  decl(`type-${s.name}-size`, s.fontSize);
-  decl(`type-${s.name}-lh`, s.lineHeight);
+  decl(`type-${s.name}-size`, rem(s.fontSize));
+  decl(`type-${s.name}-lh`, rem(s.lineHeight));
   decl(`type-${s.name}-weight`, String(s.fontWeight));
   if (s.letterSpacing) decl(`type-${s.name}-tracking`, s.letterSpacing);
   else decl(`type-${s.name}-tracking`, 'normal', false); // 기본값(토큰 리프 아님)
