@@ -704,8 +704,13 @@ ul.ws-vet-rows > li {
 
 /* S8: flex-wrap 뒤에도 이름 칸과 [바꾸기]는 한 줄(이름 칸이 남는 폭을 차지). */
 .ws-context-text {
-  flex: 1 1 0;
+  flex: 1 1 10em; /* large text: the change link wraps under the name instead of squeezing it */
   min-width: 0;
+}
+
+.ws-context-text h1 {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .ws-context-note {
