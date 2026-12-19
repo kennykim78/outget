@@ -413,7 +413,7 @@ export function renderPick(m: SiteModel, ctx: PageContext): RenderedPage {
     .join('\n');
   return page(ctx, {
     title: `${COPY.picker.title}${COPY.site.titleSuffix}`,
-    description: COPY.site.description,
+    description: `${COPY.picker.title}. ${COPY.site.description}`,
     crumbs: [HOME, { name: COPY.picker.title, path: PICK_PATH }],
     ...homeParts(m),
     aside,
@@ -426,7 +426,7 @@ export function renderFamily(m: SiteModel, ctx: PageContext): RenderedPage {
   const name = familyName(ctx.route.family ?? '');
   return page(ctx, {
     title: `${name}${COPY.site.titleSuffix}`,
-    description: COPY.site.description,
+    description: `${name}. ${COPY.site.description}`,
     crumbs: [HOME, { name, path: ctx.route.path }],
     main: [
       `<h1>${h(name)}</h1>`,
