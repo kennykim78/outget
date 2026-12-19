@@ -513,6 +513,8 @@ export const COPY = deepFreeze({
     summaryCage: '내 케이지',
     close: '닫기',
     unavailable: sent('지금은 이메일로 저장할 수 없어요. 이 기기에는 그대로 남아 있어요'),
+    /** 기기 저장도 안 될 때 — 뒤에 checklist.storageUnavailable 을 붙인다. */
+    unavailableShort: sent('지금은 이메일로 저장할 수 없어요'),
     verifying: '확인하고 있어요',
     /** SEC-3 M-1 — 매직링크 복귀 시 자동 verify 대신 명시 버튼. */
     connectCta: '이 기기 연결하기',
