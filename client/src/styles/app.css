@@ -457,6 +457,17 @@ button {
   text-overflow: ellipsis;
 }
 
+/* 가로 화면(≥768)·글자 200% 에서 칩 이름이 잘리지 않게 줄바꿈 허용(기본 크기에선 한 줄에 들어간다). */
+@media (min-width: 768px) {
+  .ws-nav a[data-ws-chip] {
+    white-space: normal;
+  }
+  .ws-chip-name {
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* ── 푸터(U2b · D3, R3 시안 v1b) ─────────────────────
    ≤767 세로: 로고 / 한 줄 소개 / 링크 / 고지 / ©.  ≥768: 1행 = 로고(왼쪽) · 링크(가운데) · 고지(오른쪽), 2행 = 한 줄 소개, 3행 = ©. */
 .ws-footer {

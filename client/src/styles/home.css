@@ -475,13 +475,14 @@ ul.ws-vet-rows > li {
   .ws-figures .ws-explain-eyebrow {
     margin-top: var(--ws-space-8);
   }
+  /* 768~900 폭·글자 200% 에서 숫자가 칸을 넘지 않게 폭 비례 상한(1280 에선 기존 값 그대로). */
   .ws-figure-value {
-    font-size: calc(var(--ws-type-display-size) * 2);
-    line-height: calc(var(--ws-type-display-lh) * 2);
+    font-size: min(calc(var(--ws-type-display-size) * 2), 6vw);
+    line-height: min(calc(var(--ws-type-display-lh) * 2), 7vw);
   }
   .ws-figure + .ws-figure .ws-figure-value {
-    font-size: calc(var(--ws-type-display-size) * 1.5);
-    line-height: calc(var(--ws-type-display-lh) * 1.5);
+    font-size: min(calc(var(--ws-type-display-size) * 1.5), 4.5vw);
+    line-height: min(calc(var(--ws-type-display-lh) * 1.5), 5.5vw);
   }
   .ws-vet-split .ws-explain-text {
     padding-top: var(--ws-space-12);
