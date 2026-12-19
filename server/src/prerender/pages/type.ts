@@ -689,7 +689,7 @@ export function renderTypePage(m: SiteModel, ctx: PageContext, t: TypeModel): Re
     const label = layer.kind === 'L4' ? r.item.name : `${COPY.checkLayer.title} · ${r.item.name}`;
     title = `${t.pub.displayName} ${label}${COPY.site.titleSuffix}`;
     // /check/{item} 은 /supplies/{item} 과 설명문이 겹치지 않게 앞에 화면 이름을 둔다.
-    description = layer.kind === 'L4' ? r.pub.why : `${formatCopy(COPY.checkLayer.metaDescription, { animal: t.pub.displayName, item: r.item.name })} ${r.pub.why}`;
+    description = layer.kind === 'L4' ? `${t.pub.displayName} ${r.item.name}. ${r.pub.why}` : `${formatCopy(COPY.checkLayer.metaDescription, { animal: t.pub.displayName, item: r.item.name })} ${r.pub.why}`;
     crumbs.push({ name: label, path: ctx.route.path });
   } else if (layer && layer.kind === 'L7') {
     const p = t.products.find((x) => x.id === layer.productId);
@@ -697,6 +697,7 @@ export function renderTypePage(m: SiteModel, ctx: PageContext, t: TypeModel): Re
     aside = layerL7(t, p);
     affReq = t.requirements.find((x) => x.item.id === p.supplyItemId) ?? null;
     title = `${p.title}${COPY.site.titleSuffix}`;
+    description = `${p.title}. ${description}`;
     crumbs.push({ name: p.title, path: ctx.route.path });
   }
   const data = typeData(m, t);
