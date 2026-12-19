@@ -1111,6 +1111,14 @@ li.ws-product img,
   text-overflow: ellipsis;
 }
 
+/* Large text on a narrow card: wrap the size line instead of cutting the value (default size stays one line). */
+@container (max-width: 7em) {
+  li.ws-product .ws-spec {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .ws-product-foot {
   display: flex;
   align-items: center;
