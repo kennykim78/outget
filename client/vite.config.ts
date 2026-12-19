@@ -123,6 +123,8 @@ export default defineConfig({
       },
     }),
   ],
+  // iOS Safari < 16.4 ignores range media queries (width>=768px) and would get no breakpoints.
+  build: { cssTarget: ['safari15', 'chrome107', 'firefox104', 'edge107'] },
   server: {
     port: 5173,
     proxy: {
