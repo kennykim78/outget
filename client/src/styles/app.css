@@ -270,6 +270,9 @@ button {
   inset-block-start: var(--ws-space-2);
   inset-inline-start: var(--ws-space-2);
   z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch);
   padding: var(--ws-space-2) var(--ws-space-4);
   background: var(--ws-bg-000);
   color: var(--ws-ink);
