@@ -766,7 +766,7 @@ export function renderSetupPage(m: SiteModel, ctx: PageContext, t: TypeModel): R
   return {
     head: renderHead(ctx, {
       title: `${t.pub.displayName} ${COPY.homeB.bundlesTitle}${COPY.site.titleSuffix}`,
-      description: formatCopy(COPY.site.typeDescription, { animal: t.pub.displayName }),
+      description: `${t.pub.displayName} ${COPY.homeB.bundlesTitle}. ${formatCopy(COPY.site.typeDescription, { animal: t.pub.displayName })}`,
       crumbs,
     }),
     body,
