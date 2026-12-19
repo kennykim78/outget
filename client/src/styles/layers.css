@@ -82,6 +82,7 @@
 }
 .ws-cond-table--2 .ws-cond-cell {
   flex: 1 1 9rem;
+  max-width: 100%; /* large text: a long size wraps inside the table instead of being clipped */
   box-shadow:
     -1px 0 0 0 var(--ws-line),
     0 -1px 0 0 var(--ws-line);
