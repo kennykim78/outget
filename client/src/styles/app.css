@@ -457,14 +457,14 @@ button {
   text-overflow: ellipsis;
 }
 
-/* 가로 화면(≥768)·글자 200% 에서 칩 이름이 잘리지 않게 줄바꿈 허용(기본 크기에선 한 줄에 들어간다). */
+/* 가로 화면(≥768)·글자 200% 에서 칩 이름이 잘리지도 글자 중간에서 꺾이지도 않게 — 칩은 줄어들지 않고(다른 메뉴가 이미 자리 안에 들어온다), 이름은 한 줄이다. */
 @media (min-width: 768px) {
   .ws-nav a[data-ws-chip] {
-    white-space: normal;
+    flex: none;
   }
   .ws-chip-name {
     overflow: visible;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
   }
 }
 
