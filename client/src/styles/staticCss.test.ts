@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import appCss from './app.css?raw';
 import setCss from './set.css?raw';
 import layersCss from './layers.css?raw';
+import homeCss from './home.css?raw';
 
 describe('header menu button', () => {
   it('at least one touch target in both directions', () => {
@@ -152,5 +153,11 @@ describe('app.css print', () => {
     const print = appCss.slice(appCss.indexOf('@media print'));
     expect(print).toMatch(/\.ws-header\s*\{\s*position:\s*static;/);
     expect(print).toMatch(/\.ws-skip-link\s*\{\s*display:\s*none;/);
+  });
+});
+
+describe('product card size line', () => {
+  it('wraps instead of cutting the size when the card is narrow for the text size', () => {
+    expect(homeCss).toMatch(/@container \(max-width: 7em\)\s*\{\s*li\.ws-product \.ws-spec\s*\{[^}]*white-space:\s*normal;/);
   });
 });
