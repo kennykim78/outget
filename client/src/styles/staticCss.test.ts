@@ -129,3 +129,9 @@ describe('set detail text links', () => {
     expect(rule).toMatch(/min-width:\s*var\(--ws-touch\)/);
   });
 });
+
+describe('app.css large text', () => {
+  it('short screen for the text size: the layer content scrolls as one, the footer is not fixed', () => {
+    expect(appCss).toMatch(/@media \(max-height: 23em\), \(orientation: portrait\) and \(max-height: 27em\)\s*\{\s*\.ws-layer-content\s*\{\s*overflow-y:\s*auto;\s*\}\s*\.ws-layer-body\s*\{\s*flex:\s*none;\s*overflow:\s*visible;/);
+  });
+});

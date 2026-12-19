@@ -1543,3 +1543,16 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
   align-items: center;
   min-height: var(--ws-touch);
 }
+
+/* Short for the text size (em follows the browser's text setting; portrait 27em = 432px at the default, 864px at 200%):
+   a fixed footer would leave no room for the list, so the whole layer content scrolls. */
+@media (max-height: 23em), (orientation: portrait) and (max-height: 27em) {
+  .ws-layer-content {
+    overflow-y: auto;
+  }
+
+  .ws-layer-body {
+    flex: none;
+    overflow: visible;
+  }
+}
