@@ -4,6 +4,14 @@ import appCss from './app.css?raw';
 import setCss from './set.css?raw';
 import layersCss from './layers.css?raw';
 
+describe('header menu button', () => {
+  it('at least one touch target in both directions', () => {
+    const rule = appCss.match(/\.ws-menu-btn\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/min-height:\s*var\(--ws-touch\)/);
+    expect(rule).toMatch(/min-width:\s*var\(--ws-touch\)/);
+  });
+});
+
 describe('app.css static pages', () => {
   it('.ws-static-main > 셀렉터 없음', () => {
     expect(appCss).not.toContain('ws-static-main >');
@@ -111,5 +119,13 @@ describe('item layer reference links', () => {
   it('phone width only: one row per link, at least one touch target tall', () => {
     const block = layersCss.match(/@media \(max-width: 767px\)\s*\{\s*\.ws-supply-verified p > span\s*\{[\s\S]*?\.ws-source-sep\s*\{\s*display:\s*none;\s*\}\s*\}/)?.[0] ?? '';
     expect(block).toMatch(/\.ws-supply-verified p > span > a\s*\{[^}]*min-height:\s*var\(--ws-touch\)/);
+  });
+});
+
+describe('set detail text links', () => {
+  it('at least one touch target in both directions, including the /vet link under the nearby fold', () => {
+    const rule = setCss.match(/main\.ws-page:is\([^{}]*\.ws-set-find \.ws-t-meta\) a,[^{}]*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/min-height:\s*var\(--ws-touch\)/);
+    expect(rule).toMatch(/min-width:\s*var\(--ws-touch\)/);
   });
 });

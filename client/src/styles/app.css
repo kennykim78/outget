@@ -122,6 +122,8 @@ button {
 .ws-btn--fill {
   background: var(--ws-brand);
   color: var(--ws-on-brand);
+  /* forced-colors drops the fill; the transparent border is then painted as the outline */
+  border: 1px solid transparent;
 }
 
 .ws-btn--outline {
@@ -301,6 +303,8 @@ button {
   display: inline-flex;
   align-items: center;
   min-height: var(--ws-touch);
+  min-width: var(--ws-touch);
+  justify-content: flex-end;
   margin-left: auto;
   padding: 0 0 0 var(--ws-space-3);
   border: 0;

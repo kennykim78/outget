@@ -126,6 +126,8 @@ export default function SaveLayer({ close }: LayerContentProps) {
     return c;
   });
   const linked = useSaveLinked();
+  // 기기 저장이 막힌 브라우저에서는 「이 기기에는 남아 있어요」를 말하지 않는다. 구독하지 않는다(안내 1회는 체크리스트 몫).
+  const unavailableText = wsStorage.isMemoryOnly() ? `${COPY.save.unavailableShort}. ${COPY.checklist.storageUnavailable}` : COPY.save.unavailable;
   const [view, setView] = useState<View>(() => (captured ? ('invalid' in captured ? (linked ? 'linked' : 'expired') : 'connect') : linked ? 'linked' : 'input'));
   const [maskedEmail, setMaskedEmail] = useState<string | undefined>(undefined);
   const probed = useRef(false);
@@ -900,7 +902,7 @@ export default function SaveLayer({ close }: LayerContentProps) {
         <LayerBody>
           <div className="ws-save" data-ws-save="unavailable">
             <p className="ws-t-body" data-ws-error="unavailable">
-              {COPY.save.unavailable}
+              {unavailableText}
             </p>
             {type ? <SaveSummary type={type} reqs={reqs} catalogUrl={page.catalogUrl} /> : null}
             {manageLinks('input')}
@@ -921,7 +923,7 @@ export default function SaveLayer({ close }: LayerContentProps) {
   const sending = view === 'sending';
   // R4-8(R4 시안 states_board 「저장 실패」): 보내기 실패(429·네트워크·서버) = 설명 자리에 △ 상태 머리, 입력은 그대로, 채운 버튼 「다시 보내기」.
   const sendFailed = error === 'network';
-  const errorText = error === 'format' ? COPY.save.errorFormat : error === 'unavailable' ? COPY.save.unavailable : null;
+  const errorText = error === 'format' ? COPY.save.errorFormat : error === 'unavailable' ? unavailableText : null;
   return (
     <>
       <LayerBody>
