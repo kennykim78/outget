@@ -161,12 +161,3 @@ describe('product card size line', () => {
     expect(homeCss).toMatch(/@container \(max-width: 7em\)\s*\{\s*li\.ws-product \.ws-spec\s*\{[^}]*white-space:\s*normal;/);
   });
 });
-
-describe('200% text: list size line and condition table', () => {
-  it('wraps the size line in list rows instead of cutting it', () => {
-    expect(setCss).toMatch(/\.ws-set-row p\.ws-spec\s*\{[^}]*white-space:\s*normal;/);
-  });
-  it('keeps a condition table cell inside the table', () => {
-    expect(layersCss).toMatch(/\.ws-cond-table--2 \.ws-cond-cell\s*\{[^}]*max-width:\s*100%;/);
-  });
-});

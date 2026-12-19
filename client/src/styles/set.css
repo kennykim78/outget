@@ -336,8 +336,3 @@ main.ws-page[data-ws-route='SETUP'] .ws-bundle > h2 > a {
 .ws-tiplist .ws-tiplist-lead {
   margin: 0;
 }
-
-/* List rows: the size line wraps instead of being cut at large text. */
-.ws-set-row p.ws-spec {
-  white-space: normal;
-}
