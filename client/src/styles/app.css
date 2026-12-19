@@ -1543,3 +1543,35 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
   align-items: center;
   min-height: var(--ws-touch);
 }
+
+/* Print: an open layer is the document. Drop the fixed box and inner scroll so every row prints. */
+@media print {
+  .ws-scrim {
+    display: none;
+  }
+
+  html:has(> body > .ws-layer-root) {
+    overflow: visible !important;
+  }
+
+  body:has(> .ws-layer-root) > :not(.ws-layer-root) {
+    display: none;
+  }
+
+  .ws-layer-root > .ws-layer-panel,
+  aside.ws-layer {
+    position: static;
+    display: block;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    transform: none;
+    animation: none;
+  }
+
+  .ws-layer-content,
+  .ws-layer-body {
+    display: block;
+    overflow: visible;
+  }
+}
