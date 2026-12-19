@@ -129,3 +129,18 @@ describe('set detail text links', () => {
     expect(rule).toMatch(/min-width:\s*var\(--ws-touch\)/);
   });
 });
+
+describe('app.css print', () => {
+  it('an open layer prints in full: own sheet, no height limit or inner scroll', () => {
+    const print = appCss.slice(appCss.indexOf('@media print'));
+    expect(print).toMatch(/\.ws-layer-root\s*\{\s*break-before:\s*page;/);
+    expect(print).toMatch(/\.ws-layer-panel,\s*aside\.ws-layer\s*\{[^}]*max-height:\s*none;[^}]*overflow:\s*visible;/);
+    expect(print).toMatch(/\.ws-layer-content,\s*\.ws-layer-body\s*\{[^}]*overflow:\s*visible;/);
+  });
+
+  it('the header does not repeat over rows and the skip link stays off paper', () => {
+    const print = appCss.slice(appCss.indexOf('@media print'));
+    expect(print).toMatch(/\.ws-header\s*\{\s*position:\s*static;/);
+    expect(print).toMatch(/\.ws-skip-link\s*\{\s*display:\s*none;/);
+  });
+});
