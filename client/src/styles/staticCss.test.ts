@@ -131,9 +131,9 @@ describe('set detail text links', () => {
 });
 
 describe('app.css print', () => {
-  it('an open layer prints in full: page behind hidden, no height limit or inner scroll', () => {
+  it('an open layer prints in full: own sheet, no height limit or inner scroll', () => {
     const print = appCss.slice(appCss.indexOf('@media print'));
-    expect(print).toMatch(/body:has\(> \.ws-layer-root\) > :not\(\.ws-layer-root\)\s*\{\s*display:\s*none;/);
+    expect(print).toMatch(/\.ws-layer-root\s*\{\s*break-before:\s*page;/);
     expect(print).toMatch(/\.ws-layer-panel,\s*aside\.ws-layer\s*\{[^}]*max-height:\s*none;[^}]*overflow:\s*visible;/);
     expect(print).toMatch(/\.ws-layer-content,\s*\.ws-layer-body\s*\{[^}]*overflow:\s*visible;/);
   });

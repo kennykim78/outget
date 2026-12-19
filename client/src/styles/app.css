@@ -1544,7 +1544,8 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
   min-height: var(--ws-touch);
 }
 
-/* Print: an open layer is the document. Drop the fixed box and inner scroll so every row prints. */
+/* Print: drop an open layer's fixed box and inner scroll so every row prints. It follows the page on a
+   new sheet; the page behind is never hidden, because it can carry the affiliate notice. */
 @media print {
   .ws-scrim {
     display: none;
@@ -1554,8 +1555,8 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
     overflow: visible !important;
   }
 
-  body:has(> .ws-layer-root) > :not(.ws-layer-root) {
-    display: none;
+  .ws-layer-root {
+    break-before: page;
   }
 
   .ws-layer-root > .ws-layer-panel,
