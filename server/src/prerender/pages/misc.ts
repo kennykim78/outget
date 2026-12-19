@@ -511,6 +511,7 @@ export function renderSupplyItem(m: SiteModel, ctx: PageContext): RenderedPage {
   let header: TypeModel | undefined;
   let footerAff = false;
   let footerAli = false;
+  let itemWhy = '';
   const data: WsPageData['data'] = { ...emptyData(), types: allTypes(m) };
   if (ctx.route.kind === 'SUPPLY_ITEM_TYPE') {
     const t = ts.find((x) => x.id === ctx.route.typeId);
@@ -521,6 +522,7 @@ export function renderSupplyItem(m: SiteModel, ctx: PageContext): RenderedPage {
     footerAli = feedLinksOn(ctx.feed, it.id, 'ALIEXPRESS');
     typeId = t.id;
     header = t;
+    itemWhy = r.pub.why;
     crumbs.push({ name: t.pub.displayName, path: ctx.route.path });
     const sit = supplyItemTypeData(m, t, r);
     data.requirements = sit.requirements;
@@ -537,7 +539,8 @@ export function renderSupplyItem(m: SiteModel, ctx: PageContext): RenderedPage {
   const tipEntries = tipLinks.length ? ['<ul class="ws-tips-entries">', ...tipLinks, '</ul>'] : [];
   return page(ctx, {
     title: `${it.name}${header ? ` · ${header.pub.displayName}` : ''}${COPY.site.titleSuffix}`,
-    description: COPY.supplies.intro,
+    // 설명문이 겹치지 않게 항목명(·친구 이름)을 앞에 둔다.
+    description: header && itemWhy ? `${header.pub.displayName} ${it.name}. ${itemWhy}` : `${it.name}. ${COPY.supplies.intro}`,
     crumbs,
     main: [
       `<h1 data-ws-id="supplyItems#${a(it.id)}">${h(it.name)}</h1>`,
