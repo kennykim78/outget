@@ -132,6 +132,10 @@ describe('set detail text links', () => {
 
 describe('app.css large text', () => {
   it('short screen for the text size: the layer content scrolls as one, the footer is not fixed', () => {
-    expect(appCss).toMatch(/@media \(max-height: 23em\), \(orientation: portrait\) and \(max-height: 27em\)\s*\{\s*\.ws-layer-content\s*\{\s*overflow-y:\s*auto;\s*\}\s*\.ws-layer-body\s*\{\s*flex:\s*none;\s*overflow:\s*visible;/);
+    expect(appCss).toMatch(/@media \(max-height: 27em\)\s*\{\s*\.ws-layer-content\s*\{\s*overflow-y:\s*auto;\s*\}\s*\.ws-layer-body\s*\{\s*flex:\s*none;\s*overflow:\s*visible;/);
+  });
+
+  it('short and wide (a phone held sideways): the modal keeps only a small margin', () => {
+    expect(appCss).toMatch(/@media \(min-width: 768px\) and \(max-height: 27em\)\s*\{\s*\.ws-layer-panel--modal,\s*aside\.ws-layer\s*\{\s*top:\s*var\(--ws-space-2\);/);
   });
 });

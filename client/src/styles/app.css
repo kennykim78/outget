@@ -1544,9 +1544,10 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
   min-height: var(--ws-touch);
 }
 
-/* Short for the text size (em follows the browser's text setting; portrait 27em = 432px at the default, 864px at 200%):
+/* Short for the text size (em follows the browser's text setting; 27em = 432px at the default, 864px at 200%;
+   a phone held sideways is about 390px tall):
    a fixed footer would leave no room for the list, so the whole layer content scrolls. */
-@media (max-height: 23em), (orientation: portrait) and (max-height: 27em) {
+@media (max-height: 27em) {
   .ws-layer-content {
     overflow-y: auto;
   }
@@ -1554,5 +1555,14 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
   .ws-layer-body {
     flex: none;
     overflow: visible;
+  }
+}
+
+/* The 48px margins above and below a modal leave too little on such a screen. */
+@media (min-width: 768px) and (max-height: 27em) {
+  .ws-layer-panel--modal,
+  aside.ws-layer {
+    top: var(--ws-space-2);
+    max-height: calc(100dvh - 2 * var(--ws-space-2));
   }
 }
