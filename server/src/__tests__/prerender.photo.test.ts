@@ -361,7 +361,13 @@ describe('og:image — link preview picture', () => {
 
   it('no usable photo = no tag anywhere', () => {
     const b = build(realSeedPhotosSlot());
-    // Only the neutral brand card may remain; never a photo.
-    for (const [file, html] of b.files) expect(og(html).filter((u) => u !== 'http://localhost:3001/og-default.png'), file).toEqual([]);
+    // Only typeless non-home routes may carry the neutral brand card; typed routes and the home page get no tag.
+    const card = 'http://localhost:3001/og-default.png';
+    for (const p of b.pages) {
+      const html = b.files.get(p.route.file as string);
+      if (html === undefined) continue;
+      const typeless = !p.route.typeId && p.route.path !== '/';
+      expect(og(html), p.route.path).toEqual(typeless ? [card] : []);
+    }
   });
 });
