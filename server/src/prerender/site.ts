@@ -284,11 +284,9 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
   const renderOne = (route: RoutePlan, feed?: PageFeed): BuiltPage => {
     const ctx: PageContext = { origin, route, catalogUrl, mascots, vetMap: opts.vetMap === true, privacyPage };
     if (feed) ctx.feed = feed;
-    // Only this route's own animal; other pages without a type get no picture (C6-IMG-SPECIES).
-    const ogImage =
-      route.path === '/' // the home page has no type: it uses the home explain scene
-        ? model.types[0]?.homeScenes?.explainNeed?.asset
-        : model.types.find((t) => t.pub.id === route.typeId)?.pub.photos?.habitat?.asset;
+    // A route's own animal picture; pages without a type (home, hubs, generic supply pages) use the home explain scene (C6-IMG-SPECIES).
+    const typed = route.typeId ? model.types.find((t) => t.pub.id === route.typeId) : undefined;
+    const ogImage = typed ? typed.pub.photos?.habitat?.asset : model.types[0]?.homeScenes?.explainNeed?.asset;
     if (ogImage) ctx.ogImage = ogImage;
     const p = render(model, ctx, policy);
     const json = jsonForScript(opts.wsDataWire === 1 ? toWsPageV1(p.data) : encodeWsPage(p.data));

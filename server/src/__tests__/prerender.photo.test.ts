@@ -327,7 +327,7 @@ describe('og:image — link preview picture', () => {
   const OG = /<meta property="og:image" content="([^"]*)">/g;
   const og = (html: string) => [...html.matchAll(OG)].map((m) => m[1]);
 
-  it('a route with a type gets only its own habitat photo; "/" gets the home scene; other routes get no tag', () => {
+  it('a route with a type gets only its own habitat photo; "/" and routes without a type get the home scene', () => {
     const b = build(realSeed());
     // Expected picture per type = the habitat photo listed in the data of that type's pages.
     const own = new Map<string, string>();
@@ -340,6 +340,8 @@ describe('og:image — link preview picture', () => {
     }
     expect(own.size).toBeGreaterThan(1);
     expect(new Set(own.values()).size).toBe(own.size);
+    const homeHtml = b.files.get(b.pages.find((x) => x.route.path === '/')!.route.file as string)!;
+    const homeOg = og(homeHtml)[0];
     let tagged = 0;
     for (const p of b.pages) {
       const html = b.files.get(p.route.file as string);
@@ -352,9 +354,9 @@ describe('og:image — link preview picture', () => {
         expect(shown).toContain(og(html)[0]);
         continue;
       }
-      const expected = p.route.typeId ? own.get(p.route.typeId) : undefined;
+      const expected = p.route.typeId ? own.get(p.route.typeId) : homeOg;
       expect(og(html), p.route.path).toEqual(expected ? [expected] : []);
-      if (expected) tagged += 1;
+      if (expected && p.route.typeId) tagged += 1;
     }
     expect(tagged).toBeGreaterThan(own.size);
   });
