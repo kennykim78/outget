@@ -327,7 +327,7 @@ describe('og:image — link preview picture', () => {
   const OG = /<meta property="og:image" content="([^"]*)">/g;
   const og = (html: string) => [...html.matchAll(OG)].map((m) => m[1]);
 
-  it('a route with a type gets only its own habitat photo; "/" gets the home scene; other routes get no tag', () => {
+  it('a route with a type gets only its own habitat photo; "/" gets the home scene; other routes get the neutral card', () => {
     const b = build(realSeed());
     // Expected picture per type = the habitat photo listed in the data of that type's pages.
     const own = new Map<string, string>();
@@ -352,15 +352,16 @@ describe('og:image — link preview picture', () => {
         expect(shown).toContain(og(html)[0]);
         continue;
       }
-      const expected = p.route.typeId ? own.get(p.route.typeId) : undefined;
+      const expected = p.route.typeId ? own.get(p.route.typeId) : 'http://localhost:3001/og-default.png';
       expect(og(html), p.route.path).toEqual(expected ? [expected] : []);
-      if (expected) tagged += 1;
+      if (expected && p.route.typeId) tagged += 1;
     }
     expect(tagged).toBeGreaterThan(own.size);
   });
 
   it('no usable photo = no tag anywhere', () => {
     const b = build(realSeedPhotosSlot());
-    for (const [file, html] of b.files) expect(og(html), file).toEqual([]);
+    // Only the neutral brand card may remain; never a photo.
+    for (const [file, html] of b.files) expect(og(html).filter((u) => u !== 'http://localhost:3001/og-default.png'), file).toEqual([]);
   });
 });
