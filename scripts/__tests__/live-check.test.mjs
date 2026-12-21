@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countPassCards, liveCheck, typePaths } from '../dev/live-check.mjs';
+import { countPassCards, launchCheck, liveCheck, typePaths } from '../dev/live-check.mjs';
 
 const SITE = 'https://example.test';
 const MAP = ['/', '/vet', '/hamster/dwarf', '/hamster/dwarf/check/cage', '/gerbil', '/gerbil/check/cage']
@@ -24,5 +24,30 @@ test('health·홈 날짜·종별 카드 수를 돌려주고 실패를 표시한�
   assert.equal(r.health, 200);
   assert.equal(r.pageDate, 'Thu, 17 Dec 2026 01:27:24 GMT');
   assert.deepEqual(r.types, [{ path: '/gerbil', status: 404, cards: 0 }, { path: '/hamster/dwarf', status: 200, cards: 1 }]);
+  assert.equal(r.ok, false);
+});
+
+const res = (status, body = '', headers = {}) => ({ status, text: async () => body, headers: { get: (k) => headers[k.toLowerCase()] ?? null } });
+const site = (pages, headers = {}) => async (url) => {
+  const p = new URL(url).pathname;
+  return p in pages ? res(200, pages[p], headers) : res(404);
+};
+const PUBLIC = {
+  '/robots.txt': `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`,
+  '/sitemap.xml': MAP,
+  '/privacy': 'policy',
+  '/gerbil/check/cage': '<p>알리익스프레스 제휴 링크예요. 구매가 이루어지면 위드스몰이 수수료를 받아요.</p><a href="https://s.click.aliexpress.com/e/_a">x</a>',
+};
+
+test('출시 확인: 색인 열림·처리방침·고지와 상품 링크가 있으면 통과', async () => {
+  const r = await launchCheck(SITE, site(PUBLIC));
+  assert.deepEqual(r, { noindex: false, sitemapLine: true, blocked: false, privacy: 200, feedPage: '/gerbil/check/cage', ok: true });
+});
+
+test('출시 확인: noindex 헤더·전체 차단·고지 없음은 실패', async () => {
+  assert.equal((await launchCheck(SITE, site(PUBLIC, { 'x-robots-tag': 'noindex' }))).ok, false);
+  assert.equal((await launchCheck(SITE, site({ ...PUBLIC, '/robots.txt': 'User-agent: *\nDisallow: /\n' }))).blocked, true);
+  const r = await launchCheck(SITE, site({ ...PUBLIC, '/gerbil/check/cage': '<p>no rows</p>' }));
+  assert.equal(r.feedPage, null);
   assert.equal(r.ok, false);
 });
