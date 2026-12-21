@@ -100,7 +100,7 @@ export interface PrivacyPolicy {
 
 export const PRIVACY_POLICY: PrivacyPolicy = {
   version: '1.0',
-  effectiveDate: '{{KENNY:effectiveDate}}',
+  effectiveDate: '',
   previousVersions: [],
   intro: [
     '위드스몰(WithSmall)이 어떤 개인정보를 왜 받고, 얼마나 보관하고, 어떻게 지우는지 적었어요.',
@@ -230,8 +230,8 @@ export const PRIVACY_POLICY: PrivacyPolicy = {
             '이전하는 항목: 이메일 주소, 연결 링크가 담긴 메일 내용',
             '이전하는 국가: 미국',
             '이전 시기와 방법: 연결 링크를 요청할 때마다 암호화된 통신(HTTPS)으로 보내요.',
-            '이전받는 곳: Resend, Inc.(연락처 {{KENNY:resendContact}})',
-            '이전받는 곳의 이용 목적과 보유 기간: 메일 발송, 발송 기록은 {{KENNY:resendLogRetention}} 동안 보관',
+            '이전받는 곳: Resend, Inc.',
+            '이전받는 곳의 이용 목적과 보유 기간: 메일 발송',
             '거부 방법과 효과: 이메일 저장을 쓰지 않으면 이전되지 않아요. 이때 준비 내용은 이 기기에만 저장돼요.',
           ],
         },
@@ -243,7 +243,7 @@ export const PRIVACY_POLICY: PrivacyPolicy = {
             "이전하는 항목: 서버가 받는 개인정보 전부('받는 개인정보 항목' 표의 항목)",
             '이전하는 국가: 일본(도쿄)',
             '이전 시기와 방법: 사이트를 쓰는 동안 요청할 때마다 암호화된 통신(HTTPS)으로 서버에 보내 저장해요.',
-            '이전받는 곳: Oracle Corporation(Oracle Cloud Infrastructure, 연락처 {{KENNY:hostingContact}})',
+            '이전받는 곳: Oracle Corporation(Oracle Cloud Infrastructure)',
             "이전받는 곳의 이용 목적과 보유 기간: 서버와 데이터베이스 운영(호스팅), 보유 기간은 '보유 기간' 표와 같아요.",
             '거부 방법과 효과: 이메일 저장과 반응을 쓰지 않으면 그 정보는 이전되지 않아요. 사이트를 쓰면 이용 통계와 남용 방지에 쓰는 정보는 서버로 보내져요.',
           ],
@@ -271,7 +271,7 @@ export const PRIVACY_POLICY: PrivacyPolicy = {
       legal: '법 제30조제1항제5호',
       blocks: [
         { p: '이용자는 언제든 자신의 개인정보를 열람하고, 고치거나 지우고, 처리를 멈춰 달라고 요청할 수 있어요.' },
-        { p: '요청은 개인정보 보호책임자 메일({{KENNY:officerEmail}})로 보내 주세요. 본인인지 알 수 있게 저장에 쓴 이메일 주소에서 보내 주세요. 법정대리인이나 위임받은 사람도 요청할 수 있어요.' },
+        { p: '요청은 개인정보 보호책임자 메일로 보내 주세요. 본인인지 알 수 있게 저장에 쓴 이메일 주소에서 보내 주세요. 법정대리인이나 위임받은 사람도 요청할 수 있어요.' },
         {
           p: '이메일 저장 화면에서 지우기를 고르면 이메일 주소와 저장한 준비 내용을 바로 지워요.',
           link: { href: '/save', text: '이메일 저장 화면 열기' }, // 96 N2
@@ -318,7 +318,7 @@ export const PRIVACY_POLICY: PrivacyPolicy = {
       legal: '법 제30조제1항제6호',
       blocks: [
         {
-          ul: ['성명: {{KENNY:officerName}}', '메일: {{KENNY:officerEmail}}'],
+          ul: ['성명: ', '메일: '],
         },
         { p: '개인정보 문의, 열람·정정·삭제 요청, 불만과 피해 구제 요청은 위 메일로 보내 주세요.' },
       ],
@@ -364,7 +364,6 @@ export const PRIVACY_POLICY: PrivacyPolicy = {
       title: '처리방침 변경',
       legal: '법 제30조제2항',
       blocks: [
-        { p: '이 처리방침은 {{KENNY:effectiveDate}}부터 시행해요.' },
         { p: '내용을 바꾸면 시행 {const:CHANGE_NOTICE_DAYS}일 전에 이 페이지에서 알려요. 이전 버전은 아래에 남겨요.' },
       ],
     },

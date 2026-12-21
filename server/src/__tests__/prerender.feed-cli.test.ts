@@ -2,12 +2,11 @@
 //   켜짐 = production ∧ WS_PRODUCT_FEED=public ∧ origin ∈ WS_AFFILIATE_ORIGINS. 켜짐 + 무효 피드 → exit 2·산출물 0.
 //   빌드 시각은 io.nowMs 주입(실시계 결합 0). 키·실호출 0 — 손으로 만든 피드 파일만.
 import { afterAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSearchKeyword, createCatalog, resolveRequirement, type AnimalTypeRec } from '../engine/index.js';
 import { runPrerenderCli, type PrerenderIo } from '../prerender/cli.js';
-import { DEFAULT_PRODUCT_FEED_DIR } from '../prerender/product-feed.js';
 import { FIXTURE_AS_OF, promoted, writeSeedDir } from './fixtures/prerender-seed.js';
 import { TEMPLATE } from './fixtures/affiliate/baseline.js';
 
@@ -105,10 +104,15 @@ describe('CLI 상품 피드 게이트', () => {
     }
   });
 
-  it('켜짐 + 커밋된 빈 피드 → 꺼짐 빌드와 바이트 동일', async () => {
+  it('켜짐 + 빈 피드 → 꺼짐 빌드와 바이트 동일', async () => {
+    const empty = outDir();
+    mkdirSync(empty, { recursive: true });
+    for (const [name, provider] of [['coupang.json', 'COUPANG'], ['aliexpress.json', 'ALIEXPRESS']]) {
+      writeFileSync(join(empty, name!), JSON.stringify({ v: 1, provider, source: 'OFFICIAL_API', api: { method: null, sort: null }, terms: { checkedAt: null, displayFields: [] }, generatedAt: null, rows: [] }));
+    }
     const on = outDir();
     const off = outDir();
-    const r1 = await run(['--out', on, '--seed-dir', seedDir, '--product-feed-dir', DEFAULT_PRODUCT_FEED_DIR], PROD_ON);
+    const r1 = await run(['--out', on, '--seed-dir', seedDir, '--product-feed-dir', empty], PROD_ON);
     const r2 = await run(['--out', off, '--seed-dir', seedDir], PROD);
     expect([r1.code, r2.code]).toEqual([0, 0]);
     expect(files(on)).toEqual(files(off));

@@ -31,6 +31,8 @@ const UNRESOLVED: PrivacyPolicy = { ...PRIVACY_POLICY, effectiveDate: PH('effect
 const RESOLVED: PrivacyPolicy = JSON.parse(
   JSON.stringify(PRIVACY_POLICY).replace(/\{\{KENNY:([A-Za-z0-9]+)\}\}/g, (_m, k: string) => (k === 'effectiveDate' ? '2099-01-01' : `시험값-${k}`)),
 ) as PrivacyPolicy;
+// 실제 본문의 시행일은 빈칸(Kenny 12/21) — 시험용 해결값을 직접 넣는다.
+(RESOLVED as { effectiveDate: string }).effectiveDate = '2099-01-01';
 
 const build = (production: boolean, privacyPolicy: PrivacyPolicy, seed = promoted()): SiteBuild =>
   buildSite(seed, { template: TEMPLATE, origin: ORIGIN, seedDigest: DIGEST, asOf: FIXTURE_AS_OF, production, privacyPolicy });

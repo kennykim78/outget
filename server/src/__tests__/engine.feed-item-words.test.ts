@@ -11,6 +11,8 @@ describe('isOffItemTitle', () => {
     ['wheel', '햄스터, 기니피그, 친칠라용 자동 급식기 및 급수기 2-in-1'],
     ['cage', '2홀/3홀 걸이형 건초 급이 가방 토끼 기니피그 케이지용'],
     ['cage', '기니피그 케이지 매트 재사용 가능한 담요 매트'],
+    ['cage', '휴대용 작은 애완 동물 케이지 투명 고슴도치 케이지 텐트 애완 동물 놀이터'],
+    ['carrier', '스팟 햄스터 황금 곰 모자 햄스터 옷 애완 동물 모자 꿀 가방 세트'],
     ['bird-cage', '새 둥지와 합성 머리 헤어 클립 곱슬 가발'],
     ['bird-cage', '가이드 로드 스피닝 휠 올메탈 대형 물고기 낚시 앵커'],
     ['cage-cover', '럭셔리 버드 케이지 여성 샌들 골드 메탈릭 가죽 스트랩'],
@@ -29,6 +31,16 @@ describe('isOffItemTitle', () => {
     ['wheel', '15/20/25cm 초저소음 운동용 바퀴, 햄스터, 친칠라'],
     ['water', '2 개의 클립이있는 마시는 병 고정 스프링, 워터 디스펜서'],
     ['tubes', '햄스터 그네, 시소, 작은 둥지, 원목 집'],
+    ['carrier', '통기성이 좋은 소형 애완동물 이동 가방, 햄스터 숄더백'],
     ['unknown-item', '아무 제목'],
   ])('해당: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(false));
+});
+
+describe('isOffItemTitle — 동물별', () => {
+  it('기니피그 집에는 햄스터 전용 케이지를 넣지 않는다', () => {
+    const t = '작은 성 햄스터 케이지 더블 레이어';
+    expect(isOffItemTitle('cage', t, 'guinea-pig')).toBe(true);
+    expect(isOffItemTitle('cage', t, 'hamster-golden')).toBe(false);
+    expect(isOffItemTitle('cage', '기니피그·햄스터 대형 케이지', 'guinea-pig')).toBe(false);
+  });
 });

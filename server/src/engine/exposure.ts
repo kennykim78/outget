@@ -342,7 +342,7 @@ function feedRowDrop(gate: { r: ResolvedRequirement; keyword: string }, row: Fee
   if (fAt === null || fAt > opts.buildAtMs + FEED_CLOCK_SKEW_MS) return 'FETCHED_AT'; // 373 D3: 형식 밖·미래 fetchedAt
   if (FEED_TITLE_DENY.test(spaced) || FEED_TITLE_DENY.test(stripped)) return 'MEDICAL';
   if (hitsAvoidWord(gate.r.avoid, stripped)) return 'AVOID';
-  if (isOffItemTitle(gate.r.supplyItemId, row.title)) return 'OFF_ITEM';
+  if (isOffItemTitle(gate.r.supplyItemId, row.title, row.animalTypeId)) return 'OFF_ITEM';
   return null;
 }
 
