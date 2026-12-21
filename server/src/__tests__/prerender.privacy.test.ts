@@ -110,8 +110,9 @@ describe('/privacy 본문(P8·P10)', () => {
 
   it('자리표시: 본문 {{KENNY:키}} 는 KENNY_PLACEHOLDERS 안에서만, 목록 키는 전부 본문에 쓰인다', () => {
     const used = new Set(privacyStrings().flatMap((s) => tokensOf(s).kenny));
-    expect([...used].sort()).toEqual([...KENNY_PLACEHOLDERS].sort());
-    for (const k of KENNY_PLACEHOLDERS) expect(html, k).toContain(`{{KENNY:${k}}}`);
+    // Kenny 12/21: 공개 시 6값은 빈칸으로 나간다.
+    expect([...used]).toEqual([]);
+    for (const k of KENNY_PLACEHOLDERS) expect(html, k).not.toContain(`{{KENNY:${k}}}`);
     expect(() => fillTokens('{{KENNY:unknownKey}}')).toThrow(/알 수 없는 자리표시/);
     expect(() => fillTokens('{policy:NOPE_DAYS}')).toThrow(/policy\.ts 에 없는/);
     expect(() => fillTokens('{const:NOPE}')).toThrow(/알 수 없는 상수/);
@@ -213,7 +214,7 @@ describe('/privacy 본문(P8·P10)', () => {
     expect(t).toContain('Resend, Inc.');
     expect(t).toContain('만 14세 미만');
     expect(html).toContain(`data-ws-privacy-version="${PRIVACY_POLICY.version}"`);
-    expect(t).toContain(`${COPY.privacy.effectiveDate} {{KENNY:effectiveDate}}`);
+    expect(PRIVACY_POLICY.effectiveDate).toBe('');
     expect(PRIVACY_POLICY.previousVersions).toEqual([]);
     expect(t).toContain(COPY.privacy.previousNone);
   });
@@ -243,10 +244,10 @@ describe('/privacy 본문(P8·P10)', () => {
     expect(html.match(/<table class="ws-privacy-table">/g)?.length).toBe(3);
   });
 
-  it('96 N2: 권리 절 지우기 문장 끝 /save 텍스트 링크, officerEmail 은 자리표시 유지', () => {
+  it('96 N2: 권리 절 지우기 문장 끝 /save 텍스트 링크, officerEmail 은 빈칸', () => {
     const sec = /<section[^>]*id="privacy-rights"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
     expect(sec).toContain('이메일 저장 화면에서 지우기를 고르면 이메일 주소와 저장한 준비 내용을 바로 지워요. <a href="/save">이메일 저장 화면 열기</a></p>');
-    expect(sec).toContain('{{KENNY:officerEmail}}');
+    expect(sec).toContain('개인정보 보호책임자 메일로 보내 주세요');
     expect(html).not.toContain('href="mailto:');
   });
 
