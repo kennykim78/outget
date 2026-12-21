@@ -26,10 +26,10 @@ const ITEM = new Map([
   ['sand-bath', '{a} bath sand'],
   ['sand-bath-box', '{a} sand bath'],
   ['chew', '{a} chew toy'],
-  ['carrier', '{a} carrier'],
+  ['carrier', '{a} travel cage'], // 「{a} carrier」는 가방·옷이 섞인다(12/21 시험)
   ['thermo', 'pet thermometer hygrometer'],
   ['tubes', '{a} tunnel'],
-  ['playpen', '{a} playpen'],
+  ['playpen', '{a} playpen fence'],
   ['hay-rack', '{a} hay rack'],
   ['bird-cage', 'large {a} cage'],
   ['perch', '{a} wooden perch stand'],
@@ -41,7 +41,6 @@ const ITEM = new Map([
 /** 새에게는 다른 물건인 품목. */
 const BIRD_ITEM = new Map([
   ['water', '{a} water dispenser'],
-  ['carrier', '{a} travel cage'],
 ]);
 const BIRDS = new Set(['bird', 'parrot']);
 
