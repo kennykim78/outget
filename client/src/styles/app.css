@@ -1630,6 +1630,6 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
   /* Links cannot be followed on paper. */
   .ws-header .ws-nav,
   .ws-header .ws-menu-btn {
-    display: none;
+    display: none !important;
   }
 }

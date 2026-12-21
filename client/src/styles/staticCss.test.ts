@@ -157,7 +157,7 @@ describe('app.css print', () => {
 
   it('header navigation stays off paper', () => {
     const print = appCss.slice(appCss.indexOf('@media print'));
-    expect(print).toMatch(/\.ws-header \.ws-nav,\s*\.ws-header \.ws-menu-btn\s*\{\s*display:\s*none;/);
+    expect(print).toMatch(/\.ws-header \.ws-nav,\s*\.ws-header \.ws-menu-btn\s*\{\s*display:\s*none !important;/);
   });
 });
 
