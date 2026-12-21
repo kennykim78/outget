@@ -20,7 +20,7 @@ const ITEM = new Map([
   ['cage', 'large {a} cage'],
   ['wheel', '{a} wheel'],
   ['saucer', '{a} flying saucer wheel'],
-  ['bedding', '{a} bedding'],
+  ['bedding', 'paper bedding for small animals'], // 「hamster bedding」은 해먹·침대만 온다(12/21 시험)
   ['water', '{a} water bottle'],
   ['hideout', '{a} hideout'],
   ['sand-bath', '{a} bath sand'],
