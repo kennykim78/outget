@@ -30,6 +30,8 @@ test('동물 말·12/15 시험 호출로 고른 검색어', () => {
   assert.equal(feedQueryEn('guinea-pig', 'hideout'), 'guinea pig hideout');
   assert.equal(feedQueryEn('hamster-golden', 'bedding'), 'paper bedding for small animals');
   assert.equal(feedQueryEn('guinea-pig', 'bedding'), 'paper bedding for small animals');
+  assert.equal(feedQueryEn('hamster-golden', 'carrier'), 'hamster travel cage');
+  assert.equal(feedQueryEn('guinea-pig', 'playpen'), 'guinea pig playpen fence');
   assert.equal(feedQueryEn('budgie', 'water'), 'bird water dispenser');
   assert.equal(feedQueryEn('sun-conure', 'bird-cage'), 'large parrot cage');
 });
