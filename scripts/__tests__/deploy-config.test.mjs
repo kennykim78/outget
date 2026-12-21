@@ -1,6 +1,7 @@
 // deploy/ 정적 검사 — 접속 기록 0(Caddy·compose), 수동 실행만(deploy.yml), 시크릿 0(저장소), 로그 보관 7일 패리티.
 //   Kenny 2026-10-27: 내부 테스트, workflow_dispatch 만, "접속 기록 남기지 않음".
-//   Kenny 2026-11-02(ORDERS §40): 비밀번호(basic_auth) 없음 — 공개 접근, 검색 노출 차단(X-Robots-Tag noindex·robots Disallow)은 유지.
+//   Kenny 2026-11-02(ORDERS §40): 비밀번호(basic_auth) 없음 — 공개 접근.
+//   색인 공개(docs/ops/deploy.md 9절): X-Robots-Tag noindex 는 운영자 경로에만, www 308, 외부 확인은 robots 색인 허용 + Sitemap.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -67,7 +68,7 @@ test('Caddyfile: 사이트 블록에 log 지시어 0(접속 기록 없음), 전�
   assert.doesNotMatch(CADDY, /^\s*(log_credentials|trusted_proxies|client_ip_headers)\b/m);
 });
 
-test('Caddyfile: 비밀번호 없음(basic_auth 0 · env 자리 0, ORDERS §40) · noindex · -Server · www 302', () => {
+test('Caddyfile: 비밀번호 없음(basic_auth 0 · env 자리 0, ORDERS §40) · noindex 는 운영자 경로만 · -Server · www 308', () => {
   const blocks = caddyBlocks(CADDY);
   const apex = blocks.find((b) => b.head === 'withsmall.kr');
   const words = apex.lines.map((l) => l.words.join(' '));
@@ -78,21 +79,25 @@ test('Caddyfile: 비밀번호 없음(basic_auth 0 · env 자리 0, ORDERS §40) 
   assert.doesNotMatch(CADDY.replace(/(^|\s)#.*$/gm, ''), /\{\$[A-Z_]+|\{env\./, 'Caddyfile 은 환경 변수를 읽지 않는다(caddy.env 없음 — {$X}·{env.X} 둘 다, QA262 INFO-4)');
   assert.doesNotMatch(CADDY, /\$2[aby]\$\d\d\$/, 'bcrypt 해시가 저장소에');
   assert.ok(words.includes('-Server'));
-  assert.ok(words.includes('X-Robots-Tag "noindex, nofollow"'));
-  // noindex 가 모든 경로에 붙는다 — apex 의 header 블록은 경로 매처 없이 하나(QA262 LOW-1).
+  // 색인 공개: X-Robots-Tag 는 파일 전체에서 운영자 404 경로 한 줄뿐(다른 블록·오류 경로에 noindex 0).
+  const robotsTag = blocks.flatMap((b) => b.lines.filter((l) => l.words.some((w) => /X-Robots-Tag/i.test(w))).map((l) => `${b.head}: ${l.words.join(' ')}`));
+  assert.deepEqual(robotsTag, ['withsmall.kr: header @operator X-Robots-Tag "noindex, nofollow"']);
+  // apex 의 header 블록은 경로 매처 없이 하나(QA262 LOW-1) — 내용은 -Server 뿐.
   const hdrDepth = apex.lines.find((l) => l.words[0] === 'reverse_proxy').depth;
   const hdr = apex.lines.filter((l) => l.words[0] === 'header' && l.depth === hdrDepth);
-  assert.deepEqual(hdr.map((l) => l.words), [['header', '{']], 'apex header 블록은 매처 없이 하나');
+  assert.deepEqual(hdr.map((l) => l.words.join(' ')), ['header {', 'header @operator X-Robots-Tag "noindex, nofollow"'], 'apex header 블록은 매처 없이 하나 + 운영자 noindex');
+  const hb = apex.lines.indexOf(hdr[0]);
+  const hbEnd = apex.lines.findIndex((l, i) => i > hb && l.words[0] === '}');
+  assert.deepEqual(apex.lines.slice(hb + 1, hbEnd).map((l) => l.words.join(' ')), ['-Server']);
   assert.ok(words.includes('reverse_proxy app:3001'));
-  // 오류 응답(502 등)에도 -Server·noindex — 지연 헤더는 오류 경로에 안 붙는다(로컬 caddy 2.10 재현).
+  // 오류 응답(502 등)에도 -Server — 지연 헤더는 오류 경로에 안 붙는다(로컬 caddy 2.10 재현).
   const he = apex.lines.findIndex((l) => l.words[0] === 'handle_errors');
   assert.ok(he >= 0, 'handle_errors');
   const heBody = apex.lines.slice(he + 1).filter((l) => l.depth === apex.lines[he].depth + 1).map((l) => l.words.join(' '));
-  assert.ok(heBody.includes('header -Server'));
-  assert.ok(heBody.includes('header X-Robots-Tag "noindex, nofollow"'));
-  assert.ok(!words.some((w) => /Strict-Transport-Security/i.test(w)), '내부 테스트 동안 HSTS 끔');
+  assert.deepEqual(heBody.filter((l) => l !== '}'), ['header -Server']);
+  assert.ok(!words.some((w) => /Strict-Transport-Security/i.test(w)), 'HSTS 는 아직 끔');
   const www = blocks.find((b) => b.head === 'www.withsmall.kr');
-  assert.ok(www.lines.some((l) => l.words.join(' ') === 'redir https://withsmall.kr{uri} 302'));
+  assert.deepEqual(www.lines.filter((l) => l.words[0] === 'redir').map((l) => l.words.join(' ')), ['redir https://withsmall.kr{uri} 308']);
 });
 
 // 264(Kenny ORDERS §41, security 257 4a·4b): Phase 0 동안 운영자 경로만 외부 404. 저장 흐름(US-025)은 열어 둔다.
@@ -928,7 +933,7 @@ test('QA148 MED-1: SQLITE_TMPDIR 는 /data 볼륨 안(백업 폴더·erasures �
   assert.notEqual(want, '/data');
 });
 
-test('ORDERS §40: deploy.yml 외부 확인 = 공개 200 + robots.txt "Disallow: /" 줄 + X-Robots-Tag noindex(401 기대 0), 재시도 6×5초·10초 제한', () => {
+test('deploy.yml 외부 확인 = 공개 200 + robots.txt 전면 차단 줄 없음·Sitemap 있음 + 홈 X-Robots-Tag noindex 없음(401 기대 0), 재시도 6×5초·10초 제한', () => {
   const step = /\n {6}- name: (External check[^\n]*)\n([\s\S]*?)(?=\n {6}- name: |\n\S|$)/.exec(WORKFLOW);
   assert.ok(step, 'External check 단계');
   assert.doesNotMatch(step[1], /basic_auth|401/, step[1]);
@@ -937,27 +942,30 @@ test('ORDERS §40: deploy.yml 외부 확인 = 공개 200 + robots.txt "Disallow:
   assert.match(body, /"\$SITE_ORIGIN\/"/);
   assert.match(body, /"\$SITE_ORIGIN\/robots\.txt"/);
   assert.match(body, /grep -qxF 'Disallow: \/'/, 'Disallow: / 는 줄 전체 일치(Disallow: /save 를 통과시키지 않게)');
+  assert.match(body, /grep -qE '\^Sitemap: https:\/\/'/);
   assert.match(body, /grep -qiE '\^x-robots-tag:\.\*noindex'/);
+  const pass = '[ "$code" = "200" ] && [ "$rcode" = "200" ] && [ "$blockall" = "no" ] && [ "$sitemap" = "yes" ] && [ "$noindex" = "no" ]';
+  assert.equal(body.split(pass).length - 1, 2, '재시도 중단 조건 = 최종 판정 조건');
   assert.match(body, /for _ in 1 2 3 4 5 6; do/);
   assert.match(body, /sleep 5/);
   assert.equal((body.match(/--max-time 10/g) || []).length, 2);
-  // 리다이렉트를 따라가면 다른 호스트의 200+noindex 로도 통과한다(QA262 LOW-2).
+  // 리다이렉트를 따라가면 다른 호스트의 응답으로도 통과한다(QA262 LOW-2).
   assert.doesNotMatch(body, /(^|\s)(-L|--location)(\s|$)|curl\s+-[A-Za-z]*L/, '외부 확인 curl 은 리다이렉트를 따라가지 않는다');
   assert.ok(!/(^|\n)#[^\n]*basic_auth 401/.test(WORKFLOW), '머리 주석 basic_auth 401');
   // deploy.sh 사전 점검은 server.env 만(옛 서버의 caddy.env 예시가 배포를 막지 않게).
   assert.match(read('deploy', 'deploy.sh'), /^  for f in server\.env; do$/m);
 });
 
-test('ORDERS §40: 외부 확인 스크립트 실행(가짜 curl) — 200+Disallow+noindex 만 통과, 401·색인 robots·noindex 없음·robots 404 는 실패', { skip: !SH_BIN }, () => {
+test('외부 확인 스크립트 실행(가짜 curl) — 200+색인 robots+noindex 없음만 통과, 401·전면 차단·Sitemap 없음·noindex·robots 404 는 실패', { skip: !SH_BIN }, () => {
   const step = /\n {6}- name: External check[^\n]*\n[\s\S]*?\n {8}run: \|\n((?: {10}[^\n]*\n|\n)+)/.exec(WORKFLOW);
   assert.ok(step, 'External check run 블록');
   const script = step[1].split('\n').map((l) => l.replace(/^ {10}/, '')).join('\n');
-  // 앱의 실제 robots(WS_INDEXABLE=0) 출력 — server/src/prerender/robots.ts DISALLOW_ALL.
+  // 앱의 실제 robots 출력(WS_INDEXABLE=0 — 이제는 실패해야 하는 상태) — server/src/prerender/robots.ts DISALLOW_ALL.
   const rm = /const DISALLOW_ALL = '([^']*)'/.exec(read('server', 'src', 'prerender', 'robots.ts'));
   assert.ok(rm, 'robots.ts DISALLOW_ALL');
   const disallowAll = rm[1].replace(/\\n/g, '\n');
   const indexable = 'User-agent: *\nAllow: /\nDisallow: /save\n\nSitemap: https://withsmall.kr/sitemap.xml\n';
-  const goodHdr = 'HTTP/2 200\r\ncontent-type: text/html\r\nx-robots-tag: noindex, nofollow\r\n\r\n';
+  const goodHdr = 'HTTP/2 200\r\ncontent-type: text/html\r\n\r\n';
   const dir = mkdtempSync(join(tmpdir(), 'ws-extcheck-'));
   try {
     mkdirSync(join(dir, 'bin'));
@@ -984,7 +992,7 @@ test('ORDERS §40: 외부 확인 스크립트 실행(가짜 curl) — 200+Disall
     writeFileSync(join(dir, 'bin', 'sleep'), '#!/bin/sh\n:\n', { mode: 0o755 });
     writeFileSync(join(dir, 'run.sh'), script);
     const sep = process.platform === 'win32' ? ';' : ':';
-    const run = ({ code = '200', hdr = goodHdr, robots = disallowAll, rcode = '200' }) => {
+    const run = ({ code = '200', hdr = goodHdr, robots = indexable, rcode = '200' }) => {
       const f = join(dir, 'f');
       writeFileSync(join(f, 'root.code'), code);
       writeFileSync(join(f, 'headers'), hdr);
@@ -1004,8 +1012,10 @@ test('ORDERS §40: 외부 확인 스크립트 실행(가짜 curl) — 200+Disall
     assert.deepEqual(r.urls, ['https://withsmall.kr/', 'https://withsmall.kr/robots.txt'], '통과면 한 번에 멈춘다');
     const bad = {
       '401(옛 basic_auth)': { code: '401' },
-      '색인 허용 robots(Disallow: /save 만)': { robots: indexable },
-      'X-Robots-Tag 가 noindex 아님': { hdr: 'HTTP/2 200\r\nx-robots-tag: all\r\n\r\n' },
+      '비공개 빌드 robots(WS_INDEXABLE=0)': { robots: disallowAll },
+      '전면 차단 줄 + Sitemap': { robots: `${indexable}Disallow: /\n` },
+      'Sitemap 줄 없음': { robots: 'User-agent: *\nAllow: /\nDisallow: /save\n' },
+      '홈에 X-Robots-Tag noindex': { hdr: 'HTTP/2 200\r\nx-robots-tag: noindex, nofollow\r\n\r\n' },
       'robots.txt 404': { rcode: '404' },
     };
     // (사례마다 6회 재시도 — Windows 에선 사례당 20초대. 사례는 판정 갈래마다 하나씩만.)

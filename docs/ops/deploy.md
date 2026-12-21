@@ -14,7 +14,7 @@
 3. `prisma migrate deploy`. 실패하면 중단 — 롤백은 2)의 백업 파일을 DB 경로로 되돌린다(3절).
 4. 서버 기동. 개인정보 자동 파기는 기동 1회 + 24시간 주기(5절).
 
-운영 호스트: Oracle Cloud Always Free, ap-tokyo-1(일본 도쿄), VM.Standard.A1.Flex(arm64). 앞단 Caddy(TLS·`X-Robots-Tag: noindex`, 비밀번호 없음 — Kenny 2026-11-02 ORDERS §40) → 앱 컨테이너. 이미지는 GHCR 비공개. 배포·롤백은 6절, 호스트 준비는 8절.
+운영 호스트: Oracle Cloud Always Free, ap-tokyo-1(일본 도쿄), VM.Standard.A1.Flex(arm64). 앞단 Caddy(TLS·운영자 경로만 `X-Robots-Tag: noindex`, 비밀번호 없음 — Kenny 2026-11-02 ORDERS §40) → 앱 컨테이너. 이미지는 GHCR 비공개. 배포·롤백은 6절, 호스트 준비는 8절.
 
 ## 2. 환경 변수 (이름·의미)
 
@@ -36,7 +36,7 @@
 | `WS_VET_REPORT_DAILY_CAP` | 병원 제보(`/api/vets/reports`) 하루 저장 상한(기본 100, 0 이상 정수). 넘친 제보는 저장하지 않고 응답은 그대로 202. 제보는 접수 후 180일 지나면 자동 정리(확인된 병원은 남김). 상한을 그날 처음 치면 `[cap] vetReports daily cap reached date=… limit=…` 한 줄(이벤트는 `[cap] events …`, 날짜·숫자만) |
 | `WS_VET_REPORT_PER_IP_DAILY` | 병원 제보 IP별 하루 한도(기본 10, 0 이상 정수). 넘친 제보는 전역 상한을 쓰지 않고 응답은 그대로 202. IP 는 서버 메모리에서 그날의 무작위 키로 만든 해시로만 세고 날짜가 바뀌면 버린다 — DB·파일·로그에 남지 않는다 |
 | `WS_MAGIC_MAIL_DAILY_CAP` | Magic-link mails per Seoul day, all addresses together (default 100, integer 0 or more). Over the cap: 429, no mail. Counted in memory, so a restart resets it |
-| `WS_ALLOW_PRIVACY_PLACEHOLDER` | `1`이면 `/privacy`에 `{{KENNY:` 자리표시가 남아도 기동(경고). 점검·CI·내부 테스트 전용, 공개 운영 금지 — 운영 기동 시 처리방침에 자리표시가 있으면 기동을 거부한다. **공개 빌드(빌드 인자 WS_INDEXABLE=1 → prerender-manifest.json indexable=true)에서는 이 값이 있어도 무시하고 거부한다**(security 139 MED-2). 내부 테스트는 WS_INDEXABLE=0 유지 |
+| `WS_ALLOW_PRIVACY_PLACEHOLDER` | `1`이면 `/privacy`에 `{{KENNY:` 자리표시가 남아도 기동(경고). 점검·CI·내부 테스트 전용, 공개 운영 금지 — 운영 기동 시 처리방침에 자리표시가 있으면 기동을 거부한다. **공개 빌드(빌드 인자 WS_INDEXABLE=1 → prerender-manifest.json indexable=true)에서는 이 값이 있어도 무시하고 거부한다**(security 139 MED-2). 비공개 테스트 빌드는 WS_INDEXABLE=0 |
 
 백업 나이는 런타임 규칙(`now − N×24h`보다 오래된 파일)과 같게 분 단위로 판정한다. 7일이 지난 백업은 다음 정리 작업(기동 시·24시간마다) 때 지워진다 — 실제로는 최대 약 8일 남을 수 있다.
 
@@ -76,14 +76,14 @@
 | 파일 | 서버 위치 | 역할 |
 |---|---|---|
 | `compose.yaml` | `/opt/withsmall/compose.yaml` | `app`(이미지 `WS_IMAGE`, 호스트 포트 없음) + `caddy`(80·443, 이미지 다이제스트 고정). 둘 다 `read_only` 루트 + tmpfs `/tmp`(noexec) + `mem_limit`·`cpus`·`pids_limit`, cap 전부 제거. 로그 journald |
-| `Caddyfile` | `/opt/withsmall/Caddyfile` | 비밀번호 없음(basic_auth 폐기, ORDERS §40) · 운영자 경로(`/auth/login`·`/auth/refresh`·`/auth/me`·`/admin`·`/admin/*`, 끝 슬래시 포함) 외부 404(ORDERS §41 — 저장 흐름 `/auth/magic/*`·`/auth/session`·`/auth/logout` 은 열림) · `X-Robots-Tag: noindex`(오류 응답 포함) · `-Server` · www → apex 302 · 접속 기록 0(7절) |
+| `Caddyfile` | `/opt/withsmall/Caddyfile` | 비밀번호 없음(basic_auth 폐기, ORDERS §40) · 운영자 경로(`/auth/login`·`/auth/refresh`·`/auth/me`·`/admin`·`/admin/*`, 끝 슬래시 포함) 외부 404(ORDERS §41 — 저장 흐름 `/auth/magic/*`·`/auth/session`·`/auth/logout` 은 열림) · 운영자 경로만 `X-Robots-Tag: noindex` · `-Server` · www → apex 308 · 접속 기록 0(7절) |
 | `deploy.sh` | `/opt/withsmall/bin/deploy.sh` | `deploy sha-<12>` / `rollback` |
 | `deploy-gate.sh` | `/opt/withsmall/bin/deploy-gate.sh` | SSH 강제 명령. `deploy sha-<16진 12자>`·`rollback` 외 전부 거부 |
 | `bootstrap.sh` | (1회 실행) | 새 호스트 준비(8절). sshd `AllowUsers deploy <관리 계정>`·포워딩 끔, 운영자 접속 기록 1년(7절) |
 | `server.env.example` | `/opt/withsmall/server.env`(0600, deploy 소유) | 앱 런타임 env. 시크릿 3개는 bootstrap 이 서버에서 생성 |
 | `deploy.conf.example` | `/opt/withsmall/deploy.conf` | `WS_IMAGE_REPO=ghcr.io/<owner>/<repo>`(소문자) |
 
-흐름: GitHub Actions `Deploy (internal test)`(수동 실행만, **main 에서만** — 첫 job `require-main` 이 `github.ref != refs/heads/main` 이면 실패하고 build-push·deploy·rollback 모두 돌지 않는다, security 139 LOW-1) → `build-push`(첫 단계: 이 커밋의 `ci.yml` 최신 실행이 completed·success 가 아니면 중단 — `ci.yml` 은 pull_request·main push 에서만 돌므로 **PR 이 열려 CI 가 초록인 커밋**만 배포된다, QEMU arm64, GHCR 비공개, 태그 `sha-<커밋 12자>`, provenance 끔) → `deploy`(SSH `deploy sha-…`) → 외부 확인(`/` 200 · 응답 헤더 `X-Robots-Tag` 에 noindex · `/robots.txt` 에 `Disallow: /` 줄 = WS_INDEXABLE=0. 6번 × 5초 재시도). caddy.env 는 쓰지 않는다(basic_auth 폐기 — 옛 서버에 남아 있어도 무시, 아래 'basic_auth 제거 반영').
+흐름: GitHub Actions `Deploy (internal test)`(수동 실행만, **main 에서만** — 첫 job `require-main` 이 `github.ref != refs/heads/main` 이면 실패하고 build-push·deploy·rollback 모두 돌지 않는다, security 139 LOW-1) → `build-push`(첫 단계: 이 커밋의 `ci.yml` 최신 실행이 completed·success 가 아니면 중단 — `ci.yml` 은 pull_request·main push 에서만 돌므로 **PR 이 열려 CI 가 초록인 커밋**만 배포된다, QEMU arm64, GHCR 비공개, 태그 `sha-<커밋 12자>`, provenance 끔) → `deploy`(SSH `deploy sha-…`) → 외부 확인(`/` 200 · 응답 헤더에 `X-Robots-Tag: noindex` 없음 · `/robots.txt` 에 `Disallow: /` 줄 없음 + `Sitemap` 줄 = WS_INDEXABLE=1. 6번 × 5초 재시도). caddy.env 는 쓰지 않는다(basic_auth 폐기 — 옛 서버에 남아 있어도 무시, 아래 'basic_auth 제거 반영').
 
 `deploy.sh deploy <tag>` 순서:
 
@@ -123,7 +123,7 @@
 
 1. Dependabot(`.github/dependabot.yml`, 매주 월요일)이 `docker`(Dockerfile)·`docker-compose`(deploy/compose.yaml) 갱신 PR 을 연다. 손으로 할 때: `docker buildx imagetools inspect node:22-alpine`·`docker buildx imagetools inspect caddy:2.11-alpine` 의 맨 위 `Digest:`(멀티 아키텍처 **인덱스** 다이제스트 — 아래 플랫폼별 다이제스트가 아니다)를 넣는다. node 는 세 `FROM` 줄을 같은 값으로(테스트가 본다).
 2. PR 에서 CI 초록 확인 — `docker build + boot smoke` 가 read-only·상한 그대로 기동하는지, `scripts/__tests__/deploy-config.test.mjs` 가 다이제스트 형식·문서 일치를 본다(caddy 를 바꾸면 이 절의 값도 같은 값으로).
-3. caddy 마이너 변경(2.11 → 2.12)이면 로컬에서 한 번: `docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" <새 이미지> caddy validate --config /etc/caddy/Caddyfile` 와 200·502 응답에 `X-Robots-Tag` 가 붙고 `Server` 가 없는지(2026-10-28 2.11.7 에서 확인).
+3. caddy 마이너 변경(2.11 → 2.12)이면 로컬에서 한 번: `docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" <새 이미지> caddy validate --config /etc/caddy/Caddyfile` 와 200·502 응답에 `Server` 가 없고 `/admin/ping` 404 에 `X-Robots-Tag` 가 붙는지(2026-10-28 2.11.7 에서 확인).
 4. 병합 → main 에서 `deploy`. caddy 이미지만 바뀐 경우에도 서버의 `/opt/withsmall/compose.yaml` 은 bootstrap 이 복사한 것이므로 `sudo install -m 0644 deploy/compose.yaml /opt/withsmall/compose.yaml` 로 바꾼 뒤 배포(또는 `sudo -u deploy docker compose … up -d caddy`).
 5. Actions(SHA 고정, `uses: owner/action@<40자> # vX.Y.Z`)도 Dependabot `github-actions` PR 로만 바꾼다 — 손으로 바꿀 때는 `git ls-remote https://github.com/<owner>/<action>.git refs/tags/vX.Y.Z` 의 커밋 SHA(주석 태그면 `^{}` 줄).
 
@@ -131,7 +131,7 @@
 1. 새 `deploy/` 를 서버로(`scp -r deploy ubuntu@<IP>:~/`).
 2. 권장(최소 변경): `sudo install -m 0644 -o root -g root ~/deploy/compose.yaml /opt/withsmall/compose.yaml && sudo install -m 0644 -o root -g root ~/deploy/Caddyfile /opt/withsmall/Caddyfile && sudo install -m 0755 -o root -g root ~/deploy/deploy.sh /opt/withsmall/bin/deploy.sh && sudo rm -f /opt/withsmall/caddy.env`.
    또는 bootstrap 재실행(멱등 — 8절 B2 와 같은 인수, 같은 배포 공개키): `compose.yaml`·`Caddyfile`·`deploy.sh`·`deploy-gate.sh` 를 매번 덮어쓰고 옛 `caddy.env` 를 지운다. `server.env` 는 있으면 그대로 둔다(시크릿 재생성 없음). sshd·방화벽·journald 설정도 다시 쓰므로 끝난 뒤 새 터미널에서 관리 계정 접속을 먼저 확인한다.
-3. Actions `deploy` 1회. caddy 서비스 설정(env_file 제거)이 바뀌었으므로 `deploy.sh` 의 `up -d` 가 caddy 컨테이너를 다시 만들고 새 Caddyfile(비밀번호 없음)을 읽는다. 외부 확인이 `external status: 200 · robots.txt 200 Disallow-all=yes · X-Robots-Tag noindex=yes` 면 끝.
+3. Actions `deploy` 1회. caddy 서비스 설정(env_file 제거)이 바뀌었으므로 `deploy.sh` 의 `up -d` 가 caddy 컨테이너를 다시 만들고 새 Caddyfile(비밀번호 없음)을 읽는다. 외부 확인이 `external status: 200 · …` 로 통과하면 끝(지금 판정 기준은 색인 공개 상태 — 9절).
    caddy 가 아직 한 번도 뜨지 않은 서버(첫 배포 전)면 1·2 뒤 8절 E 첫 배포가 곧 이 단계다.
 
 **처리방침 자리표시와 `/privacy` (Kenny 2026-11-16 24:0x 결정).** 프로덕션 프리렌더에서 처리방침 6값(`{{KENNY:…}}`)이 하나라도 남아 있으면 `/privacy` 페이지를 **만들지 않는다**: 라우트·sitemap 항목·푸터와 L8 링크가 없고 서버는 `/privacy` 에 404 를 준다(`prerender-manifest.json` 에 `privacyPage:false`, `#root` 에 `data-ws-privacy="off"`). 이 경우 `{{KENNY:` 문자열은 산출물 어디에도 나오지 않는다(compliance C9-PRIVACY 가 FAIL 로 지킨다). 앱은 `WS_ALLOW_PRIVACY_PLACEHOLDER=1` 일 때만 경고와 함께 기동하고, `WS_INDEXABLE=1`(공개 색인)이면 이 변수와 무관하게 거부한다. 6값을 채우면 다음 빌드부터 `/privacy` 가 자동으로 다시 나온다(채운 뒤 서버 `WS_ALLOW_PRIVACY_PLACEHOLDER` 줄 삭제). 아래 8절 E·9절의 「`/privacy` 에 자리표시가 보인다」는 서술은 이 결정 전의 것이다.
@@ -193,7 +193,7 @@
 **D. GitHub (저장소 Settings → Secrets and variables → Actions)**
 
 - Secrets: `DEPLOY_SSH_KEY`(B1 비밀키 전체), `DEPLOY_HOST`(예약 IP), `DEPLOY_KNOWN_HOSTS`(B5 한 줄), `DEPLOY_USER`(`deploy`).
-- Variables: `SITE_ORIGIN`=`https://withsmall.kr`, `WS_INDEXABLE`=`0`, `TARGET_PLATFORM`=`linux/arm64`, `VITE_NAVER_MAP_CLIENT_ID`(선택 — NCP 콘솔 Web 서비스 URL 에 `https://withsmall.kr` 등록 후).
+- Variables: `SITE_ORIGIN`=`https://withsmall.kr`, `WS_INDEXABLE`=`0`(색인 공개 때 `1`, 9절), `TARGET_PLATFORM`=`linux/arm64`, `VITE_NAVER_MAP_CLIENT_ID`(선택 — NCP 콘솔 Web 서비스 URL 에 `https://withsmall.kr` 등록 후).
 - 상품 피드 Variables(`WS_PRODUCT_FEED`·`WS_AFFILIATE_ORIGINS`)는 **만들지 않으면 꺼짐**이다. 켜려면 Kenny 승인 뒤 `WS_PRODUCT_FEED`=`public`, `WS_AFFILIATE_ORIGINS`=`https://withsmall.kr` 로 두고 재빌드하며, 서버 `server.env` 의 `WS_PRODUCT_FEED=public` 도 함께 필요하다.
 - **workflow_dispatch 는 워크플로 파일이 기본 브랜치에 있어야 실행된다.** 2026-11-01 main 병합 완료(11fcd72)로 이 조건은 충족됐다.
 
@@ -203,8 +203,8 @@
 
 0. 배포할 커밋에 `ci.yml` 이 초록이어야 한다(PR 을 열어 CI 를 돌린다 — 없거나 진행 중·실패면 `build-push` 첫 단계에서 멈춘다).
 1. Actions → `Deploy (internal test)` → Run workflow → 브랜치 **`main`**, action `deploy`. (CLI: `gh workflow run deploy.yml --ref main -f action=deploy`.) main 이 아니면 첫 job `require-main` 이 실패하고 아무것도 빌드·배포하지 않는다(security 139 LOW-1 — 운영자 실수 방지이지 보안 경계는 아니다: 다른 브랜치의 워크플로 파일은 이 검사를 지울 수 있다). 그래서 이 브랜치가 main 에 합쳐진 뒤부터 배포한다. QEMU arm64 빌드라 15~40분.
-2. 성공 기준: `build-push` 초록 → `deploy` 로그 `[deploy] OK ghcr.io/...:sha-…` → 외부 확인 `external status: 200 · robots.txt 200 Disallow-all=yes · X-Robots-Tag noindex=yes`.
-3. 브라우저로 `https://withsmall.kr` → (비밀번호 창 없이) 홈. `curl -sI https://withsmall.kr/ | grep -i x-robots-tag` 에 `noindex, nofollow`, `curl -s https://withsmall.kr/robots.txt` 가 `Disallow: /`. `/privacy` 에 국외 이전(일본·Oracle) 블록, 페이지 끝 자리표시 경고는 E 앞 줄(처리방침 6값·`WS_ALLOW_PRIVACY_PLACEHOLDER` 줄 확인, Kenny)을 거친 경우에만 정상 — 비밀번호가 없어 누구에게나 보인다(QA262 LOW-6).
+2. 성공 기준: `build-push` 초록 → `deploy` 로그 `[deploy] OK ghcr.io/...:sha-…` → 외부 확인 `external status: 200 · robots.txt 200 Disallow-all=no Sitemap=yes · X-Robots-Tag noindex=no`.
+3. 브라우저로 `https://withsmall.kr` → (비밀번호 창 없이) 홈. `curl -sI https://withsmall.kr/ | grep -i x-robots-tag` 는 출력 없음, `curl -s https://withsmall.kr/robots.txt` 에 `Sitemap:` 줄. `/privacy` 에 국외 이전(일본·Oracle) 블록, 페이지 끝 자리표시 경고는 E 앞 줄(처리방침 6값·`WS_ALLOW_PRIVACY_PLACEHOLDER` 줄 확인, Kenny)을 거친 경우에만 정상 — 비밀번호가 없어 누구에게나 보인다(QA262 LOW-6).
 4. 저장 연결(메일)은 Resend 인증 전이라 503(저장 불가 안내)이 정상.
 5. 롤백 연습: action `rollback`(previous 가 있을 때만 — 두 번째 배포 뒤).
 
@@ -214,7 +214,12 @@
 - [ ] 처리방침 자리표시 전부 채움(`officerName`·`officerEmail`·`hostingContact`·`resendContact`·`resendLogRetention`·`effectiveDate`) → `server.env` 에서 `WS_ALLOW_PRIVACY_PLACEHOLDER` 줄 삭제
 - [ ] 접속 기록·개인정보 처리 시스템 접속 기록 보관 의무 법적 확인(웹 접속 기록 0 유지 가능한지). 운영자 접속 기록 1년은 구현됨(7절, Kenny 승인) — 처리방침 반영됨(보호 조치 문장·보유 기간 행), 법적 확인 때 함께 본다
 - [x] **1단계 접근 공개**: Caddyfile 에서 basic_auth 제거 · caddy.env 폐기 · deploy.yml 외부 확인 401 → 200 + noindex·robots Disallow 확인 — **§40 완료**(Kenny 2026-11-02, 작업 256). 검색 노출 차단(`X-Robots-Tag`·WS_INDEXABLE=0)은 그대로
-- [ ] **2단계 색인 공개(Kenny 별도 결정)**: Variables `WS_INDEXABLE=1` 후 재빌드 · Caddyfile 의 `header`·`handle_errors` 에서 `X-Robots-Tag` 제거(이 단계에서만) · www 302 → 308 · HSTS 단계 적용(짧은 max-age 부터) · deploy.yml 외부 확인의 robots(`Disallow: /` → `Allow: /`)·noindex 기준과 `scripts/__tests__/deploy-config.test.mjs` 를 같이 바꾼다
+- [ ] **2단계 색인 공개(Kenny 별도 결정)**: 저장소 쪽(Caddyfile noindex 는 운영자 경로만 · www 308 · deploy.yml 외부 확인 · `deploy-config.test.mjs`)은 한 PR 에 있다. 공개할 때 순서:
+  1. PR 병합(이 뒤의 `deploy` 는 아래 2·3 없이는 외부 확인에서 실패한다).
+  2. Variables `WS_INDEXABLE=1`.
+  3. 서버에 새 Caddyfile 손 설치(CI 는 복사하지 않는다): 서버 파일과 `diff` 확인 → `sudo install -m 0644 -o root -g root ~/deploy/Caddyfile /opt/withsmall/Caddyfile` → `sudo -u deploy docker compose -p withsmall -f /opt/withsmall/compose.yaml --env-file /opt/withsmall/state/image.env up -d --force-recreate caddy`(파일 하나 마운트라 reload 로는 새 파일이 안 보인다. 같은 Caddy 를 쓰는 mediEat 도 잠깐 끊긴다).
+  4. Actions `deploy` 1회(재빌드) → 외부 확인 통과. 비공개 빌드 이미지로 `rollback` 하면 외부 확인은 실패한다.
+- [ ] HSTS 단계 적용(짧은 max-age 부터) — 위 PR 에는 없다
 - [ ] Resend 발신 도메인 인증 + `MAIL_TRANSPORT=resend`(10절)
 - [ ] 외부 백업(OCI Object Storage, 7일 수명 주기 — `erasures.jsonl` 포함) · PAYG 업그레이드
 - [ ] 제휴 도메인 등록(공개 시점) · NCP 지도 URL
