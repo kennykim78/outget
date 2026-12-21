@@ -33,6 +33,6 @@
     "node": ">=22.12 <25"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.66.0"
   }
 }
