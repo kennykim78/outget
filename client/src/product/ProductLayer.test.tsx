@@ -469,7 +469,7 @@ describe('L7 제휴 고지(265 — 261 §1·§2.6)', () => {
     const strip = (d: HTMLElement) => {
       const c = d.cloneNode(true) as HTMLElement;
       c.querySelectorAll('[data-ws-aff], [data-ws-merchant="COUPANG"]').forEach((e) => e.remove());
-      return c.innerHTML.replace(/«?:?r[0-9a-z]+:?»?/g, 'ID');
+      return c.innerHTML.replace(/(?:«|:|_)r_?[0-9a-z]+(?:»|:|_)/gi, 'ID');
     };
     const offReq: PublicRequirement = { ...affReq(), searchLinks: buildSearchLinks(KW) };
     const dOn = openL7('p1', affPage());

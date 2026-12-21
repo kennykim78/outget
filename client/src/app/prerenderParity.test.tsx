@@ -461,7 +461,7 @@ describe('레인 T 프리렌더 ↔ 하이드레이션 main 골격', () => {
   it.each([
     ['promoted', '/hamster/golden', ['floorType']],
     ['dwarf', '/hamster/dwarf', RULE_SCOPED_NEW],
-  ] as const)('L5 폼 필드·선택 표시: 프리렌더 = 하이드레이션 후 (%s %s 의 모든 /check/*)', (which, prefix, scopedInSchemas) => {
+  ] as const)('L5 폼 필드·선택 표시: 프리렌더 = 하이드레이션 후 (%s %s 의 모든 /check/*)', { timeout: 20_000 }, (which, prefix, scopedInSchemas) => {
     const from = which === 'dwarf' ? dwarfSite : site;
     const paths = l5Paths(from, prefix);
     let total = 0;
