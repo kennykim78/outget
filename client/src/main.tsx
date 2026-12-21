@@ -23,5 +23,8 @@ import './styles/vet.css';
 // S9·S10: 세트 상세·구매 목록·리스트·검색 정적 본문(프리렌더 main 직접 겨냥) — 진입 CSS 에 고정.
 import './styles/set.css';
 import { boot } from './app/boot';
+import { cacheFirstPage } from './app/cacheFirstPage';
 
 boot(document, window.location);
+// Offline reload of the landing page; a failure only means it is not cached.
+cacheFirstPage(window).catch(() => {});
