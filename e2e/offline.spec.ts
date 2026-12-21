@@ -17,3 +17,16 @@ test('오프라인: 처음 여는 페이지 → 안내, 본 페이지 → 캐시
   await page.locator('a[href="/"]').click();
   await expect(page).toHaveTitle(seenTitle);
 });
+
+test('offline: the page of the very first visit opens from cache', async ({ newContext }) => {
+  const context = await newContext({ serviceWorkers: 'allow' });
+  const page = await context.newPage();
+  await page.goto('/hamster');
+  const title = await page.title();
+  const cached = () => page.evaluate(async () => !!(await (await caches.open('ws-html')).match(location.href)));
+  await expect.poll(cached).toBe(true);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page).toHaveTitle(title);
+});
