@@ -141,9 +141,9 @@ describe('드워프 미리보기 — 경로 스냅샷', () => {
     }
   });
 
-  it('sitemap: 드워프 경로 lastmod 2026-10-24, 골든 0', () => {
+  it('sitemap: 드워프 경로 lastmod = 빌드 기준일(#115), 골든 0', () => {
     const sm = b.files.get('sitemap.xml') ?? '';
-    expect(sm).toContain('<loc>http://localhost:3001/hamster/dwarf</loc><lastmod>2026-10-24</lastmod>');
+    expect(sm).toContain('<loc>http://localhost:3001/hamster/dwarf</loc><lastmod>' + DWARF_PREVIEW_AS_OF + '</lastmod>');
     expect(sm).not.toContain('golden');
   });
 

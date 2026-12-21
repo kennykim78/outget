@@ -1,4 +1,4 @@
-// sitemap.xml(순수·결정론). 빌드 시각 미기록, lastmod 는 입력값(기여 레코드 verifiedAt 최댓값, D19).
+// sitemap.xml(순수·결정론). lastmod 는 호출부가 준 값 — site.ts 는 빌드 기준일(asOf)을 넣는다(#115, Duet OK).
 // 항목 선택(indexable 페이지만, /supplies/{item}/{type} 제외 D11)은 호출부(F2/F3) 책임.
 
 export interface SitemapEntry {

@@ -152,7 +152,7 @@ describe('prerender CLI', () => {
   });
 
   // M-1(R4 A1): --now 가 노출 기준일 — verifiedAt + 180 노출, + 181 강등. 기준일은 산출물에 쓰지 않는다.
-  it('--now 는 노출 기준일: verifiedAt+180 → types 1, +181 → types 0(타입 페이지 없음), 산출물에 날짜 없음', async () => {
+  it('--now 는 노출 기준일: verifiedAt+180 → types 1, +181 → types 0(타입 페이지 없음), 산출물에 날짜 없음(sitemap lastmod 만 예외, #115)', async () => {
     const seedDir = tmp('seed');
     writeSeedDir(seedDir, promoted({ publishable: true }));
     const fresh = outDir();
@@ -167,10 +167,11 @@ describe('prerender CLI', () => {
     expect(existsSync(join(stale, 'hamster', 'golden', 'index.html'))).toBe(false);
     for (const f of walk(stale)) {
       const text = readFileSync(f, 'utf8');
-      expect(text, f).not.toContain(FIXTURE_FIRST_STALE);
+      if (!f.endsWith('sitemap.xml')) expect(text, f).not.toContain(FIXTURE_FIRST_STALE);
       expect(text, f).not.toContain('픽스처 쳇바퀴 A');
     }
-    for (const f of walk(fresh)) expect(readFileSync(f, 'utf8'), f).not.toContain(FIXTURE_LAST_FRESH);
+    for (const f of walk(fresh)) if (!f.endsWith('sitemap.xml')) expect(readFileSync(f, 'utf8'), f).not.toContain(FIXTURE_LAST_FRESH);
+    expect(readFileSync(join(fresh, 'sitemap.xml'), 'utf8')).toContain(`<lastmod>${FIXTURE_LAST_FRESH}</lastmod>`);
   });
 
   it('--now 없으면 io.today() 가 노출 기준일(고정 값 주입 — 실시계 아님)', async () => {
