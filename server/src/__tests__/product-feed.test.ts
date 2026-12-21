@@ -65,11 +65,12 @@ describe('parseProductFeed — 통과', () => {
   it('빈 쿠팡 파일(353 §2 원문) 통과', () => {
     expect(parseProductFeedText(EMPTY_COUPANG, 'COUPANG').rows).toEqual([]);
   });
-  it('저장소의 빈 피드 2파일 통과', () => {
+  it('저장소의 피드 2파일 통과(쿠팡 빈 파일 · 알리 행 있음)', () => {
     const files = loadProductFeeds((name) => readFileSync(join(DEFAULT_PRODUCT_FEED_DIR, name), 'utf8'), Date.now());
     expect(files.map((f) => f.provider)).toEqual(['COUPANG', 'ALIEXPRESS']);
-    expect(files.every((f) => f.rows.length === 0 && f.generatedAt === null)).toBe(true);
-    expect(feedGeneratedAt(files)).toBeNull();
+    expect(files[0]!.rows.length).toBe(0);
+    expect(files[1]!.rows.length).toBeGreaterThan(0);
+    expect(feedGeneratedAt(files)).toBe(files[1]!.generatedAt);
   });
   it('imageUrl·price null 허용', () => {
     expect(() => parseProductFeed(ali({}, [row({ imageUrl: null, price: null })]), 'ALIEXPRESS')).not.toThrow();
