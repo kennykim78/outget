@@ -275,12 +275,12 @@ describe('(b) golden 체인 승격(메모리) → §4 전체 트리', () => {
     expect(b.files.get('sitemap.xml')).not.toContain('/supplies/cage/hamster-golden');
   });
 
-  it('sitemap = indexable 라우트, lastmod 는 verifiedAt 최댓값, 한글 지역 percent-encode', () => {
+  it('sitemap = indexable 라우트, lastmod 는 빌드 기준일(#115), 한글 지역 percent-encode', () => {
     const sm = b.files.get('sitemap.xml') as string;
     const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decodeURIComponent(m[1].slice(ORIGIN.length)));
     expect(locs.sort()).toEqual(b.routes.filter((r) => r.indexable).map((r) => r.path).sort());
-    expect(sm).toContain(`<loc>${ORIGIN}/hamster/golden</loc><lastmod>2026-09-30</lastmod>`);
-    expect(sm).toContain(`${ORIGIN}/vet/${encodeURIComponent('서울-마포구')}</loc><lastmod>2026-09-28</lastmod>`);
+    expect(sm).toContain(`<loc>${ORIGIN}/hamster/golden</loc><lastmod>${FIXTURE_AS_OF}</lastmod>`);
+    expect(sm).toContain(`${ORIGIN}/vet/${encodeURIComponent('서울-마포구')}</loc><lastmod>${FIXTURE_AS_OF}</lastmod>`);
   });
 
   it('타입 홈 B(S8): 컨텍스트+검색 → now → products → bundles → spec → vet → save 순서, ① 진행 숫자 없음(D18), 규격 숫자 = 엔진 minSpecFigure, 병원 = 안내 + /vet 링크(레일 없음)', () => {
@@ -802,9 +802,11 @@ describe('검수 나이 강등(asOf, M-1)', () => {
     expect(() => exposureOf(promoted(), '')).toThrow(RangeError);
   });
 
-  it('asOf 는 산출물(HTML·ws-data·카탈로그·manifest·sitemap)에 쓰이지 않는다', () => {
+  it('asOf 는 산출물(HTML·ws-data·카탈로그·manifest)에 쓰이지 않는다 — sitemap lastmod 만 예외(#115)', () => {
     const asOf = '2026-12-25';
-    const all = [...build(promoted(), true, asOf).files.values()].join('\n');
+    const files = build(promoted(), true, asOf).files;
+    expect(files.get('sitemap.xml')).toContain(`<lastmod>${asOf}</lastmod>`);
+    const all = [...files].filter(([f]) => f !== 'sitemap.xml').map(([, c]) => c).join('\n');
     expect(all).not.toContain(asOf);
   });
 });

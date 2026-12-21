@@ -323,7 +323,7 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
     'sitemap.xml',
     buildSitemap(
       origin,
-      routes.filter((r) => r.indexable).map((r) => (r.lastmod ? { path: r.path, lastmod: r.lastmod } : { path: r.path })),
+      routes.filter((r) => r.indexable).map((r) => ({ path: r.path, lastmod: opts.asOf })), // #115: build date, not the review date
     ),
   );
   files.set('robots.txt', buildRobots({ indexable: siteIndexable, origin }));
