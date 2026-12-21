@@ -98,7 +98,7 @@ describe('/vet(S15 — client VetPage 와 같은 「주변 병원·소동물 샵
   ];
   const list = build(s);
   it('지도 키 유무와 관계없이 main[data-ws-vet-layout=list], 지도 블록 0', () => {
-    expect(html(list, '/vet')).toContain('<main id="main" class="ws-page ws-vet-page" data-ws-route="VET" data-ws-vet-layout="list">');
+    expect(html(list, '/vet')).toContain('<main id="main" tabindex="-1" class="ws-page ws-vet-page" data-ws-route="VET" data-ws-vet-layout="list">');
     const map = build(s, { vetMap: true });
     for (const b of [list, map]) {
       for (const p of ['/vet', '/vet/서울-마포구']) expect(html(b, p)).not.toContain('ws-vet-map');

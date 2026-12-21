@@ -2710,7 +2710,7 @@ export function checkHtmlAff(html, rel, dev, add, sink = null) {
     // 블록 밖 조상도 렌더러의 속성만 허용한다. 숨김을 유발하는 style/hidden/inert/aria-hidden 등은 허용표에 없다.
     const ancestorAttrs = {
       html: { lang: 'ko' }, body: {}, div: { id: 'root', 'data-ws-prerendered': '1', 'data-ws-privacy': 'off' },
-      main: { id: 'main', class: /^(?:ws-page|ws-page ws-home-b)$/, 'data-ws-route': /^[A-Z_]+$/, 'data-ws-type': /^[a-z0-9-]+$/ },
+      main: { id: 'main', class: /^(?:ws-page|ws-page ws-home-b)$/, 'data-ws-route': /^[A-Z_]+$/, 'data-ws-type': /^[a-z0-9-]+$/, tabindex: /^-1$/ },
       aside: { class: 'ws-layer', id: 'ws-layer', 'data-ws-layer': 'L4', role: 'dialog', 'aria-labelledby': 'ws-layer-title', 'data-ws-id': /^supplyRequirements#[a-z0-9-]+$/ },
     };
     const checkedAncestors = new Set();

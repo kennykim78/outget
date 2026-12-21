@@ -35,11 +35,11 @@ describe('홈 A 마크업 = React Hero·StartBand(R3 시안 v1b, 286 U3a)', () =
     const first = /<a\b[^>]*>/.exec(page)?.[0] ?? '';
     expect(first).toBe('<a class="ws-skip-link" href="#main">');
     expect(page).toContain(`>${COPY.nav.skipToMain}</a>`);
-    expect(page).toContain('<main id="main" ');
+    expect(page).toContain('<main id="main" tabindex="-1" ');
   });
 
   it('main.ws-page.ws-home-a + 섹션 순서 [hero, starters, (설명 섹션 U3c~e) figures, habitats, vet-split, start] — 후기·소개 섹션 0(D6)', () => {
-    expect(main).toMatch(/^<main id="main" class="ws-page ws-home-a" data-ws-route="HOME">/);
+    expect(main).toMatch(/^<main id="main" tabindex="-1" class="ws-page ws-home-a" data-ws-route="HOME">/);
     const sections = [...main.matchAll(/<section\b[^>]*data-ws-section="([^"]+)"/g)].map((m) => m[1]);
     // 승격 골든은 노출 NOT_NOW 0 → need-split 없음(섹션별 데이터는 prerender.home-explain.test.ts 가 고정).
     expect(sections).toEqual(['hero', 'starters', 'figures', 'habitats', 'vet-split', 'start']);
@@ -126,7 +126,7 @@ describe('홈 B 마크업 = React HomeB(빈 저장소)', () => {
   const main = mainOf(page);
 
   it('main.ws-home-b · 컨텍스트 헤더(h1#ws-context-title · change-animal a[href=/pick] 「바꾸기」) — 마스코트 없음(R4 시안)', () => {
-    expect(main).toMatch(/^<main id="main" class="ws-page ws-home-b" data-ws-route="TYPE" data-ws-type="hamster-golden">/);
+    expect(main).toMatch(/^<main id="main" tabindex="-1" class="ws-page ws-home-b" data-ws-route="TYPE" data-ws-type="hamster-golden">/);
     expect(main).toContain('<section class="ws-context" data-ws-id="animalTypes#hamster-golden" aria-labelledby="ws-context-title">');
     expect(main).toContain('<div class="ws-context-text"><h1 id="ws-context-title" class="ws-t-display">');
     expect(main).not.toContain(COPY.homeB.contextEyebrow);

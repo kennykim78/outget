@@ -32,6 +32,8 @@ export const COPY = deepFreeze({
     titleSuffix: ' — WithSmall',
     description: sent('작은 반려동물을 처음 맞을 때, 지금 필요한 것과 아직 필요 없는 것을 종별 기준으로 정리해 드려요.'),
     typeTitle: '{animal} 준비 — 지금 필요한 것과 규격',
+    /** Appended to a meta description shorter than 40 characters. */
+    descriptionTail: sent('위드스몰이 종별 기준으로 준비할 것을 정리해 드려요.'),
     typeDescription: sent('{animal} 준비에 지금 필요한 것과 아직 필요 없는 것을 종별 기준으로 정리해 드려요.'),
   },
   nav: {

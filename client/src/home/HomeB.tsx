@@ -252,7 +252,7 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
   }, [bundles, type.id]);
 
   return (
-    <main id="main" ref={mainRef} className="ws-page ws-home-b" data-ws-route={page.route.kind} data-ws-type={type.id}>
+    <main id="main" tabIndex={-1} ref={mainRef} className="ws-page ws-home-b" data-ws-route={page.route.kind} data-ws-type={type.id}>
       <section className="ws-context" data-ws-id={`animalTypes#${type.id}`} aria-labelledby="ws-context-title">
         <div className="ws-context-text">
           <h1 id="ws-context-title" className="ws-t-display">

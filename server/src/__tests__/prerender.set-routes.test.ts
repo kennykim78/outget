@@ -285,7 +285,7 @@ describe('S15 /vet 검색 마크업(client VetPage 와 같은 마크업)', () =>
     const main = mainOf(page(b, '/vet')).replace(/\n/g, '');
     expect(main).toBe(
       [
-        '<main id="main" class="ws-page ws-vet-page" data-ws-route="VET" data-ws-vet-layout="list">',
+        '<main id="main" tabindex="-1" class="ws-page ws-vet-page" data-ws-route="VET" data-ws-vet-layout="list">',
         `<h1>${COPY.vet.searchTitle}</h1><p class="ws-vet-note">${COPY.vet.searchLead}</p>`,
         '<div class="ws-vet-search"><p class="ws-vet-search-field"><label for="ws-vet-region">시·군·구</label><input id="ws-vet-region" type="text" name="region" value="" placeholder="예: 서울 마포구" autocomplete="off" maxlength="40"></p>',
         `<noscript><p class="ws-vet-hint">${COPY.vet.noScript}</p></noscript>`,

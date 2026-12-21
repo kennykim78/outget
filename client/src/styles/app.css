@@ -283,6 +283,11 @@ button {
   transform: none;
 }
 
+/* The skip link target takes focus (tabindex -1); no ring around the whole page. */
+main#main:focus {
+  outline: none;
+}
+
 .ws-logo {
   flex: none;
   display: inline-flex;
@@ -1620,5 +1625,11 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
 
   .ws-skip-link {
     display: none;
+  }
+
+  /* Links cannot be followed on paper. */
+  .ws-header .ws-nav,
+  .ws-header .ws-menu-btn {
+    display: none !important;
   }
 }

@@ -154,6 +154,11 @@ describe('app.css print', () => {
     expect(print).toMatch(/\.ws-header\s*\{\s*position:\s*static;/);
     expect(print).toMatch(/\.ws-skip-link\s*\{\s*display:\s*none;/);
   });
+
+  it('header navigation stays off paper', () => {
+    const print = appCss.slice(appCss.indexOf('@media print'));
+    expect(print).toMatch(/\.ws-header \.ws-nav,\s*\.ws-header \.ws-menu-btn\s*\{\s*display:\s*none !important;/);
+  });
 });
 
 describe('product card size line', () => {
