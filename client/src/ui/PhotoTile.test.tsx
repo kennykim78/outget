@@ -30,6 +30,17 @@ function domHtml(s: string): string {
   d.innerHTML = s;
   return d.innerHTML;
 }
+/** 속성 순서는 DOM 의미가 아니다(React 19 는 img 의 src 를 마지막에 쓴다) — 이름순으로 다시 쓴 뒤 비교. */
+function sortAttrs(html: string): string {
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  for (const el of Array.from(d.querySelectorAll('*'))) {
+    const attrs = Array.from(el.attributes, (x) => [x.name, x.value] as const).sort(([x], [y]) => x.localeCompare(y));
+    for (const [name] of attrs) el.removeAttribute(name);
+    for (const [name, value] of attrs) el.setAttribute(name, value);
+  }
+  return d.innerHTML;
+}
 
 describe('PhotoTile(359 T14)', () => {
   it('사진 없음 → 빈 블록 span.ws-photo.{slot}[aria-hidden], data-ws-photo·img 0', () => {
@@ -87,7 +98,7 @@ describe('PhotoTile(359 T14)', () => {
     ['품목 실사', { ...REAL, asset: '/assets/items/test-real.webp' }],
   ] as const)('프리렌더 photoTile 과 마크업 바이트 동일(%s) — 슬롯 5종', (_n, photo) => {
     for (const slot of ['ws-starter-photo', 'ws-explain-photo', 'ws-now-photo', 'ws-spec-sec-photo', 'ws-supply-photo']) {
-      expect({ slot, html: reactHtml(photo, slot) }).toEqual({ slot, html: domHtml(serverTile(photo, slot)) });
+      expect({ slot, html: sortAttrs(reactHtml(photo, slot)) }).toEqual({ slot, html: sortAttrs(domHtml(serverTile(photo, slot))) });
     }
   });
 

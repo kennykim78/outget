@@ -169,7 +169,7 @@ export default function Reviews({ testimonials, types, onAction, vetAvailable }:
               <ul className="ws-marquee-set" role="list">
                 {cards(row)}
               </ul>
-              <ul className="ws-marquee-set" role="list" aria-hidden="true" {...{ inert: '' }}>
+              <ul className="ws-marquee-set" role="list" aria-hidden="true" inert>
                 {cards(row, true)}
               </ul>
             </div>

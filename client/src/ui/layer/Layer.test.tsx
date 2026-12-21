@@ -1,5 +1,5 @@
 // 레이어(F3 ③): Tab 순환, ESC, popstate 포커스 복귀, 교체, 3변형.
-import { lazy, useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, useEffect, useLayoutEffect, useState, type JSX } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Layer, layerVariantFor, useLayerChrome } from './Layer';
