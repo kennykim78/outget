@@ -4771,8 +4771,8 @@ test('C6-IMG-SPECIES 417 clean: 실제 renderHead 메타 전 분기', async () =
   };
   const html = compile(read('html.ts'));
   const { encodeSitemapPath } = compile(declaration('sitemap.ts', 'encodeSitemapPath'));
-  const { urlOf, renderHead } = compile(['urlOf', 'renderHead'].map((name) => declaration('pages/common.ts', name)).join('\n'), {
-    encodeSitemapPath, a: html.escapeAttr, h: html.escapeHtml, jsonForScript: html.jsonForScript,
+  const { urlOf, renderHead } = compile(['urlOf', 'longEnough', 'renderHead'].map((name) => declaration('pages/common.ts', name)).join('\n'), {
+    encodeSitemapPath, a: html.escapeAttr, h: html.escapeHtml, jsonForScript: html.jsonForScript, COPY: { site: { descriptionTail: '픽스처 설명.' } },
     COLOR_SCHEME_META: '<meta name="color-scheme" content="light">',
   });
   assert.equal(typeof urlOf, 'function');

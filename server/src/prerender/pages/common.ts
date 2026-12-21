@@ -93,7 +93,7 @@ export const COLOR_SCHEME_META = '<meta name="color-scheme" content="light">';
 
 /** Search snippets need a full sentence or two; a short one gets the service line after it. */
 function longEnough(text: string): string {
-  if ([...text].length >= 40) return text;
+  if (Array.from(text).length >= 40) return text;
   return `${text}${/[.?!]$/.test(text) ? '' : '.'} ${COPY.site.descriptionTail}`;
 }
 
