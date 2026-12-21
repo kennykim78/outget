@@ -91,12 +91,19 @@ export function wsData(ctx: PageContext, data: WsPageData['data']): WsPageData {
 /** 스펙22 §1.6 — 라이트 고정. 템플릿(client/index.html)에 이미 있으면 site.ts 가 중복을 뺀다. */
 export const COLOR_SCHEME_META = '<meta name="color-scheme" content="light">';
 
+/** Search snippets need a full sentence or two; a short one gets the service line after it. */
+function longEnough(text: string): string {
+  if ([...text].length >= 40) return text;
+  return `${text}${/[.?!]$/.test(text) ? '' : '.'} ${COPY.site.descriptionTail}`;
+}
+
 export function renderHead(
   ctx: PageContext,
   o: { title: string; description: string; crumbs: Crumb[]; itemList?: Crumb[] },
 ): string {
   const { route, origin } = ctx;
   const canonical = urlOf(origin, route.canonicalPath);
+  const description = longEnough(o.description);
   // canonical 이 다른 비색인 라우트는 보통 canonical 로 신호를 넘긴다(D11). 예외: PICK 은 canonical / + noindex 둘 다(K1, 51 레인 A).
   const noindex = !route.indexable && (route.canonicalPath === route.path || route.kind === 'PICK');
   const ld: unknown[] = [
@@ -115,11 +122,11 @@ export function renderHead(
   }
   return [
     `<title>${h(o.title)}</title>`,
-    `<meta name="description" content="${a(o.description)}">`,
+    `<meta name="description" content="${a(description)}">`,
     COLOR_SCHEME_META,
     `<link rel="canonical" href="${a(canonical)}">`,
     `<meta property="og:title" content="${a(o.title)}">`,
-    `<meta property="og:description" content="${a(o.description)}">`,
+    `<meta property="og:description" content="${a(description)}">`,
     `<meta property="og:url" content="${a(canonical)}">`,
     `<meta property="og:type" content="website">`,
     ctx.ogImage ? `<meta property="og:image" content="${a(urlOf(origin, ctx.ogImage))}">` : '',
@@ -307,7 +314,7 @@ export function mainOpen(ctx: PageContext, typeId?: string, attrs: Readonly<Reco
     .map(([k, v]) => ` ${k}="${a(v)}"`)
     .join('');
   const cls = extraClass ? `ws-page ${extraClass}` : 'ws-page';
-  return `<main id="main" class="${a(cls)}" data-ws-route="${a(ctx.route.kind)}"${t}${extra}>`;
+  return `<main id="main" tabindex="-1" class="${a(cls)}" data-ws-route="${a(ctx.route.kind)}"${t}${extra}>`;
 }
 
 /** 'YYYY-MM-DD' → 'YYYY.MM'(US-007 "마지막 검수 2026.09"). */

@@ -32,7 +32,7 @@ export default function StaticMain({ kind, html, requirements }: StaticMainProps
       setSlot(null);
     };
   }, [kind, html, requirements]);
-  if (!html) return <main id="main" className="ws-page" data-ws-route={kind} data-ws-static="empty" />;
+  if (!html) return <main id="main" tabIndex={-1} className="ws-page" data-ws-route={kind} data-ws-static="empty" />;
   // 보관한 outerHTML 은 main.ws-page 자체 — 감싸는 요소는 레이아웃에 끼지 않게 display: contents.
   return (
     <>

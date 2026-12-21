@@ -108,7 +108,7 @@ export default function VetPage({ page }: VetPageProps) {
   );
 
   return (
-    <main id="main" className="ws-page ws-vet-page" data-ws-route={kind} data-ws-vet-layout="list">
+    <main id="main" tabIndex={-1} className="ws-page ws-vet-page" data-ws-route={kind} data-ws-vet-layout="list">
       <h1>{C.title}</h1>
       <p className="ws-vet-note">{C.lead}</p>
       <div className="ws-vet-search">

@@ -20,7 +20,7 @@ export default function HomeA({ page, continueType, onPick }: HomeAProps) {
   const onIntent = usePickIntent(page, onPick);
 
   return (
-    <main id="main" className="ws-page ws-home-a" data-ws-route={page.route.kind}>
+    <main id="main" tabIndex={-1} className="ws-page ws-home-a" data-ws-route={page.route.kind}>
       <Hero continueType={continueType} onPick={onPick} />
       <StartCards page={page} selected={continueType} onIntent={onIntent} />
       <Explain page={page} />

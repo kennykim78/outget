@@ -898,3 +898,14 @@ describe('home habitat grid lists small mammals before parrots', () => {
     expect(groups).toEqual([...groups].sort((x, y) => Number(x === 'PARROT') - Number(y === 'PARROT')));
   });
 });
+
+describe('meta description length (job #4)', () => {
+  it('no page has a description under 40 characters', () => {
+    const short: string[] = [];
+    for (const [file, html] of build(promoted(), true).files) {
+      const d = /<meta name="description" content="([^"]*)">/.exec(html)?.[1];
+      if (d !== undefined && [...d].length < 40) short.push(`${file} ${d}`);
+    }
+    expect(short).toEqual([]);
+  });
+});
