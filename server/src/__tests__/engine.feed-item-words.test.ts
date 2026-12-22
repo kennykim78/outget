@@ -46,3 +46,23 @@ describe('isOffItemTitle — 동물별', () => {
     expect(isOffItemTitle('cage', '기니피그·햄스터 대형 케이지', 'guinea-pig')).toBe(false);
   });
 });
+
+describe('isOffItemTitle — 12/22 실서비스 눈 확인', () => {
+  it.each([
+    ['tubes', '실내 고양이를 위한 터널 미로 고양이 놀이 터널', 'hamster-golden'],
+    ['water', '세라믹 자동 애완동물 급수기 물통 (강아지, 고양이용)', 'budgie'],
+    ['sand-bath-box', '토끼 화장실 트레이 (페럿, 햄스터)', 'hamster-dwarf'],
+    ['chew', '소형 동물을 위한 접이식 놀이 터널 씹는 장난감', 'gerbil-mongolian'],
+    ['hideout', '도자기 버섯 햄스터 둥지·은신처·사료그릇', 'hamster-dwarf'],
+    ['hideout', '걸이식 페럿 해먹 케이지, 기니피그 은신처', 'guinea-pig'],
+    ['hideout', '토끼·기니피그용 케이지 둥지형', 'guinea-pig'],
+    ['playpen', '냉각 매트 해먹 기니피그', 'guinea-pig'],
+    ['tubes', '햄스터 케이지용 플라스틱 튜브 기니피그 터널', 'guinea-pig'],
+  ])('무관: %s — %s', (item, title, animal) => expect(isOffItemTitle(item, title, animal)).toBe(true));
+
+  it.each([
+    ['chew', '접이식 토끼·햄스터용 풀집 씹는 장난감', 'gerbil-mongolian'],
+    ['sand-bath-box', '햄스터 모래 목욕 화장실', 'hamster-dwarf'],
+    ['sand-bath-box', '햄스터·고양이 모래 화장실 욕실', 'hamster-dwarf'],
+  ])('해당: %s — %s', (item, title, animal) => expect(isOffItemTitle(item, title, animal)).toBe(false));
+});
