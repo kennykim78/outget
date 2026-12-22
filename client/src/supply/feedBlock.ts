@@ -135,7 +135,7 @@ export function isSameOriginPath(p: string): boolean {
 export function feedPathFor(page: WsPageData, type: PublicAnimalType | null, r: PublicRequirement | null): string | null {
   const feed = page.data.feed;
   if (!feed || !type || !r) return null;
-  if (type.generalInfo || r.generalInfo) return null; // 398(불변식 7): GENERAL_INFO 체인 → fetch 0
+  if (r.generalInfo) return null; // 398(불변식 7): 이 품목 체인(타입 메타 포함)이 GENERAL_INFO → fetch 0. type.generalInfo 는 고지용(품목 하나만 걸려도 참)이라 보지 않는다
   if (!feed.items.includes(r.supplyItemId)) return null;
   if (FEED_EXCLUDED_CATEGORIES.includes(r.item.category)) return null;
   const p = feedJsonPath(type.slug, r.supplyItemId, feed.stage);
@@ -146,7 +146,7 @@ export function feedPathFor(page: WsPageData, type: PublicAnimalType | null, r: 
 export function feedCatalogPathFor(page: WsPageData, type: PublicAnimalType | null, r: PublicRequirement | null): string | null {
   const feed = page.data.feed;
   if (!feed || !type || !r) return null;
-  if (type.generalInfo || r.generalInfo) return null;
+  if (r.generalInfo) return null;
   if (!feed.all.includes(r.supplyItemId)) return null;
   if (FEED_EXCLUDED_CATEGORIES.includes(r.item.category)) return null;
   const p = feedJsonPath(type.slug, `${r.supplyItemId}.all`, feed.stage);

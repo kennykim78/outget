@@ -187,9 +187,9 @@ export default function HomeB({ page, type, tips = [], onOpenL1, onOpenL2, onOpe
   const products = page.data.products;
   const itemOf = (supplyItemId: string) => reqs.find((r) => r.supplyItemId === supplyItemId)?.item;
   // 362 N10(D-2·D-7): 피드 변형 문서의 홈 레일 카드 — 운영자 카드 전부 뒤, ws-data data.feed.rail 순서 그대로(pageData isWsFeedData 검사 통과분).
-  //   일반 참고 정보 종은 0장, 노출 요구사항 밖·FOOD/HEALTH 품목 카드는 그리지 않는다(서버 selectFeedRows 와 같은 규칙 — 방어 심화).
+  //   일반 참고 정보 품목은 0장, 노출 요구사항 밖·FOOD/HEALTH 품목 카드는 그리지 않는다(서버 selectFeedRows 와 같은 규칙 — 방어 심화).
   const feed = page.data.feed;
-  const feedCards = feed && !type.generalInfo ? feed.rail.filter((c) => {
+  const feedCards = feed ? feed.rail.filter((c) => {
     const r = reqs.find((x) => x.supplyItemId === c.supplyItemId);
     return feedDisclosure[c.provider] !== null && r !== undefined && !r.generalInfo && !FEED_EXCLUDED_CATEGORIES.includes(r.item.category);
   }) : [];

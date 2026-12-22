@@ -97,7 +97,9 @@ describe('「전체 상품」 경로·파서', () => {
       const r = wheel({ item: { ...wheel().item, category: category as PublicRequirement['item']['category'] } });
       expect(feedCatalogPathFor(pageWith(FULL, r), golden, r)).toBeNull();
     }
-    expect(feedCatalogPathFor(pageWith(FULL), { ...golden, generalInfo: true }, wheel())).toBeNull();
+    // 타입 플래그는 「품목 하나라도 일반 참고 정보」라 고지용 — 다른 품목은 그대로 읽고, 그 품목만 막는다
+    expect(feedCatalogPathFor(pageWith(FULL), { ...golden, generalInfo: true }, wheel())).toBe('/hamster/golden/feed/wheel.all.json');
+    expect(feedCatalogPathFor(pageWith(FULL), golden, wheel({ generalInfo: true } as Partial<PublicRequirement>))).toBeNull();
     expect(feedCatalogPathFor(pageWith(FULL), golden, wheel())).toBe('/hamster/golden/feed/wheel.all.json');
     expect(feedCatalogPathFor(pageWith(NOPRICE), golden, wheel())).toBe('/hamster/golden/feed/wheel.all.noprice.json');
   });
