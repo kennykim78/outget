@@ -22,11 +22,26 @@ const WORDS: Readonly<Record<string, { need: RegExp; deny?: RegExp }>> = {
   playpen: { need: /울타리|플레이펜|놀이터|펜|텐트|playpen/i },
 };
 
+// 12/22 실서비스 눈 확인에서 나온 잘못 실린 행(특정 동물·품목). '*' = 모든 동물.
+const ANIMAL_DENY: ReadonlyArray<readonly [animal: string, item: string, deny: RegExp]> = [
+  ['*', 'sand-bath-box', /토끼|배변/],
+  ['*', 'chew', /접이식.{0,6}터널/],
+  ['*', 'hideout', /사료\s?그릇|밥그릇/],
+  ['guinea-pig', 'hideout', /해먹|용\s?케이지/],
+  ['guinea-pig', 'playpen', /해먹|매트/],
+  ['guinea-pig', 'tubes', /햄스터\s?케이지용/],
+];
+/** 개·고양이용 상품: 소동물 낱말 없이 개·고양이를 말하는 제목. */
+const PET_ONLY = /고양이|강아지|반려견|반려묘/;
+const SMALL_PET = /햄스터|골햄|기니|저빌|친칠라|데구|토끼|고슴도치|소동물|소형\s?동물|앵무|새\s/;
+
 export function isOffItemTitle(supplyItemId: string, title: string, animalTypeId?: string): boolean {
   const w = Object.hasOwn(WORDS, supplyItemId) ? WORDS[supplyItemId] : undefined;
   if (!w) return false;
   const t = title.normalize('NFKC');
   // 기니피그 집: 제목에 기니피그가 없는 햄스터 케이지는 다른 동물 상품이다(불변식 3).
   if (animalTypeId === 'guinea-pig' && supplyItemId === 'cage' && /햄스터/.test(t) && !/기니/.test(t)) return true;
+  if (PET_ONLY.test(t) && !SMALL_PET.test(t)) return true;
+  if (ANIMAL_DENY.some(([a, i, d]) => i === supplyItemId && (a === '*' || a === animalTypeId) && d.test(t))) return true;
   return !w.need.test(t) || (w.deny?.test(t) ?? false);
 }
