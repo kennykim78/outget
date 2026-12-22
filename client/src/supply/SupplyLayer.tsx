@@ -230,7 +230,7 @@ export default function SupplyLayer({ props, close }: LayerContentProps) {
     typeId,
     itemId,
     stage: live.data.feed?.stage ?? null,
-    generalInfo: Boolean(requirement?.generalInfo || type?.generalInfo),
+    generalInfo: Boolean(requirement?.generalInfo),
   });
 
   if (!requirement || !type) return null;

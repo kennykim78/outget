@@ -338,17 +338,18 @@ describe('362 N10 L4 피드 블록', () => {
     cleanup();
     act(() => layerStore.resetForTest());
     resetFeedCacheForTest();
-    // 타입만 GENERAL_INFO 여도, 요구사항만 GENERAL_INFO 여도 같다
-    const d2 = openL4(pageWith(FULL, wheel(), [], gi));
-    await act(async () => undefined);
-    expect(feedSec(d2)).toBeNull();
-    cleanup();
-    act(() => layerStore.resetForTest());
-    resetFeedCacheForTest();
+    // 요구사항만 GENERAL_INFO 여도 같다(품목 체인 기준)
     const d3 = openL4(pageWith(FULL, wheel({ generalInfo: true } as Partial<PublicRequirement>)));
     await act(async () => undefined);
     expect(feedSec(d3)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+    cleanup();
+    act(() => layerStore.resetForTest());
+    resetFeedCacheForTest();
+    // 타입 플래그만(다른 품목이 일반 참고 정보) — 이 품목 상품은 보인다
+    fetchMock.mockResolvedValue(jsonRes(blockFull()));
+    const d2 = openL4(pageWith(FULL, wheel(), [], gi));
+    await waitFor(() => expect(feedSec(d2)?.querySelectorAll('li.ws-feed-row').length).toBeGreaterThan(0));
   });
 
   it('FOOD/HEALTH 품목: items 에 있어도 fetch 0·블록 0', async () => {

@@ -30,7 +30,7 @@ export default function FeedSection({ page, type, requirement }: { page: WsPageD
   // 377 S1: App 이 이미 거른 page 를 주지만 여기서도 지금 시각으로 다시 잰다(방어 심화). 탭 캐시의 full 블록은 단계가 낮아지면 쓰지 않는다.
   const live = useLivePage(page);
   const path = feedPathFor(live, type, r);
-  const generalInfo = Boolean(r.generalInfo || type.generalInfo);
+  const generalInfo = Boolean(r.generalInfo);
   const { state, retry } = useFeedBlock(path, { typeId: type.id, itemId: r.supplyItemId, stage: live.data.feed?.stage ?? null, generalInfo });
   const readyPopular = state.kind === 'ready' ? state.block.popular === true : null;
   useEffect(() => {

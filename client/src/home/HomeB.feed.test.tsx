@@ -143,12 +143,10 @@ describe('362 N10 홈 B 피드 카드', () => {
     expect(document.body.textContent).not.toContain(COPY.affiliate.coupang);
   });
 
-  it('GENERAL_INFO 종: 레일 카드 0장(「표기 규격 통과」 0)', () => {
+  it('GENERAL_INFO 타입 플래그만(일부 품목) — 일반 참고 정보가 아닌 품목 카드는 그린다(불변식 7 은 품목 체인 기준)', () => {
     const gi = { ...golden, generalInfo: true as const };
     render(<App page={page(FULL([card('wheel')]), undefined, gi)} captured={NO_CAPTURE} />);
-    expect(document.querySelectorAll('li.ws-feed-card')).toHaveLength(0);
-    expect(mall()).toBeNull();
-    expect(document.body.textContent).not.toContain(COPY.feed.badgeListed);
+    expect(document.querySelectorAll('li.ws-feed-card')).toHaveLength(1);
   });
 
   it('noprice(72h 초과): 카드는 그대로, 가격·확인일이 어떤 표기로도 0 · lead(신선도 문구) 0 · 고지는 유지', () => {

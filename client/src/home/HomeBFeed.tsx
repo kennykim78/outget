@@ -21,7 +21,7 @@ export default function HomeBFeed({
     return path === null ? [] : [{ itemId: r.supplyItemId, path }];
   });
   const stage = page.data.feed?.stage ?? null;
-  const catalogs = useFeedCatalogs(targets, { typeId: type.id, stage, generalInfo: type.generalInfo === true });
+  const catalogs = useFeedCatalogs(targets, { typeId: type.id, stage, generalInfo: false }); // 일반 참고 정보 품목은 targets 에서 이미 빠진다(feedCatalogPathFor)
   const feedGrid = useMemo(() => {
     const groups = gridGroups(catalogs ?? [], reqs);
     const below = gridBelow(catalogs ?? [], reqs);
