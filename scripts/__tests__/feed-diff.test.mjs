@@ -18,6 +18,15 @@ test('a drop holds only for its own animal and item', () => {
   assert.equal(diffFeed({ rows: [other] }, { rows: [] }, ['a|cage|bad.jpg']).removed, 0);
 });
 
+test('rows the title rule hides are only counted; a photo rejected for another animal comes first', () => {
+  const rows = [row('plain.jpg'), row('off.jpg'), row('bad.jpg', { animalTypeId: 'b' })];
+  const res = diffFeed({ rows }, { rows: [] }, ['a|cage|bad.jpg'], (r) => r.title === 't off.jpg');
+  assert.equal(res.clean.rows.length, 3);
+  assert.equal(res.hidden, 1);
+  const lines = formatDiff(res).trim().split('\n').slice(1);
+  assert.deepEqual(lines, ['- [ ] b|cage|bad.jpg  (!) rejected for another animal: t bad.jpg', '- [ ] a|cage|plain.jpg  t plain.jpg']);
+});
+
 test('the live feed holds no dropped row, and the drop list has no duplicates', () => {
   const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
   const { drops } = read('../dev/feed-drops.json');
