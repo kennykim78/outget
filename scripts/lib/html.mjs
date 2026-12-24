@@ -60,6 +60,19 @@ export function scripts(html) {
   return out;
 }
 
+// Pages repeat the same tags (navigation, footer), so the parsed attributes are remembered per raw text.
+//   Both parsers are pure. The shared result is frozen: a rule that tried to change it would throw, not leak into another page.
+const ATTR_MEMO_MAX = 50_000;
+const attrMemo = new Map(); // raw attribute text -> { attrs, dupAttrs }
+function attrsOf(raw) {
+  let hit = attrMemo.get(raw);
+  if (hit === undefined) {
+    if (attrMemo.size >= ATTR_MEMO_MAX) attrMemo.clear();
+    attrMemo.set(raw, (hit = { attrs: Object.freeze(parseAttrs(raw)), dupAttrs: Object.freeze(dupAttrNames(raw)) }));
+  }
+  return hit;
+}
+
 /** 시작 태그 목록: { name, attrs, index } (script/style 본문·주석 안은 제외). */
 export function tags(html) {
   const masked = maskNonMarkup(html);
@@ -68,7 +81,8 @@ export function tags(html) {
   let m;
   while ((m = re.exec(masked)) !== null) {
     const raw = html.slice(m.index + 1 + m[1].length, m.index + m[0].length - 1);
-    out.push({ name: m[1].toLowerCase(), attrs: parseAttrs(raw), dupAttrs: dupAttrNames(raw), index: m.index });
+    const { attrs, dupAttrs } = attrsOf(raw);
+    out.push({ name: m[1].toLowerCase(), attrs, dupAttrs, index: m.index });
   }
   return out;
 }
