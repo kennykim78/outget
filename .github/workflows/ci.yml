@@ -105,8 +105,13 @@ jobs:
   # 서버 시험(약 5분)은 위 작업과 나란히 돈다 — 검사 내용은 같다. 빌드를 먼저 해 산출물을 읽는 시험이 건너뛰지 않게 한다.
   #   deploy.yml 의 초록 확인은 실행 전체 결과라 이 작업도 포함한다.
   test-server:
-    name: test (server)
+    name: test (server ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    # 시험 파일을 둘로 나눠 나란히 돈다(vitest --shard). 한쪽이 실패해도 다른 쪽은 끝까지 돌아 결과를 모두 본다.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -131,7 +136,7 @@ jobs:
         run: npm run build
 
       - name: Test (server)
-        run: npm test --workspace server
+        run: npm test --workspace server -- --shard=${{ matrix.shard }}/2
 
   docker:
     name: docker build + boot smoke
