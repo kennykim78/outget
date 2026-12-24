@@ -2,7 +2,7 @@
 //   R3 계획 §5 C1-FETCH ~ C8-OUT-SAFE, §6-1 정규화, D8/D9/D10.
 //   이 파일도 실트리 스캔 대상이다(scripts/__tests__ 제외 안 함) — 위반 문자열은 전부 j(...)로 런타임 조립한다.
 // Vitest 이름 필터에서도 node:test 전체 시험이 별도로 실행되지 않게 한다.
-const { test, after } = process.env.VITEST
+const { test: runCase, after } = process.env.VITEST
   ? await import('vitest').then(({ test, afterAll }) => ({ test, after: afterAll }))
   : await import('node:test');
 import assert from 'node:assert/strict';
@@ -12,6 +12,16 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
+
+// Split for CI time: compliance-scan.1~4.test.mjs each run every 4th case (in order of registration).
+//   This file run directly (node --test scripts/__tests__/compliance-scan.cases.mjs) has no shard set and runs all cases.
+const SHARD = globalThis.__complianceScanShard ?? null; // { index, total }
+let caseNo = 0;
+const test = (...args) => {
+  const mine = SHARD === null || caseNo % SHARD.total === SHARD.index;
+  caseNo += 1;
+  return mine ? runCase(...args) : undefined;
+};
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCANNER = resolve(HERE, '..', 'compliance-scan.mjs');
