@@ -39,13 +39,14 @@ import {
   type RenderedPage,
 } from './common.js';
 import { PRIVACY_POLICY, assertInternalHref, fillTokens, linkMailto, type PrivacyBlock, type PrivacyCell, type PrivacyPolicy } from '../privacy-content.js';
+import { COMPARE_PATH, comparableTypes } from '../compare.js';
 import { familyName } from './family.js';
 import { generalInfoNote, layerL4, specCheckTestimonials, tipsHrefOf } from './type.js';
 import { feedLinksOn } from './feed.js';
 
 const HOME: Crumb = { name: COPY.site.name, path: '/' };
 
-function page(
+export function page(
   ctx: PageContext,
   o: {
     title: string;
@@ -434,6 +435,9 @@ export function renderFamily(m: SiteModel, ctx: PageContext): RenderedPage {
       '<ul class="ws-picker-grid ws-family-grid">',
       ...ts.map((t) => typeCard(ctx, t)),
       '</ul>',
+      ...(comparableTypes(m).filter((t) => t.family === ctx.route.family).length >= 2
+        ? [`<p class="ws-compare-link"><a href="${a(COMPARE_PATH)}">${h(COPY.compare.title)}</a></p>`]
+        : []),
     ],
     data: { ...emptyData(), types: allTypes(m) },
   });

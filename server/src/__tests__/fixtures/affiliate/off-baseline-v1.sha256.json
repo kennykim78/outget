@@ -5,6 +5,7 @@
   "cases": {
     "real": {
       "404.html": "6329d8452e654fc89a31bc385fa6be6eacdec7fe4589009f4172f1444eec2e33",
+      "compare/index.html": "d6d52c03313534bd70478b77a752a793186ced0e15d7b1ba3a4e60f9f9a1bab0",
       "credits/index.html": "863ef77713a0c329a43c6e9661ab466052a8ae73efd4e236338538f41a9fc695",
       "gerbil/check/bedding/index.html": "4681b9f257e309d5feaac1abc813bacd2248d4edd6d7d846036393379fb4bd89",
       "gerbil/check/cage/index.html": "fc7483338776e2659eae008783f3582ce0d57ba36a1c9aaa84e944456c9323ad",
@@ -277,6 +278,7 @@
     },
     "promotedTwo": {
       "404.html": "8f85118b5657d6f7059bc16378aeea7ef726be880af97591834476c3ac7c73f2",
+      "compare/index.html": "6945579bb98c1be42591f47a7e727b4835b61f78fde3b689834e0838ee678388",
       "credits/index.html": "dbc753f0cdaa5630f85035e1b5be51a275e225cde373936168203b0f1d147ba6",
       "hamster/fixture/check/cage/index.html": "c946033c4f0031849a4ec5f039860851b6aaa774d1a70aebfb1bebcf5e5c302f",
       "hamster/fixture/check/wheel/index.html": "688db8754309f9fd04899d2c561ec12eedeec537e0f9b6dcaa3cca30b46b18f7",

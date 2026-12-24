@@ -1000,14 +1000,14 @@ aside.ws-layer .ws-spec-unit {
 }
 
 /* F1 정적 본문(credits·404·supplies·setup 등) 기본 흐름 — 프리렌더 main.ws-page[data-ws-route] 를 직접 겨냥(하이드레이션 전 DOM 포함) */
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) {
   display: flex;
   flex-direction: column;
   gap: var(--ws-space-3);
   padding-top: var(--ws-space-8);
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) h1 {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) h1 {
   font-size: var(--ws-type-title-size);
   line-height: var(--ws-type-title-lh);
   font-weight: var(--ws-type-title-weight);
@@ -1015,7 +1015,7 @@ main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-rout
 }
 
 @media (min-width: 768px) {
-  main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) h1 {
+  main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) h1 {
     font-size: var(--ws-type-display-size);
     line-height: var(--ws-type-display-lh);
     font-weight: var(--ws-type-display-weight);
@@ -1023,20 +1023,20 @@ main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-rout
   }
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) h2 {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) h2 {
   margin-top: var(--ws-space-6);
   font-size: var(--ws-type-section-size);
   line-height: var(--ws-type-section-lh);
   font-weight: var(--ws-type-section-weight);
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) ul:not([class]) {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) ul:not([class]) {
   display: flex;
   flex-direction: column;
   gap: var(--ws-space-2);
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) a:not([class]) {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) a:not([class]) {
   color: var(--ws-brand-text);
   font-weight: var(--ws-type-cta-weight);
 }
@@ -1165,7 +1165,7 @@ main.ws-page[data-ws-route='FAMILY'] {
 }
 
 /* m-9 정적 /setup · /supplies 행 (프리렌더 마크업 셀렉터) */
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS'])[data-ws-route='SETUP'] {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS'])[data-ws-route='SETUP'] {
   --ws-reading-w: var(--ws-modal-w);
   width: 100%;
   max-width: var(--ws-reading-w);
@@ -1399,8 +1399,8 @@ main.ws-page[data-ws-route='TIPS'] a.ws-tip-source {
   text-decoration: underline;
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle ul,
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) ul.ws-supply-rows {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle ul,
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) ul.ws-supply-rows {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -1408,8 +1408,8 @@ main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-rout
   padding: 0;
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle li > a,
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) a.ws-supply-row {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle li > a,
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) a.ws-supply-row {
   display: flex;
   align-items: center;
   gap: var(--ws-space-3);
@@ -1417,11 +1417,11 @@ main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-rout
   border-top: 1px solid var(--ws-line);
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-supply-name {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-supply-name {
   flex: 1;
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-row-priority {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-row-priority {
   margin-left: var(--ws-space-1);
   color: var(--ws-ink-muted);
   font-size: var(--ws-type-label-size);
@@ -1429,13 +1429,13 @@ main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-rout
   font-weight: var(--ws-type-label-weight);
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-row-chevron,
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-supply-chevron {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-row-chevron,
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-supply-chevron {
   margin-left: auto;
   color: var(--ws-ink-muted);
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle h3 {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle h3 {
   color: var(--ws-ink-muted);
   font-size: var(--ws-type-label-size);
   line-height: var(--ws-type-label-lh);
@@ -1443,24 +1443,24 @@ main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-rout
 }
 
 /* DR-3 m-14 · n-12 */
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle .ws-range-note,
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle .ws-bundle-note {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle .ws-range-note,
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle .ws-bundle-note {
   color: var(--ws-ink-muted);
   font-size: var(--ws-type-meta-size);
   line-height: var(--ws-type-meta-lh);
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-supply-name {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-supply-name {
   font-weight: var(--ws-type-cta-weight);
 }
 
-main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle > h2:first-child {
+main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) .ws-bundle > h2:first-child {
   margin-top: 0;
 }
 
 /* DR-3 m-15 */
 @media (min-width: 768px) {
-  main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) ul.ws-supply-rows {
+  main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) ul.ws-supply-rows {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--ws-space-6);
@@ -1468,7 +1468,7 @@ main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-rout
 }
 
 @media (min-width: 1024px) {
-  main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) ul.ws-supply-rows {
+  main.ws-page:is([data-ws-route='SETUP'],[data-ws-route='SUPPLIES'],[data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE'],[data-ws-route='FAMILY'],[data-ws-route='CREDITS'],[data-ws-route='COMPARE'],[data-ws-route='NOT_FOUND'],[data-ws-route='PRIVACY'],[data-ws-route='TIPS']) ul.ws-supply-rows {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -1633,3 +1633,18 @@ main.ws-page:is([data-ws-route='SUPPLY_ITEM'],[data-ws-route='SUPPLY_ITEM_TYPE']
     display: none !important;
   }
 }
+
+/* #50 /compare — 항목마다 한 묶음, 동물 이름 | 값. 좁은 화면도 가로 스크롤 없음. */
+.ws-compare { display: grid; gap: 24px; }
+.ws-compare dl { margin: 8px 0 0; }
+.ws-compare-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--ws-line); }
+.ws-compare-row dt { font-weight: 600; }
+.ws-compare-row dd { margin: 0; }
+.ws-compare-why { display: block; margin-top: 4px; }
+.ws-compare-link a, .ws-compare-types a, .ws-compare-sources :is(a, summary) { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ws-compare-row a { display: block; margin: -12px 0; padding: 12px 0; }
+.ws-compare-why { position: relative; margin-top: 12px; }
+.ws-compare-types { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 8px 0 16px; padding: 0; list-style: none; }
+.ws-compare-sources ul { margin: 0; padding: 0; list-style: none; }
+.ws-compare-sources summary { cursor: pointer; }
+@media (min-width: 768px) { .ws-compare { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

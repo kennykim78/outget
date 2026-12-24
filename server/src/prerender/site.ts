@@ -1,5 +1,6 @@
 // 사이트 빌드(메모리) — 시드 묶음 + client/dist/index.html 템플릿 → 파일 목록. 디스크 쓰기는 F3 cli.ts.
 //   결정론: 같은 입력이면 같은 바이트(빌드 시각·난수 없음, D19). seedDigest 는 호출부가 계산해 넘긴다(lane E 계약).
+import { renderCompare } from './pages/compare.js';
 import { createHash } from 'node:crypto';
 import { ALI_AFFILIATE_GATE,
   encodeWsPage,
@@ -216,6 +217,8 @@ function render(m: SiteModel, ctx: PageContext, policy: PrivacyPolicy): Rendered
     case 'VET':
     case 'VET_REGION':
       return renderVet(m, ctx);
+    case 'COMPARE':
+      return renderCompare(m, ctx);
     case 'CREDITS':
       return renderCredits(m, ctx);
     case 'PRIVACY':
