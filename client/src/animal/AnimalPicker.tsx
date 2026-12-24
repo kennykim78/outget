@@ -250,6 +250,12 @@ export default function AnimalPicker({ props, close }: { props: LayerProps; clos
             {COPY.planned.title}
           </p>
         )}
+        {/* 일반 참고 정보가 없는 종이 2 이상이면 /compare 가 있다(서버 prerender.compare.test 가 보장). */}
+        {list.filter((t) => !t.generalInfo).length >= 2 ? (
+          <p className="ws-compare-link">
+            <a href="/compare">{COPY.compare.title}</a>
+          </p>
+        ) : null}
         <UnsureRow onOpen={() => openUnsure(step.group)} />
       </div>
     );

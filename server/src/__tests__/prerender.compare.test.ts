@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SeedBundle } from '../engine/index.js';
+import { comparableTypes } from '../prerender/compare.js';
+import { projectSite } from '../prerender/project.js';
 import { buildSite } from '../prerender/site.js';
 import { lintText } from '../seed/lint.js';
 import { COPY } from '../prerender/copy.js';
@@ -40,6 +42,16 @@ describe('/compare', () => {
     }
     expect(mainOf(seed, '/compare')).toBeNull();
     for (const html of build(seed).files.values()) expect(html).not.toContain('href="/compare"');
+  });
+
+  it('the picker rule (no general-info flag, 2+ in a group) never links to a missing page', () => {
+    const pub = projectSite(realSeed(), '2026-12-10').types;
+    const comparable = new Set(comparableTypes(projectSite(realSeed(), '2026-12-10')).map((t) => t.id));
+    const plain = pub.filter((t) => !t.pub.generalInfo);
+    expect(plain.length).toBeGreaterThanOrEqual(2);
+    for (const t of plain) expect(comparable.has(t.id)).toBe(true);
+    const html = build(realSeed()).files.get('pick/index.html') as string;
+    expect(html.match(/href="\/compare"/g)).toHaveLength(1);
   });
 
   it('a missing fact drops the row instead of inventing a value', () => {

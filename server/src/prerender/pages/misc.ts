@@ -382,7 +382,9 @@ export function renderPick(m: SiteModel, ctx: PageContext): RenderedPage {
   const groups = ANIMAL_GROUPS.flatMap((g) => {
     const ts = m.types.filter((t) => t.pub.group === g);
     if (ts.length === 0) return [];
-    return [`<section class="ws-picker-group" data-ws-group="${a(g)}"><h3 class="ws-t-section">${h(COPY.groups[g])}</h3><ul class="ws-picker-grid">${ts.map(card).join('')}</ul></section>`];
+    // 클라이언트 AnimalPicker 종류 단계와 같은 조건(일반 참고 정보가 없는 종 2 이상 → /compare 존재).
+    const compare = ts.filter((t) => !t.pub.generalInfo).length >= 2 ? `<p class="ws-compare-link"><a href="${a(COMPARE_PATH)}">${h(COPY.compare.title)}</a></p>` : '';
+    return [`<section class="ws-picker-group" data-ws-group="${a(g)}"><h3 class="ws-t-section">${h(COPY.groups[g])}</h3><ul class="ws-picker-grid">${ts.map(card).join('')}</ul>${compare}</section>`];
   });
   const aliased = m.types.filter((t) => t.pub.aliases.length > 0);
   const unsure = aliased.length

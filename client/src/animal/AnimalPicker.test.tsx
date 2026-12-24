@@ -342,3 +342,17 @@ describe('L1 친구 선택', () => {
     window.history.replaceState(null, '', '/');
   });
 });
+
+describe('L1 종류 단계 — 나란히 보기 링크(#53)', () => {
+  it('일반 참고 정보가 아닌 종이 2 이상일 때만 /compare 링크', () => {
+    const d = openL1([golden, gerbil]);
+    enterGroup(d, 0);
+    expect(within(d).getByRole('link', { name: COPY.compare.title })).toHaveAttribute('href', '/compare');
+  });
+
+  it('하나뿐이면 링크 0', () => {
+    const d = openL1([golden, { ...gerbil, generalInfo: true }]);
+    enterGroup(d, 0);
+    expect(within(d).queryByRole('link', { name: COPY.compare.title })).toBeNull();
+  });
+});
