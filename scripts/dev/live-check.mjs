@@ -1,5 +1,6 @@
 // 배포 뒤 확인(운영자 개발 도구): 우리 사이트만 읽어 health·홈 빌드 시각·종별 「기준 충족」 카드 수를 출력한다.
-//   사용: node scripts/dev/live-check.mjs [https://withsmall.kr] [--launch]   — 실패가 있으면 종료 1. --launch = 공개 출시 뒤 확인 추가.
+//   사용: node scripts/dev/live-check.mjs [https://withsmall.kr] [--launch] [--feed[=YYYY-MM-DD]]   — 실패가 있으면 종료 1. --launch = 공개 출시 뒤 확인 추가.
+//   --feed = 상품 가격이 보이는지·가격 확인일·가격이 숨는 시각. 날짜를 주면 확인일이 그 날짜와 같아야 통과.
 import { pathToFileURL } from 'node:url';
 
 /** sitemap 에서 종 페이지 경로(= `/check/` 자식이 있는 주소)만. */
@@ -60,6 +61,21 @@ export async function launchCheck(origin, fetchFn = fetch) {
   return { noindex, sitemapLine, blocked, privacy: privacy.status, feedPage, ok };
 }
 
+/** 피드 확인: 상품 링크가 있는 페이지(feedPage)의 단계·가격 확인일·가격 줄 수. priceUntil = 받은 시각 + 72h(feed-types.ts FEED_PRICE_HOURS). */
+export async function feedCheck(origin, feedPage, expectDate = null, fetchFn = fetch) {
+  const none = { stage: null, checkedOn: null, prices: 0, priceUntil: null, ok: false };
+  if (!feedPage) return none;
+  const r = await fetchFn(new URL(feedPage, origin).href, { signal: AbortSignal.timeout(15000) });
+  const html = await r.text();
+  const stage = html.match(/"feed":\{[^{}]*?"stage":"(\w+)"/)?.[1] ?? null;
+  const checkedOn = html.match(/"priceCheckedOn":"([\d-]+)"/)?.[1] ?? null;
+  const freshMs = Number(html.match(/"freshMs":(\d+)/)?.[1] ?? 0);
+  const body = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]*>/g, ' ');
+  const prices = (body.match(/\d원\s*·\s*\d+월 \d+일 확인/g) ?? []).length;
+  const ok = r.status === 200 && stage === 'full' && prices > 0 && checkedOn !== null && (expectDate === null || checkedOn === expectDate);
+  return { stage, checkedOn, prices, priceUntil: freshMs ? new Date(freshMs + 72 * 3600_000).toISOString() : null, ok };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const origin = args.find((a) => !a.startsWith('--')) ?? 'https://withsmall.kr';
@@ -68,10 +84,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (const t of r.types) console.log(`${t.status} ${String(t.cards).padStart(3)} cards  ${t.path}`);
   console.log(r.ok ? 'OK' : 'FAIL');
   let launchOk = true;
+  const feedArg = args.find((a) => a === '--feed' || a.startsWith('--feed='));
+  const l = args.includes('--launch') || feedArg ? await launchCheck(origin) : null;
   if (args.includes('--launch')) {
-    const l = await launchCheck(origin);
     console.log(`launch: noindex ${l.noindex} · blocked ${l.blocked} · sitemap line ${l.sitemapLine} · privacy ${l.privacy} · feed page ${l.feedPage} · ${l.ok ? 'OK' : 'FAIL'}`);
     launchOk = l.ok;
   }
-  process.exitCode = r.ok && launchOk ? 0 : 1;
+  let feedOk = true;
+  if (feedArg) {
+    const f = await feedCheck(origin, l.feedPage, feedArg.split('=')[1] ?? null);
+    const until = f.priceUntil ? new Date(f.priceUntil).toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }) : '-';
+    console.log(`feed: page ${l.feedPage} · stage ${f.stage} · price check date ${f.checkedOn} · prices ${f.prices} · prices hide ${until} KST · ${f.ok ? 'OK' : 'FAIL'}`);
+    feedOk = f.ok;
+  }
+  process.exitCode = r.ok && launchOk && feedOk ? 0 : 1;
 }
