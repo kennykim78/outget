@@ -8,20 +8,29 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // 상품 링크는 받을 때마다 바뀌므로 사진 파일 이름으로 같은 상품을 알아본다.
 export const rowKey = (r) => `${r.animalTypeId}|${r.supplyItemId}|${String(r.imageUrl).split(/[?#]/)[0].split('/').pop()}`;
 
-export function diffFeed(trial, base, drops) {
+const itemPhoto = (key) => key.slice(key.indexOf('|') + 1);
+
+/** hidden(row) = 사이트의 제목 규칙이 이미 숨기는 행인가(없으면 모두 보이는 것으로 본다). */
+export function diffFeed(trial, base, drops, hidden = () => false) {
   const dropped = new Set(drops);
+  const rejected = new Set(drops.map(itemPhoto));
   const known = new Set((base.rows ?? []).map(rowKey));
   const rows = (trial.rows ?? []).filter((r) => !dropped.has(rowKey(r)));
+  const fresh = rows.filter((r) => !known.has(rowKey(r)));
   return {
     clean: { ...trial, rows },
     removed: (trial.rows ?? []).length - rows.length,
-    fresh: rows.filter((r) => !known.has(rowKey(r))),
+    fresh: fresh.filter((r) => !hidden(r)),
+    hidden: fresh.filter(hidden).length,
+    suspect: new Set(fresh.map(rowKey).filter((k) => rejected.has(itemPhoto(k)))),
   };
 }
 
-export function formatDiff({ clean, removed, fresh }) {
-  const head = `Rows: ${clean.rows.length} kept, ${removed} removed by the drop list, ${fresh.length} new to check by eye.`;
-  const lines = fresh.map((r) => `- [ ] ${rowKey(r)}  ${String(r.title).replace(/\s+/g, ' ')}`);
+export function formatDiff({ clean, removed, fresh, hidden, suspect }) {
+  const head = `Rows: ${clean.rows.length} kept, ${removed} removed by the drop list, ${fresh.length} new to check by eye, ${hidden} new but already hidden by the title rule.`;
+  // 다른 동물에서 같은 품목·사진으로 뺀 적이 있는 행을 맨 위에 둔다.
+  const first = [...fresh].sort((a, b) => suspect.has(rowKey(b)) - suspect.has(rowKey(a)));
+  const lines = first.map((r) => `- [ ] ${rowKey(r)}  ${suspect.has(rowKey(r)) ? '(!) rejected for another animal: ' : ''}${String(r.title).replace(/\s+/g, ' ')}`);
   return `${[head, ...lines].join('\n')}\n`;
 }
 
@@ -32,7 +41,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
   const trial = resolve(process.argv[2] ?? join(root, '_workspace', 'feed-trial', 'aliexpress.json'));
   const base = resolve(process.argv[3] ?? join(root, 'server', 'product-feed', 'aliexpress.json'));
-  const res = diffFeed(read(trial), read(base), read(join(here, 'feed-drops.json')).drops);
+  // 사이트와 같은 제목 규칙을 그대로 쓴다(Node 22.18+ 는 .ts 를 바로 읽는다).
+  const { isOffItemTitle } = await import(pathToFileURL(join(root, 'server', 'src', 'engine', 'feed-item-words.ts')).href);
+  const hidden = (r) => isOffItemTitle(r.supplyItemId, String(r.title), r.animalTypeId);
+  const res = diffFeed(read(trial), read(base), read(join(here, 'feed-drops.json')).drops, hidden);
   writeFileSync(out, `${JSON.stringify(res.clean, null, 2)}\n`);
   process.stdout.write(formatDiff(res));
 }
