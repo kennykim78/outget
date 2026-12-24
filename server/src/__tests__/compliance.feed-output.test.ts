@@ -58,26 +58,56 @@ afterAll(() => {
 const raw = (s: SeedBundle): Record<string, unknown[]> => Object.fromEntries(Object.keys(SEED_FILES).map((k) => [k, (s[k as keyof SeedBundle] ?? []) as unknown[]]));
 
 type Popular = { COUPANG: string[]; ALIEXPRESS: string[] };
-function scanBuilt(buildAtMs: number, mutate: (files: Map<string, string>) => void = () => {}, inject: { build?: Popular; scan?: Popular; rows?: FeedRowIn[] } = {}): Finding[] {
-  const sorting = inject.build ? { sorts: { COUPANG: 'S' }, popularSorts: inject.build } : {};
-  const b = buildSite(seed, { ...opt(), productFeed: { rows: inject.rows ?? ROWS, generatedAt: GEN, buildAtMs, isTitleBanned: (t) => lintText(t).length > 0, ...sorting } });
-  const files = new Map(b.files);
-  mutate(files);
-  const root = mkdtempSync(join(tmpdir(), 'ws-362-'));
-  temps.push(root);
-  const dist = join(root, 'dist');
-  mkdirSync(join(root, 'server', 'src', 'privacy'), { recursive: true });
-  writeFileSync(join(root, 'server', 'src', 'privacy', 'policy.ts'), readFileSync(join(ROOT, 'server', 'src', 'privacy', 'policy.ts')));
-  for (const [rel, c] of files) {
-    const abs = join(dist, ...rel.split('/'));
-    mkdirSync(dirname(abs), { recursive: true });
-    writeFileSync(abs, c);
+// Building and writing the whole site takes longer than changing one page, so each distinct build is written once.
+//   A case writes only the files it changes and puts the built bytes back afterwards. Every case still scans the full output.
+type Built = { root: string; files: ReadonlyMap<string, string> };
+const builds = new Map<string, Built>();
+function put(dist: string, rel: string, c: string): void {
+  const abs = join(dist, ...rel.split('/'));
+  mkdirSync(dirname(abs), { recursive: true });
+  writeFileSync(abs, c);
+}
+function built(buildAtMs: number, rows: FeedRowIn[], build?: Popular): Built {
+  const key = JSON.stringify([buildAtMs, rows, build ?? null]);
+  let hit = builds.get(key);
+  if (hit === undefined) {
+    const sorting = build ? { sorts: { COUPANG: 'S' }, popularSorts: build } : {};
+    const { files } = buildSite(seed, { ...opt(), productFeed: { rows, generatedAt: GEN, buildAtMs, isTitleBanned: (t) => lintText(t).length > 0, ...sorting } });
+    const root = mkdtempSync(join(tmpdir(), 'ws-362-'));
+    temps.push(root);
+    mkdirSync(join(root, 'server', 'src', 'privacy'), { recursive: true });
+    writeFileSync(join(root, 'server', 'src', 'privacy', 'policy.ts'), readFileSync(join(ROOT, 'server', 'src', 'privacy', 'policy.ts')));
+    for (const [rel, c] of files) put(join(root, 'dist'), rel, c);
+    builds.set(key, (hit = { root, files: new Map(files) }));
   }
+  return hit;
+}
+function scanBuilt(buildAtMs: number, mutate: (files: Map<string, string>) => void = () => {}, inject: { build?: Popular; scan?: Popular; rows?: FeedRowIn[] } = {}): Finding[] {
+  const { root, files: base } = built(buildAtMs, inject.rows ?? ROWS, inject.build);
+  const files = new Map(base);
+  mutate(files);
+  const dist = join(root, 'dist');
+  const changed = [...new Set([...base.keys(), ...files.keys()])].filter((rel) => files.get(rel) !== base.get(rel));
+  const sync = (to: ReadonlyMap<string, string>): void => {
+    for (const rel of changed) {
+      const c = to.get(rel);
+      if (c === undefined) rmSync(join(dist, ...rel.split('/')), { force: true });
+      else put(dist, rel, c);
+    }
+  };
+  try {
+    sync(files);
+    return scanDist(root, dist, inject.scan);
+  } finally {
+    sync(base);
+  }
+}
+function scanDist(root: string, dist: string, scan?: Popular): Finding[] {
   const findings: Finding[] = [];
   const add: Add = (rule, severity, file, _line, message) => findings.push({ rule, severity, file, message });
   const ex = exm.computeExposure(raw(seed), AS_OF);
   expect(out.scanOutputs({ root, dist, ex, digest: DIGEST, bw: BW, add, requireOutput: true, seed: raw(seed) })).toBe('RUN');
-  aff.scanAffiliateOutputs({ root, dist, add, ...(inject.scan ? { popularSorts: inject.scan } : {}) });
+  aff.scanAffiliateOutputs({ root, dist, add, ...(scan ? { popularSorts: scan } : {}) });
   return findings.filter((f) => f.severity === 'FAIL');
 }
 const edit = (path: string, f: (s: string) => string) => (files: Map<string, string>) => {
