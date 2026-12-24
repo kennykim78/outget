@@ -10,6 +10,15 @@ export const rowKey = (r) => `${r.animalTypeId}|${r.supplyItemId}|${String(r.ima
 
 const itemPhoto = (key) => key.slice(key.indexOf('|') + 1);
 
+const countBySlot = (rows) => {
+  const n = new Map();
+  for (const r of rows) {
+    const slot = `${r.animalTypeId}|${r.supplyItemId}`;
+    n.set(slot, (n.get(slot) ?? 0) + 1);
+  }
+  return n;
+};
+
 /** hidden(row) = 사이트의 제목 규칙이 이미 숨기는 행인가(없으면 모두 보이는 것으로 본다). */
 export function diffFeed(trial, base, drops, hidden = () => false) {
   const dropped = new Set(drops);
@@ -17,21 +26,31 @@ export function diffFeed(trial, base, drops, hidden = () => false) {
   const known = new Set((base.rows ?? []).map(rowKey));
   const rows = (trial.rows ?? []).filter((r) => !dropped.has(rowKey(r)));
   const fresh = rows.filter((r) => !known.has(rowKey(r)));
+  // 받기는 실패한 호출을 건너뛰고도 정상 종료한다 — 보이는 행이 절반 넘게 줄어든 동물·품목을 알린다(경고만, 실제로 줄었을 수도 있다).
+  const now = countBySlot(rows.filter((r) => !hidden(r)));
+  const lost = [...countBySlot((base.rows ?? []).filter((r) => !hidden(r)))]
+    .map(([slot, before]) => ({ slot, before, after: now.get(slot) ?? 0 }))
+    .filter((l) => l.after * 2 < l.before)
+    .sort((a, b) => (a.after === 0 ? 0 : 1) - (b.after === 0 ? 0 : 1) || b.before - a.before);
   return {
     clean: { ...trial, rows },
     removed: (trial.rows ?? []).length - rows.length,
     fresh: fresh.filter((r) => !hidden(r)),
     hidden: fresh.filter(hidden).length,
+    lost,
+    noPrice: rows.filter((r) => !r.price).length,
     suspect: new Set(fresh.map(rowKey).filter((k) => rejected.has(itemPhoto(k)))),
   };
 }
 
-export function formatDiff({ clean, removed, fresh, hidden, suspect }) {
+export function formatDiff({ clean, removed, fresh, hidden, suspect, lost, noPrice }) {
   const head = `Rows: ${clean.rows.length} kept, ${removed} removed by the drop list, ${fresh.length} new to check by eye, ${hidden} new but already hidden by the title rule.`;
+  const warn = lost.map((l) => `WARNING ${l.slot}: ${l.before} rows before, ${l.after} now`);
+  if (noPrice > 0) warn.push(`WARNING ${noPrice} rows without a price`);
   // 다른 동물에서 같은 품목·사진으로 뺀 적이 있는 행을 맨 위에 둔다.
   const first = [...fresh].sort((a, b) => suspect.has(rowKey(b)) - suspect.has(rowKey(a)));
   const lines = first.map((r) => `- [ ] ${rowKey(r)}  ${suspect.has(rowKey(r)) ? '(!) rejected for another animal: ' : ''}${String(r.title).replace(/\s+/g, ' ')}`);
-  return `${[head, ...lines].join('\n')}\n`;
+  return `${[head, ...warn, ...lines].join('\n')}\n`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
