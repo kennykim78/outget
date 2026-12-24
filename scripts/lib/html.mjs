@@ -73,13 +73,28 @@ export function tags(html) {
   return out;
 }
 
+// The output rules mask the same page many times. The function is pure, so a hit returns exactly what a fresh run would.
+//   The memo is emptied when it holds too many characters, so memory stays bounded.
+const MASK_MEMO_MAX_CHARS = 32_000_000;
+const maskMemo = new Map(); // html -> masked
+let maskMemoChars = 0;
+
 /** script·style 본문과 주석을 같은 길이 공백으로(인덱스 보존). */
 export function maskNonMarkup(html) {
-  const sp = (s) => s.replace(/[^\n]/g, ' ');
-  return html
+  const hit = maskMemo.get(html);
+  if (hit !== undefined) return hit;
+  const sp = (s) => s.replace(/[^\n]+/g, (run) => ' '.repeat(run.length));
+  const masked = html
     .replace(/<!--[\s\S]*?-->/g, sp)
     .replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script\s*>)/gi, (_, a, b, c) => a + sp(b) + c)
     .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi, (_, a, b, c) => a + sp(b) + c);
+  if (maskMemoChars + html.length > MASK_MEMO_MAX_CHARS) {
+    maskMemo.clear();
+    maskMemoChars = 0;
+  }
+  maskMemo.set(html, masked);
+  maskMemoChars += html.length;
+  return masked;
 }
 
 /** 가시 텍스트 노드: { text, index }. */
