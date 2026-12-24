@@ -29,7 +29,7 @@ To keep prices visible, refresh every 3 days. To keep the block, refresh at leas
    Then run `node scripts/dev/feed-diff.mjs`: it removes the rows an earlier eye check rejected (`scripts/dev/feed-drops.json`), writes `_workspace/feed-trial/aliexpress.clean.json` and lists only the new rows that the site would show; new rows its title rule already hides are only counted. `(!)` marks a photo rejected before for another animal. Look at the title and photo of each new row. For a wrong one, add its key (the text before the title) to `feed-drops.json` and run the command again.
 4. On a new branch, copy `aliexpress.clean.json` over `server/product-feed/aliexpress.json`.
 5. Run `node scripts/compliance-scan.mjs`, commit, open a PR, merge and deploy (`deploy.md`).
-6. After the deploy, open one item page and confirm the rows and prices show.
+6. After the deploy, open one item page and confirm the rows and prices show. `node scripts/dev/live-check.mjs --launch --feed=<refresh date, YYYY-MM-DD>` checks the price check date and prints when the prices hide again.
 
 ## Turning it off
 

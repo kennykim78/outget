@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countPassCards, launchCheck, liveCheck, typePaths } from '../dev/live-check.mjs';
+import { countPassCards, feedCheck, launchCheck, liveCheck, typePaths } from '../dev/live-check.mjs';
 
 const SITE = 'https://example.test';
 const MAP = ['/', '/vet', '/hamster/dwarf', '/hamster/dwarf/check/cage', '/gerbil', '/gerbil/check/cage']
@@ -50,4 +50,22 @@ test('출시 확인: noindex 헤더·전체 차단·고지 없음은 실패', as
   const r = await launchCheck(SITE, site({ ...PUBLIC, '/gerbil/check/cage': '<p>no rows</p>' }));
   assert.equal(r.feedPage, null);
   assert.equal(r.ok, false);
+});
+
+const FEED_PAGE = (stage, line) =>
+  `<p>${line}</p><script>{"feed":{"v":1,"stage":"${stage}","freshMs":1797984142000,"priceCheckedOn":"2026-12-23","items":["cage"]}}</script>`;
+const PRICE = '<b>7,640원</b> · 12월 23일 확인';
+
+test('피드 확인: 가격 줄·확인일·숨는 시각', async () => {
+  const get = site({ '/p': FEED_PAGE('full', PRICE) });
+  const r = await feedCheck(SITE, '/p', null, get);
+  assert.deepEqual(r, { stage: 'full', checkedOn: '2026-12-23', prices: 1, priceUntil: '2026-12-26T00:02:22.000Z', ok: true });
+  assert.equal((await feedCheck(SITE, '/p', '2026-12-23', get)).ok, true);
+});
+
+test('피드 확인: 옛 확인일·가격 숨김·가격 줄 없음·페이지 없음은 실패', async () => {
+  assert.equal((await feedCheck(SITE, '/p', '2026-12-25', site({ '/p': FEED_PAGE('full', PRICE) }))).ok, false);
+  assert.equal((await feedCheck(SITE, '/p', null, site({ '/p': FEED_PAGE('noprice', PRICE) }))).ok, false);
+  assert.equal((await feedCheck(SITE, '/p', null, site({ '/p': FEED_PAGE('full', '') }))).ok, false);
+  assert.equal((await feedCheck(SITE, null)).ok, false);
 });
