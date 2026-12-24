@@ -76,7 +76,7 @@ One base, many variants. Every animal is built on the same 96×96 grid: a round 
 
 Sizes: 96px on the group/type selectors and hub header (on a `brand-soft` or `peach-soft` disc), 40px as a row avatar in "이어서" and the supplies-to-animal picker, 24px as a chip glyph. Never above 120px. Group mascots (`group-small-mammal`, `group-parrot`) are single-ink `brand` silhouettes on their soft disc and mark the two entry groups only.
 
-Assets: `assets/Mascots/` (hamster-golden, hamster-dwarf, gerbil, guinea-pig, budgie, cockatiel, group-small-mammal, group-parrot). Show via `<img>`; the SVGs carry their own fills.
+Assets: `assets/Mascots/` (hamster-golden, hamster-dwarf, gerbil, guinea-pig, budgie, cockatiel, hamster-robo, lovebird-peach, sun-conure, group-small-mammal, group-parrot). Show via `<img>`; the SVGs carry their own fills.
 
 ## Iconography
 
