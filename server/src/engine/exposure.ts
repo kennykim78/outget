@@ -25,6 +25,7 @@ import {
   parseFeedInstant,
   type FeedBadge, type FeedPrice, type FeedProvider, type FeedRowIn } from './feed-types.js';
 import { isOffItemTitle } from './feed-item-words.js';
+import { feedPhotoSize } from './feed-photo-size.js';
 import { parseTitleSpec, titleEnumPattern, unknownTitleRejected } from './title-spec.js';
 import { evaluateRuleSet, readSpecValue, referencedSpecKeys } from './rules.js';
 import { buildSearchKeyword } from './search-keyword.js';
@@ -373,7 +374,7 @@ export function selectFeedRows(
   const out: SelectedFeedRow[] = [];
   for (const row of rows) {
     if (!row || row.animalTypeId !== animalTypeId || row.supplyItemId !== supplyItemId) continue;
-    if (feedRowDrop(gate, row, opts) !== null || hitsNotInWord(r, row.title)) continue;
+    if (feedRowDrop(gate, row, opts) !== null || hitsNotInWord(r, row.title) || photoTooSmall(r, gate.minRules, row)) continue;
     let verdict: SelectedFeedRow['verdict'] = null;
     let specValues: Record<string, SpecValue> | null = null;
     if (ruled) {
@@ -419,7 +420,7 @@ export function selectFeedUnknown(
   const out: SelectedFeedRow[] = [];
   for (const row of rows) {
     if (!row || row.animalTypeId !== animalTypeId || row.supplyItemId !== supplyItemId) continue;
-    if (feedRowDrop(gate, row, opts) !== null || hitsNotInWord(r, row.title)) continue;
+    if (feedRowDrop(gate, row, opts) !== null || hitsNotInWord(r, row.title) || photoTooSmall(r, gate.minRules, row)) continue;
     const parsed = parseTitleSpec(supplyItemId, row.title);
     if (parsed !== null) {
       if (needKeys.every((k) => readSpecValue(r.item.specSchema, parsed, k).ok)) continue; // 다 읽힌 행은 통과 아니면 제외
@@ -485,9 +486,17 @@ function feedFit(r: ResolvedRequirement, minRules: ResolvedRequirement['minSpec'
 
 /** 크기 하한(길이·폭·높이·지름·바닥 = cm 값의 gte) 규칙만 따로 평가해 미달인가. 간격 상한·형태 등은 보지 않는다. */
 function feedTooSmall(r: ResolvedRequirement, minRules: ResolvedRequirement['minSpec']['rules'], title: string): boolean {
-  const sizeRules = minRules.filter((rule) => rule.op === 'gte' && /Cm$/.test(rule.key));
+  return sizeBelowMin(r, minRules, parseTitleSpec(r.supplyItemId, title));
+}
+
+/** 운영자가 상품 사진에서 읽은 크기가 최소 미만인가(Kenny 12/25). 사진 값은 미달에만 쓰고 통과 근거로 쓰지 않는다. */
+function photoTooSmall(r: ResolvedRequirement, minRules: ResolvedRequirement['minSpec']['rules'], row: FeedRowIn): boolean {
+  return sizeBelowMin(r, minRules, feedPhotoSize(r.supplyItemId, row.imageUrl)?.spec ?? null);
+}
+
+function sizeBelowMin(r: ResolvedRequirement, minRules: ResolvedRequirement['minSpec']['rules'], parsed: Readonly<Record<string, SpecValue>> | null): boolean {
+  const sizeRules = minRules.filter((rule) => rule.op === 'gte' && /Cm$/i.test(rule.key));
   if (sizeRules.length === 0) return false;
-  const parsed = parseTitleSpec(r.supplyItemId, title);
   return parsed !== null && evaluateRuleSet(r.item.specSchema, { ...r.minSpec, rules: sizeRules }, parsed, 'MIN').verdict === 'BELOW_MIN';
 }
 
@@ -515,7 +524,8 @@ export function selectFeedCatalog(
       dropped[why] = (dropped[why] ?? 0) + 1;
       continue;
     }
-    const fit = feedFit(gate.r, gate.minRules, gate.needKeys, row.title);
+    const small = photoTooSmall(gate.r, gate.minRules, row);
+    const fit = small ? 'BELOW' : feedFit(gate.r, gate.minRules, gate.needKeys, row.title);
     out.push({
       provider: row.provider,
       rank: row.rank,
@@ -525,7 +535,7 @@ export function selectFeedCatalog(
       price: gate.showPrice && row.price ? { amount: row.price.amount, currency: 'KRW' } : null,
       fetchedAt: row.fetchedAt,
       fit,
-      tooSmall: fit === 'BELOW' && feedTooSmall(gate.r, gate.minRules, row.title),
+      tooSmall: small || (fit === 'BELOW' && feedTooSmall(gate.r, gate.minRules, row.title)),
     });
   }
   out.sort(
