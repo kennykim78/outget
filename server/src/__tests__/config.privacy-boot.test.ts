@@ -1,5 +1,5 @@
 // 계획 86 P11 후속(오케스트레이터 2026-10-25): 운영 기동 검사 — 프리렌더 /privacy/index.html 에 {{KENNY: 자리표시가 있으면 기동 거부,
-//   WS_ALLOW_PRIVACY_PLACEHOLDER=1 일 때만 경고로 기동. 빌드(compliance C9)는 WARN 만(scripts/__tests__/compliance-scan.test.mjs).
+//   WS_ALLOW_PRIVACY_PLACEHOLDER=1 일 때만 경고로 기동. 빌드(compliance C9)는 WARN 만(scripts/__tests__/compliance-scan.cases.mjs).
 import { afterAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
