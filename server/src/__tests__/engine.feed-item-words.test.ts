@@ -86,3 +86,27 @@ describe('isOffItemTitle — 12/25 목욕 모래와 목욕통을 가른다', () 
     ['bird-bath', '크고 투명한 새 목욕통, 분리 가능한 서랍'],
   ])('해당: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(false));
 });
+
+describe('isOffItemTitle — 12/25 품목별 섞임', () => {
+  it.each([
+    ['bird-cage', '대형 애완동물 트레이 청소용 일회용 비닐봉투 (새장 배설물 쓰레기 봉투)'],
+    ['bird-cage', '대형 앵무새 씹는 장난감 천연 나무, 케이지 스윙 걸이형'],
+    ['cage-cover', '미세 메쉬 식물 보호망 지퍼형 토마토 케이지 커버'],
+    ['cage-cover', '파충류용 히트 램프용 조절식 금속 케이지 메시 보호 커버'],
+    ['water', '빈티지 단조 철제 빗물 수집기, 새 모이통 및 벌 물통'],
+    ['water', '스테인리스 스틸 앵무새 놀이 스탠드 (급수기 트레이 포함)'],
+    ['water', '1개 귀여운 도자기 버섯 햄스터 둥지·은신처·물병·사료그릇'],
+    ['wheel', '햄스터 운동 휠용 플라스틱 지지대 브래킷 2개'],
+    ['saucer', '햄스터 러닝볼 무소음 스포츠 휠 장난감'],
+    ['tubes', '8개입 소형 애완동물 해먹 세트, 은신처, 터널'],
+    ['bird-bath', '플라밍고 새 목욕통 말뚝형 정원 장식 지면 고정형'],
+    ['bird-bath', '우산 모양 걸이식 물·사료 그릇(조류 목욕통) - 정원, 잔디밭'],
+  ])('무관: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(true));
+
+  it.each([
+    ['cage-cover', '새장 방수 덮개, 메시 새장 스커트'],
+    ['water', '햄스터 자석 물병 소형 애완동물 둥지'],
+    ['wheel', '투명 무소음 햄스터 런닝휠(스탠드 포함)'],
+    ['bird-bath', '투명한 새 목욕집 1개, 애완조류용, 새장, 야외, 정원, 마당'],
+  ])('해당: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(false));
+});
