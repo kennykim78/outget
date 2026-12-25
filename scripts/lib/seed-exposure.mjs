@@ -269,7 +269,7 @@ export function isPhotoUsableRow(p) {
   return p.license === 'CC0' || nonEmpty(p.author);
 }
 
-// ── 359 C6-IMG-SPECIES: 사진 자리 종 범위(독립 구현 — server/src/engine/photo-resolve.ts 와 패리티 시험, compliance-scan.test T23) ──
+// ── 359 C6-IMG-SPECIES: 사진 자리 종 범위(독립 구현 — server/src/engine/photo-resolve.ts 와 패리티 시험, compliance-scan.cases T23) ──
 //   장면 행(scope 없는 ph-xx)은 골든햄스터를 찍은 사진이라 그 종에만 붙는다(359 D-1 A). 엔진을 import 하지 않는다 — 시험이 원문 상수를 대조한다.
 export const SCENE_PHOTO_GROUPS = Object.freeze(['SMALL_MAMMAL']);
 export const SCENE_PHOTO_TYPE_IDS = Object.freeze(['hamster-golden']);
