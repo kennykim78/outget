@@ -50,3 +50,13 @@ test('the live feed against itself gives no warning', () => {
   const live = JSON.parse(readFileSync(new URL('../../server/product-feed/aliexpress.json', import.meta.url), 'utf8'));
   assert.doesNotMatch(formatDiff(diffFeed(live, live, [])), /WARNING/);
 });
+
+test('rows of an animal without products on the site are left out, and all come back for checking once it is shown', () => {
+  const rows = [row('1.jpg'), row('2.jpg', { animalTypeId: 'gi' }), row('3.jpg', { animalTypeId: 'gi' })];
+  const base = { rows: [row('1.jpg'), row('2.jpg', { animalTypeId: 'gi' })] };
+  const res = diffFeed({ rows }, base, [], undefined, (r) => r.animalTypeId === 'gi');
+  assert.deepEqual([res.clean.rows.length, res.unshown, res.removed, res.fresh.length, res.lost.length], [1, 2, 0, 0, 0]);
+  assert.match(formatDiff(res), /\nLeft out: 2 rows of animals/);
+  const later = diffFeed({ rows }, res.clean, []);
+  assert.deepEqual(later.fresh.map((r) => r.title), ['t 2.jpg', 't 3.jpg']);
+});
