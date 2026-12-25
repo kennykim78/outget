@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSearchKeyword, createCatalog, feedTitleHasContact, resolveRequirement, selectFeedCatalog, selectFeedRows } from '../engine/index.js';
+import { buildSearchKeyword, createCatalog, feedTitleHasContact, resolveRequirement, selectFeedCatalog, selectFeedRows, selectFeedUnknown } from '../engine/index.js';
 import type { AnimalTypeRec, CareProfileRec, CompatibilityRuleRec, SupplyItemRec, SupplyRequirementRec } from '../engine/index.js';
 import { FEED_FILE_ROW_CAP, FEED_SCREEN_ROWS, feedTitleHasPriceOrDate, type FeedRowIn } from '../engine/feed-types.js';
 import { shortFeedTitle } from '../engine/title-spec.js';
@@ -54,6 +54,22 @@ function row(animalTypeId: string, supplyItemId: string, title: string, over: Pa
   };
 }
 const fits = (s: ReturnType<typeof selectFeedCatalog>) => s?.rows.map((r) => [r.title, r.fit]);
+
+describe('상품 사진에 찍힌 크기(Kenny 12/25)', () => {
+  const small = 'https://ae01.alicdn.com/kf/S23292ca0e9374777ab4b333a3848d2e53.jpg';
+  const other = 'https://ae01.alicdn.com/kf/Sother.jpg';
+  const title = '기니피그 케이지 대형 우리';
+  it('사진 크기가 최소보다 작으면 맨 아래 + 작아요, 다른 사진은 그대로', () => {
+    const s = selectFeedCatalog(cat, 'guinea-pig', 'cage', [row('guinea-pig', 'cage', title, { imageUrl: small }), row('guinea-pig', 'cage', title, { imageUrl: other })], opts());
+    expect(s?.rows.map((r) => [r.imageUrl, r.fit === 'BELOW', r.tooSmall])).toEqual([[other, false, false], [small, true, true]]);
+  });
+  it('추천 두 곳에는 들어가지 않는다', () => {
+    const pick = (imageUrl: string) => [row('guinea-pig', 'cage', title, { imageUrl })];
+    expect(selectFeedUnknown(cat, 'guinea-pig', 'cage', pick(other), opts())?.rows.length).toBe(1);
+    expect(selectFeedUnknown(cat, 'guinea-pig', 'cage', pick(small), opts())?.rows.length ?? 0).toBe(0);
+    expect(selectFeedRows(cat, 'guinea-pig', 'cage', pick(small), opts())?.rows.length ?? 0).toBe(0);
+  });
+});
 
 describe('selectFeedCatalog — 분류·정렬', () => {
   const rows = () => [

@@ -60,6 +60,7 @@ describe('engine purity', () => {
         'feed-item-words.ts',
         'expr.ts',
         // 362 N3·N4: 상품 피드 타입·상수·순수 시각 함수 / 몰 제목 → 규격 값(fail-closed).
+        'feed-photo-size.ts',
         'feed-types.ts',
         // 362 N9: ws-data data.feed 형식 판정(서버 인코드·클라 isData 공용, 순수).
         'feed-wire.ts',
