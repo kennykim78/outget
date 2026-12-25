@@ -110,3 +110,19 @@ describe('isOffItemTitle — 12/25 품목별 섞임', () => {
     ['bird-bath', '투명한 새 목욕집 1개, 애완조류용, 새장, 야외, 정원, 마당'],
   ])('해당: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(false));
 });
+
+describe('isOffItemTitle — 12/25 짧은 목록 사진 확인', () => {
+  it.each([
+    ['chew', '천연 나무 애완용 앵무새 원목 나무 가지 스탠드 랙 햄스터 가지 장난감 씹기 장난감', 'hamster-golden'],
+    ['cage', '가정용 대형 다람쥐 케이지, 3층 빌라, 친칠라 캐비닛 케이지', 'guinea-pig'],
+    ['carrier', '통기성 실린더형 휴대용 햄스터 핸드백, 반려동물 여행용 백팩', 'guinea-pig'],
+  ])('무관: %s — %s (%s)', (item, title, animal) => expect(isOffItemTitle(item, title, animal)).toBe(true));
+
+  it.each([
+    ['chew', '토끼 씹는 장난감 햄스터 이갈이 용품 등반 사다리', 'hamster-golden'],
+    ['cage', '나무 햄스터 케이지 쥐 친칠라 기니피그 고슴도치', 'guinea-pig'],
+    ['cage', '가정용 대형 다람쥐 케이지, 3층 빌라', 'gerbil-mongolian'],
+    ['carrier', '햄스터·기니피그 휴대용 이동 가방', 'guinea-pig'],
+    ['carrier', '통기성 휴대용 햄스터 핸드백', 'hamster-golden'],
+  ])('해당: %s — %s (%s)', (item, title, animal) => expect(isOffItemTitle(item, title, animal)).toBe(false));
+});

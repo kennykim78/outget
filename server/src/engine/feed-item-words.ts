@@ -26,6 +26,7 @@ const WORDS: Readonly<Record<string, { need: RegExp; deny?: RegExp }>> = {
 const ANIMAL_DENY: ReadonlyArray<readonly [animal: string, item: string, deny: RegExp]> = [
   ['*', 'sand-bath-box', /토끼|배변/],
   ['*', 'chew', /접이식.{0,6}터널/],
+  ['*', 'chew', /앵무.{0,20}(스탠드|횃대)/],
   ['*', 'hideout', /사료\s?그릇|밥그릇/],
   ['guinea-pig', 'hideout', /해먹|용\s?케이지/],
   ['guinea-pig', 'playpen', /해먹|매트/],
@@ -39,8 +40,8 @@ export function isOffItemTitle(supplyItemId: string, title: string, animalTypeId
   const w = Object.hasOwn(WORDS, supplyItemId) ? WORDS[supplyItemId] : undefined;
   if (!w) return false;
   const t = title.normalize('NFKC');
-  // 기니피그 집: 제목에 기니피그가 없는 햄스터 케이지는 다른 동물 상품이다(불변식 3).
-  if (animalTypeId === 'guinea-pig' && supplyItemId === 'cage' && /햄스터/.test(t) && !/기니/.test(t)) return true;
+  // 기니피그 집·이동장: 제목에 기니피그가 없는 햄스터·다람쥐용은 다른 동물 상품이다(불변식 3).
+  if (animalTypeId === 'guinea-pig' && (supplyItemId === 'cage' || supplyItemId === 'carrier') && /햄스터|다람쥐/.test(t) && !/기니/.test(t)) return true;
   if (PET_ONLY.test(t) && !SMALL_PET.test(t)) return true;
   if (ANIMAL_DENY.some(([a, i, d]) => i === supplyItemId && (a === '*' || a === animalTypeId) && d.test(t))) return true;
   return !w.need.test(t) || (w.deny?.test(t) ?? false);
