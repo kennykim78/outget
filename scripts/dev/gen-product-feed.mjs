@@ -64,12 +64,15 @@ export function collectTargets(seed, engine, asOf, { exposableOnly = true } = {}
   return out;
 }
 
+/** 실호출 한 번에 받는 결과 수 — 호출 횟수는 그대로다. */
+export const LIVE_SEARCH_LIMIT = 30;
+
 /**
  * 공급자별 피드 생성(transport 주입). rules[provider] = { linkRe, imageHosts } — 실행 시 server/dist engine 의
  *   FEED_LINK_RE·FEED_IMAGE_HOSTS 를 넘긴다(단일 소스). 키가 없으면 그 공급자는 건너뛰고 오류에 키 이름만 남긴다.
  * @returns {Promise<{ files: object[], log: string[], errors: string[] }>}
  */
-export async function generateFeeds({ targets, env, transport, providers = ['COUPANG', 'ALIEXPRESS'], nowMs, banned, existingTerms, rules = {}, titleDrop = null, queryFor = null }) {
+export async function generateFeeds({ targets, env, transport, providers = ['COUPANG', 'ALIEXPRESS'], nowMs, banned, existingTerms, rules = {}, titleDrop = null, searchLimit = FEED_ROW_CAP, queryFor = null }) {
   const files = [];
   const log = [];
   const errors = [];
@@ -96,7 +99,7 @@ export async function generateFeeds({ targets, env, transport, providers = ['COU
       }
       let res;
       try {
-        res = await api.search(query, FEED_ROW_CAP);
+        res = await api.search(query, searchLimit);
       } catch (e) {
         // transport 가 만든 오류(단계·코드만, 키 값 없음)만 이유로 붙인다. 그 밖 예외 문구는 옮기지 않는다.
         const why = typeof e?.message === 'string' && /^aliexpress: [^\n]{1,80}$/.test(e.message) ? ` (${e.message})` : '';
@@ -109,7 +112,7 @@ export async function generateFeeds({ targets, env, transport, providers = ['COU
       for (const item of res.items) {
         if (rank >= FEED_ROW_CAP) break;
         const n = normalizeItem(provider, item, terms.displayFields, rules[provider] ?? {});
-        if (n === null || titleBanned(n.title, banned) || (typeof titleDrop === 'function' && titleDrop(n.title))) {
+        if (n === null || titleBanned(n.title, banned) || (typeof titleDrop === 'function' && titleDrop(n.title, t))) {
           dropped++;
           continue;
         }
@@ -212,7 +215,8 @@ async function loadServerDefault() {
   const engine = await import(pathToFileURL(engineJs).href);
   const { readSeedDir } = await import(pathToFileURL(readJs).href);
   const providers = await import(pathToFileURL(providersJs).href);
-  return { engine, readSeedDir, providers };
+  const { isOffItemTitle } = await import(pathToFileURL(join(ROOT, 'server', 'dist', 'engine', 'feed-item-words.js')).href);
+  return { engine, readSeedDir, providers, isOffItemTitle };
 }
 
 /**
@@ -252,7 +256,9 @@ async function runLive(args, io, deps) {
   const transport = createAliexpressTransport({ fetch: deps.fetch, now: deps.now });
   const rules = { [provider]: { linkRe: srv.providers.FEED_LINK_RE[provider], imageHosts: [...srv.providers.FEED_IMAGE_HOSTS[provider]] } };
   io.stdout(`gen-product-feed: --live ${provider} 대상 조합 ${targets.length} (기준일 ${asOf})`);
-  const res = await generateFeeds({ targets, env, transport, providers: [provider], nowMs: (deps.now ?? Date.now)(), banned, existingTerms: { [provider]: terms }, rules, titleDrop: feedTitleHasPriceOrDate, queryFor: feedQueryEn });
+  // 화면이 어차피 숨길 다른 품목 행은 여기서 빼고 다음 결과로 10칸을 채운다(12/25: 목욕 모래 10건 중 8건이 모래통).
+  const titleDrop = (title, t) => feedTitleHasPriceOrDate(title) || (srv.isOffItemTitle?.(t.supplyItemId, title, t.animalTypeId) ?? false);
+  const res = await generateFeeds({ targets, env, transport, providers: [provider], nowMs: (deps.now ?? Date.now)(), banned, existingTerms: { [provider]: terms }, rules, titleDrop, searchLimit: LIVE_SEARCH_LIMIT, queryFor: feedQueryEn });
   for (const l of res.log) io.stdout(`gen-product-feed: ${l}`);
   for (const l of res.errors) io.stderr(`gen-product-feed: ${l}`);
   if (res.files.length === 0) return 1;

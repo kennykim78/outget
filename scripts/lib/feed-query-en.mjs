@@ -23,7 +23,7 @@ const ITEM = new Map([
   ['bedding', 'paper bedding for small animals'], // 「hamster bedding」은 해먹·침대만 온다(12/21 시험)
   ['water', '{a} water bottle'],
   ['hideout', '{a} hideout'],
-  ['sand-bath', '{a} bath sand'],
+  ['sand-bath', '{a} sand bath powder'], // 「hamster bath sand」는 모래통만 온다(12/25 시험)
   ['sand-bath-box', '{a} sand bath'],
   ['chew', '{a} chew toy'],
   ['carrier', '{a} travel cage'], // 「{a} carrier」는 가방·옷이 섞인다(12/21 시험)
@@ -38,6 +38,12 @@ const ITEM = new Map([
   ['cage-cover', '{a} cage cover'],
 ]);
 
+/** 동물|품목별 검색어 — 공통 틀로는 다른 동물 상품이 섞이는 조합(12/25 시험). */
+const EXACT = new Map([
+  ['guinea-pig|cage', 'guinea pig cage indoor habitat'],
+  ['guinea-pig|carrier', 'guinea pig carrier bag'],
+]);
+
 /** 새에게는 다른 물건인 품목. */
 const BIRD_ITEM = new Map([
   ['water', '{a} water dispenser'],
@@ -48,6 +54,8 @@ const BIRDS = new Set(['bird', 'parrot']);
 export function feedQueryEn(animalTypeId, supplyItemId) {
   const a = ANIMAL.get(animalTypeId);
   if (!a) return null;
+  const exact = EXACT.get(`${animalTypeId}|${supplyItemId}`);
+  if (exact) return exact;
   const tpl = (BIRDS.has(a) ? BIRD_ITEM.get(supplyItemId) : undefined) ?? ITEM.get(supplyItemId);
   return tpl ? tpl.replace('{a}', a) : null;
 }
