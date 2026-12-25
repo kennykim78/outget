@@ -126,3 +126,11 @@ describe('isOffItemTitle — 12/25 짧은 목록 사진 확인', () => {
     ['carrier', '통기성 휴대용 햄스터 핸드백', 'hamster-golden'],
   ])('해당: %s — %s (%s)', (item, title, animal) => expect(isOffItemTitle(item, title, animal)).toBe(false));
 });
+
+describe('isOffItemTitle — 플라잉 소서 목록에 일반 쳇바퀴 0', () => {
+  it.each(['무소음 햄스터 휠 이중 베어링 스피너 러닝 휠', 'Hamster Running Wheel Silent Non-slip', '30cm 나무 재질의 햄스터용 런닝 휠'])(
+    '무관: %s', (title) => expect(isOffItemTitle('saucer', title, 'hamster-golden')).toBe(true));
+  it.each(['무소음 플라잉 소서 운동 휠', '소음이 적은 날개 달린 운동 휠 햄스터', '접시형 햄스터 휠', 'Hamster Flying Saucer Wheel'])(
+    '해당: %s', (title) => expect(isOffItemTitle('saucer', title, 'hamster-golden')).toBe(false));
+  it('쳇바퀴 목록에는 그대로 남는다', () => expect(isOffItemTitle('wheel', '30cm 나무 재질의 햄스터용 런닝 휠', 'hamster-golden')).toBe(false));
+});

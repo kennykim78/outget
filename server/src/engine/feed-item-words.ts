@@ -5,7 +5,7 @@ const WORDS: Readonly<Record<string, { need: RegExp; deny?: RegExp }>> = {
   cage: { need: /케이지|사육장|상자|햄스터장|토끼장|하우스|빌라|우리|cage|enclosure|habitat/i, deny: /케이지\s?(용|액세서리|매트|장식|라이너|패드)|매트|건초|주머니|텐트|놀이터/ },
   'bird-cage': { need: /새장|케이지|cage/i, deny: /케이지\s?(액세서리|장식)|새장\s?(용|디스플레이|트레이|커버|덮개|망)|낚시|헤어|샌들|스커트|조각상|봉투|씹는\s?장난감/ },
   wheel: { need: /휠|바퀴(?!벌레)|트레드밀|회전|wheel/i, deny: /낚시|낚싯|지지대\s?브래킷/ },
-  saucer: { need: /소서|원반|휠|쳇바퀴|saucer|wheel/i, deny: /러닝볼/ },
+  saucer: { need: /소서|원반|날개|접시|디스크|saucer/i, deny: /러닝볼/ },
   bedding: { need: /베딩|깔짚|톱밥|바닥재|우드\s?칩|펄프|펠릿|대팻밥|부스러기|침구|깔개|라이너|리터|종이.{0,12}(매트|패드)|bedding/i, deny: /이불|해먹|휠|쳇바퀴|물병|급수|목욕|터널|제조기|분쇄기/ },
   water: { need: /급수|물병|물통|음수|워터|마시는\s?병|물\s?(공급|디스펜서|그릇)|water/i, deny: /빗물|새\s?목욕통|놀이\s?스탠드|도자기.{0,20}둥지/ },
   hideout: { need: /은신|하우스|집|숨|둥지|동굴|터널|침대|해먹|빌라|hide|house/i },
