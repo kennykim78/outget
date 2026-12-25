@@ -66,3 +66,23 @@ describe('isOffItemTitle — 12/22 실서비스 눈 확인', () => {
     ['sand-bath-box', '햄스터·고양이 모래 화장실 욕실', 'hamster-dwarf'],
   ])('해당: %s — %s', (item, title, animal) => expect(isOffItemTitle(item, title, animal)).toBe(false));
 });
+
+describe('isOffItemTitle — 12/25 목욕 모래와 목욕통을 가른다', () => {
+  it.each([
+    ['sand-bath', '투명한 햄스터용 모래 욕조, 흘림 방지 기능, 분리 가능한 구조'],
+    ['sand-bath', '명확한 햄스터 모래 목욕 상자 애완 동물 목욕 컨테이너'],
+    ['sand-bath', '아크릴 플라스틱 햄스터 화장실 케이지 투명 햄스터 모래목욕장'],
+    ['sand-bath-box', '햄스터용 목욕 모래 500g: 냄새를 제거하는 목욕 모래'],
+    ['sand-bath-box', '햄스터용 목욕·화장실 겸용 천연 모래 화장지 탈취 리터'],
+    ['bird-bath', '새 목욕통 정화 디스크 원형 천연 청소제 구리 디스크'],
+    ['bird-bath', '조류 목욕용 구리 원형 정화판 3.9인치, 앵무새용'],
+  ])('무관: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(true));
+
+  it.each([
+    ['sand-bath', '햄스터 목욕 모래: 탈취 및 배설물 처리가 하나로 된 목욕 모래'],
+    ['sand-bath', '햄스터용 목욕·화장실 겸용 천연 모래 화장지 탈취 리터'],
+    ['sand-bath-box', '투명 햄스터 욕실·욕조·모래목욕 상자·화장실'],
+    ['sand-bath-box', '햄스터 목욕 모래 용기 투명'],
+    ['bird-bath', '크고 투명한 새 목욕통, 분리 가능한 서랍'],
+  ])('해당: %s — %s', (item, title) => expect(isOffItemTitle(item, title)).toBe(false));
+});
