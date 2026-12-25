@@ -102,14 +102,16 @@ jobs:
       - name: Test (client)
         run: npm test --workspace client
 
-      - name: Test (scripts)
-        run: npm run test:scripts
-
   # 서버 시험(약 5분)은 위 작업과 나란히 돈다 — 검사 내용은 같다. 빌드를 먼저 해 산출물을 읽는 시험이 건너뛰지 않게 한다.
   #   deploy.yml 의 초록 확인은 실행 전체 결과라 이 작업도 포함한다.
   test-server:
-    name: test (server)
+    name: test (server ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    # 시험 파일을 둘로 나눠 나란히 돈다(vitest --shard). 한쪽이 실패해도 다른 쪽은 끝까지 돌아 결과를 모두 본다.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -134,7 +136,7 @@ jobs:
         run: npm run build
 
       - name: Test (server)
-        run: npm test --workspace server
+        run: npm test --workspace server -- --shard=${{ matrix.shard }}/2
 
   docker:
     name: docker build + boot smoke
@@ -225,3 +227,51 @@ jobs:
         run: npm run e2e
         env:
           E2E_SEED: real
+
+  # 스크립트 시험(약 3~4분)도 나란히 돈다 — 검사 내용은 같다. 빌드를 먼저 해 산출물을 읽는 시험이 건너뛰지 않게 한다.
+  test-scripts:
+    name: test (scripts)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # gitleaks 가 없으면 규칙 시험이 조용히 건너뛰어진다 — ci 작업과 같은 설치 단계를 둔다(시험이 두 본문의 일치를 본다).
+      - name: Install gitleaks (pinned version, sha256 verified)
+        run: |
+          set -eu
+          pin=scripts/gitleaks-pin.json
+          ver="$(jq -er .version "$pin")"
+          sum="$(jq -er .sha256.linux_x64 "$pin")"
+          printf '%s\n' "$ver" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'
+          printf '%s\n' "$sum" | grep -Eqx '[0-9a-f]{64}'
+          dir="$RUNNER_TEMP/gitleaks"
+          mkdir -p "$dir"
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${ver}/gitleaks_${ver}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 --max-time 120 -o "$dir/gitleaks.tar.gz" "$url"
+          printf '%s  %s\n' "$sum" "$dir/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$dir/gitleaks.tar.gz" -C "$dir" gitleaks
+          test "$("$dir/gitleaks" version)" = "$ver"
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Setup Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (npm ci)
+        run: npm ci
+
+      - name: Prisma generate
+        run: npm run prisma:generate --workspace server
+
+      - name: Build
+        run: npm run build
+
+      - name: Test (scripts)
+        run: npm run test:scripts

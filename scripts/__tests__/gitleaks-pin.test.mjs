@@ -72,6 +72,18 @@ test('설치 단계: 핀 파일에서 버전·linux sha256 을 읽고 sha256sum 
   assert.match(s, /https:\/\/github\.com\/gitleaks\/gitleaks\/releases\/download\/v\$\{ver\}\/gitleaks_\$\{ver\}_linux_x64\.tar\.gz/);
 });
 
+test('스크립트 시험 작업: gitleaks 설치 본문이 ci 작업과 같고 시험보다 앞, test:scripts 는 한 번만 실행', () => {
+  const at = CI.indexOf('\n  test-scripts:\n');
+  assert.ok(at > 0, 'test-scripts 작업 없음');
+  const job = CI.slice(at);
+  const i = job.indexOf(`- name: ${INSTALL}\n`);
+  assert.ok(i > 0, '설치 단계 없음 — 규칙 시험이 건너뛰어진다');
+  const rest = job.slice(i + 1);
+  assert.equal(rest.slice(0, rest.indexOf('\n      - name: ')).trim(), stepBody(INSTALL).split('\n\n')[0].trim());
+  assert.ok(job.indexOf('run: npm run build\n') > 0 && job.indexOf('run: npm run build\n') < job.indexOf('run: npm run test:scripts'));
+  assert.equal(CI.split('run: npm run test:scripts').length - 1, 1);
+});
+
 test('공급망·권한: 서드파티 gitleaks 액션 미사용, 워크플로 권한 contents: read 만, gitleaks 단계에 secrets·토큰 0', () => {
   assert.doesNotMatch(CI, /uses:\s*[^\n]*gitleaks/i);
   assert.match(CI, /\npermissions:\n  contents: read\n\njobs:/);

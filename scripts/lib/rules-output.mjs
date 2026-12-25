@@ -1142,6 +1142,7 @@ function checkPhotoSpecies({ root, dist, routes, ex, add, seed }) {
     const sceneOkHere = rTypes.length > 0 && rTypes.every((tid) => exTypes.has(tid) && sceneAllowedForType(exTypes.get(tid)));
     for (const id of allIds) {
       if (judged.has(id)) continue;
+      if (!html.includes(id)) continue; // reId matches the id literally, so no id text means no match
       const m = reId(id).exec(html);
       if (!m) continue;
       const line = lineOf(m.index);

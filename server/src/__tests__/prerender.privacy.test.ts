@@ -1,5 +1,5 @@
 // 계획 86 P8 — /privacy 프리렌더(라우트·푸터·본문 데이터). 기간 숫자 단일 출처(privacy/policy.ts)·금지어 0·자리표시 목록·법정 항목 대응.
-//   compliance 산출물 대조(C9-PRIVACY)는 scripts/__tests__/compliance-scan.test.mjs.
+//   compliance 산출물 대조(C9-PRIVACY)는 scripts/__tests__/compliance-scan.cases.mjs.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

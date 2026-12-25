@@ -26,10 +26,21 @@ To keep prices visible, refresh every 3 days. To keep the block, refresh at leas
    It writes `_workspace/feed-trial/aliexpress.json` only, never `server/product-feed/`.
    Exit 3 means a key is missing; exit 4 means the terms date is missing.
 3. Check by eye: `node scripts/dev/feed-review.mjs` prints the file age and a tick list of titles per item. Titles must belong to the item and the animal; title filtering can miss rows. Run it on `server/product-feed/aliexpress.json` to see how long the live file has left.
-   Then run `node scripts/dev/feed-diff.mjs`: it removes the rows an earlier eye check rejected (`scripts/dev/feed-drops.json`), writes `_workspace/feed-trial/aliexpress.clean.json` and lists only the rows that are new. Look at the title and photo of each new row. For a wrong one, add its key (the text before the title) to `feed-drops.json` and run the command again.
+   Then run `node scripts/dev/feed-diff.mjs`: it removes the rows an earlier eye check rejected (`scripts/dev/feed-drops.json`), writes `_workspace/feed-trial/aliexpress.clean.json` and lists only the new rows that the site would show; new rows its title rule already hides are only counted. `(!)` marks a photo rejected before for another animal. Look at the title and photo of each new row. For a wrong one, add its key (the text before the title) to `feed-drops.json` and run the command again.
+   `WARNING` lines name each animal and item that lost all or over half of its rows, and count rows without a price. A failed call is skipped and the script still ends normally, so look for skipped calls in the output of step 2 before accepting a loss.
 4. On a new branch, copy `aliexpress.clean.json` over `server/product-feed/aliexpress.json`.
-5. Run `node scripts/compliance-scan.mjs`, commit, open a PR, merge and deploy (`deploy.md`).
-6. After the deploy, open one item page and confirm the rows and prices show.
+5. Build with the feed on and scan, as the deploy does (CI builds with the feed off, so bad rows would first show up in the deploy). In Git Bash:
+
+   ```sh
+   npm run build -w client && npm run build -w server
+   export NODE_ENV=production SITE_ORIGIN=https://withsmall.kr WS_INDEXABLE=1 WS_PRODUCT_FEED=public WS_AFFILIATE_ORIGINS=https://withsmall.kr
+   node scripts/prerender.mjs && node scripts/precompress.mjs && node scripts/compliance-scan.mjs --require-output
+   find client/dist -name index.feed.html | wc -l
+   unset NODE_ENV SITE_ORIGIN WS_INDEXABLE WS_PRODUCT_FEED WS_AFFILIATE_ORIGINS
+   ```
+
+   The scan must end with 0 FAIL and the count must not be 0 (186 on 2026-12-24): with a missing variable the feed stays off without an error. Then commit, open a PR, merge and deploy (`deploy.md`).
+6. After the deploy, open one item page and confirm the rows and prices show. `node scripts/dev/live-check.mjs --launch --feed=<refresh date, YYYY-MM-DD>` checks the price check date and prints when the prices hide again.
 
 ## Turning it off
 
