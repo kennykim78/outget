@@ -39,13 +39,14 @@ import {
   type RenderedPage,
 } from './common.js';
 import { PRIVACY_POLICY, assertInternalHref, fillTokens, linkMailto, type PrivacyBlock, type PrivacyCell, type PrivacyPolicy } from '../privacy-content.js';
+import { COMPARE_PATH, comparableTypes } from '../compare.js';
 import { familyName } from './family.js';
 import { generalInfoNote, layerL4, specCheckTestimonials, tipsHrefOf } from './type.js';
 import { feedLinksOn } from './feed.js';
 
 const HOME: Crumb = { name: COPY.site.name, path: '/' };
 
-function page(
+export function page(
   ctx: PageContext,
   o: {
     title: string;
@@ -381,7 +382,9 @@ export function renderPick(m: SiteModel, ctx: PageContext): RenderedPage {
   const groups = ANIMAL_GROUPS.flatMap((g) => {
     const ts = m.types.filter((t) => t.pub.group === g);
     if (ts.length === 0) return [];
-    return [`<section class="ws-picker-group" data-ws-group="${a(g)}"><h3 class="ws-t-section">${h(COPY.groups[g])}</h3><ul class="ws-picker-grid">${ts.map(card).join('')}</ul></section>`];
+    // 클라이언트 AnimalPicker 종류 단계와 같은 조건(일반 참고 정보가 없는 종 2 이상 → /compare 존재).
+    const compare = ts.filter((t) => !t.pub.generalInfo).length >= 2 ? `<p class="ws-compare-link"><a href="${a(COMPARE_PATH)}">${h(COPY.compare.title)}</a></p>` : '';
+    return [`<section class="ws-picker-group" data-ws-group="${a(g)}"><h3 class="ws-t-section">${h(COPY.groups[g])}</h3><ul class="ws-picker-grid">${ts.map(card).join('')}</ul>${compare}</section>`];
   });
   const aliased = m.types.filter((t) => t.pub.aliases.length > 0);
   const unsure = aliased.length
@@ -434,6 +437,9 @@ export function renderFamily(m: SiteModel, ctx: PageContext): RenderedPage {
       '<ul class="ws-picker-grid ws-family-grid">',
       ...ts.map((t) => typeCard(ctx, t)),
       '</ul>',
+      ...(comparableTypes(m).filter((t) => t.family === ctx.route.family).length >= 2
+        ? [`<p class="ws-compare-link"><a href="${a(COMPARE_PATH)}">${h(COPY.compare.title)}</a></p>`]
+        : []),
     ],
     data: { ...emptyData(), types: allTypes(m) },
   });

@@ -35,6 +35,8 @@ export const ROUTE_KINDS = [
   'VET',
   'VET_REGION',
   'CREDITS',
+  // #50: /compare — 검수 완료 동물의 기준 나란히 보기(2종 이상일 때만). 클라이언트는 정적 본문(StaticMain).
+  'COMPARE',
   // 계획 86 P8: /privacy — 개인정보 처리방침(항상, 색인·sitemap 포함). 클라이언트는 정적 본문(StaticMain).
   'PRIVACY',
   // R5 C-R5-6(D11): /save — 홈 셸 + L8(이메일 저장) 정적 본문, noindex·sitemap 제외·robots Disallow.

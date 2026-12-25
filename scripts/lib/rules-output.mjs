@@ -30,7 +30,7 @@ import {
   tipReferenceUrlAllowed,
 } from './seed-exposure.mjs';
 
-const ROUTE_KINDS = new Set(['HOME', 'FAMILY', 'TYPE', 'SETUP', 'TIPS', 'SUPPLIES', 'SUPPLY_ITEM', 'SUPPLY_ITEM_TYPE', 'VET', 'VET_REGION', 'CREDITS', 'PRIVACY', 'SAVE', 'PICK', 'SET_DETAIL', 'SET_BUY', 'ITEM_LIST', 'SEARCH', 'NOT_FOUND']);
+const ROUTE_KINDS = new Set(['HOME', 'FAMILY', 'TYPE', 'SETUP', 'TIPS', 'SUPPLIES', 'SUPPLY_ITEM', 'SUPPLY_ITEM_TYPE', 'VET', 'VET_REGION', 'CREDITS', 'COMPARE', 'PRIVACY', 'SAVE', 'PICK', 'SET_DETAIL', 'SET_BUY', 'ITEM_LIST', 'SEARCH', 'NOT_FOUND']);
 // S7: 세트 상세·구매 목록·공용 리스트는 타입 하위 라우트(typeId·slug 접두 필수). /search 는 타입 밖.
 const TYPE_KINDS = new Set(['TYPE', 'SETUP', 'TIPS', 'SET_DETAIL', 'SET_BUY', 'ITEM_LIST']);
 const WS_DATA_KEYS = { types: 'animalTypes', products: 'curatedProducts', bundles: 'setupBundles', vets: 'vetClinics', testimonials: 'testimonials' };

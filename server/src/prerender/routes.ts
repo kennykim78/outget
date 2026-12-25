@@ -3,6 +3,7 @@
 //   URL 세그먼트 규칙은 seed/validate-slug.ts 단일 소스. 위반 값은 조용히 건너뛰지 않고 throw(검증 우회 방지).
 import { PICK_PATH, type RouteKind, type WsLayer } from '../engine/index.js';
 import { RESERVED_FIRST_SEGMENTS, RESERVED_SECOND_SEGMENTS, SLUG_RE, VET_REGION_RE } from '../seed/validate-slug.js';
+import { COMPARE_PATH, comparableTypes } from './compare.js';
 import { lastmodOf, maxDate, type SiteModel } from './project.js';
 
 export interface RoutePlan {
@@ -124,6 +125,10 @@ export function planRoutes(m: SiteModel, opts: PlanRoutesOptions = {}): RoutePla
       });
     }
   }
+
+  // #50: /compare — 검수 완료(VERIFIED) 동물이 2종 이상일 때만. 일반 참고 정보 종은 넣지 않는다.
+  const compared = comparableTypes(m);
+  if (compared.length >= 2) add({ path: COMPARE_PATH, kind: 'COMPARE', indexable: true, lastmod: maxDate(compared.map((t) => t.lastmod)), layer: null });
 
   // S7(05 §4.4): /search 준비물 찾기 — 항상(헤더·홈 B 검색 폼 action). 쿼리 결과는 정적 파일 하나라 noindex·sitemap 제외.
   add({ path: '/search', kind: 'SEARCH', indexable: false, lastmod: null, layer: null });

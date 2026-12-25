@@ -72,6 +72,8 @@ export function routeFromLocation(loc: Pick<Location, 'pathname'>): WsRoute {
       return { kind: 'SUPPLIES', path };
     case '/vet':
       return { kind: 'VET', path };
+    case '/compare':
+      return { kind: 'COMPARE', path };
     case '/credits':
       return { kind: 'CREDITS', path };
     case '/privacy':

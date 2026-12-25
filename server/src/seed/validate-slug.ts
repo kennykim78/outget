@@ -10,6 +10,7 @@ export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)?$/;
 export const RESERVED_FIRST_SEGMENTS: readonly string[] = [
   'supplies', 'vet', 'credits', 'save', 'pick', 'api', 'auth', 'assets', 'data', 'health', '404',
   'mascots', 'admin', // SEC-5 L-5: /mascots/{asset}.svg 정적 자산·/admin 서버 경로
+  'compare', // #50: /compare 동물별 기준 나란히 보기
   'search', // S7: /search 준비물 찾기
 ];
 

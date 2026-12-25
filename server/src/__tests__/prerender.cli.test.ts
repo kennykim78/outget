@@ -85,7 +85,7 @@ describe('prerender CLI', () => {
     const r1 = await run(['--out', out, '--public-dir', PUBLIC_DIR]);
     expect(r1.err).toEqual([]);
     expect(r1.code).toBe(0);
-    expect(r1.out).toEqual(['prerender — pages 518 (+404), indexable 290, types 9' /* S7: /search +1 · 공용 리스트(노출 요구사항마다, 운영자 확인 상품 있는 것만 색인) · 세트 상세(SET_TIERS 노출 세트) — 옛 401·283 · 356 2026-11-23 6종 활성화(VERIFIED 4 + GENERAL_INFO 5, 옛 171·125·3, 그 전 61·44·1) · 315 총괄 11/22: 실시드 팁 검수 기록(summaryCheck·vetReview) null → /tips 0 */]);
+    expect(r1.out).toEqual(['prerender — pages 519 (+404), indexable 291, types 9' /* #50: /compare +1(색인) · S7: /search +1 · 공용 리스트(노출 요구사항마다, 운영자 확인 상품 있는 것만 색인) · 세트 상세(SET_TIERS 노출 세트) — 옛 401·283 · 356 2026-11-23 6종 활성화(VERIFIED 4 + GENERAL_INFO 5, 옛 171·125·3, 그 전 61·44·1) · 315 총괄 11/22: 실시드 팁 검수 기록(summaryCheck·vetReview) null → /tips 0 */]);
     // 356: 노출은 ACTIVE 9타입 — 골든·드워프·기니피그·저빌(VERIFIED) + 로보·앵무 4종(GENERAL_INFO, 코드 고정 6종).
     for (const f of ['hamster/index.html', 'hamster/golden/index.html', 'hamster/golden/supplies/cage/index.html', 'hamster/golden/check/wheel/index.html', 'hamster/dwarf/index.html', 'guinea-pig/index.html', 'gerbil/index.html', 'hamster/robo/index.html', 'parrot/index.html', 'parrot/budgie/index.html', 'parrot/cockatiel/index.html', 'parrot/lovebird-peach/index.html', 'parrot/sun-conure/index.html']) expect(existsSync(join(out, f)), f).toBe(true);
     for (const f of ['index.html', 'supplies/index.html', 'vet/index.html', 'credits/index.html', '404.html', 'sitemap.xml', 'robots.txt', 'prerender-manifest.json', SHELL_FILE]) {
