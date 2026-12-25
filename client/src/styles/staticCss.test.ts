@@ -13,6 +13,19 @@ describe('header menu button', () => {
   });
 });
 
+describe('static size-check form (before hydration)', () => {
+  it('choice boxes, radio cards and the submit button are at least one touch target high', () => {
+    const rule = (sel: string): string => {
+      const at = appCss.indexOf(`aside.ws-layer form.ws-check ${sel} {`);
+      expect(at, sel).toBeGreaterThan(-1);
+      return appCss.slice(at, appCss.indexOf('}', at));
+    };
+    expect(rule('select')).toMatch(/\bheight:\s*48px/);
+    expect(rule('.ws-radio-card')).toMatch(/min-height:\s*var\(--ws-touch\)/);
+    expect(rule("button[type='submit']")).toMatch(/min-height:\s*var\(--ws-btn-h\)/);
+  });
+});
+
 describe('app.css static pages', () => {
   it('.ws-static-main > 셀렉터 없음', () => {
     expect(appCss).not.toContain('ws-static-main >');
