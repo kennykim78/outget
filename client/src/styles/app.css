@@ -825,6 +825,44 @@ aside.ws-layer .ws-spec-unit {
   color: var(--ws-ink-muted);
 }
 
+/* #59: before hydration the choice boxes, radio cards and submit button get the same touch size as the app's form. */
+aside.ws-layer form.ws-check select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 var(--ws-space-3);
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+}
+
+aside.ws-layer form.ws-check .ws-radio-card {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-height: var(--ws-touch);
+  min-width: var(--ws-touch);
+  margin-right: var(--ws-space-4);
+}
+
+aside.ws-layer form.ws-check button[type='submit'] {
+  width: 100%;
+  min-height: var(--ws-btn-h);
+  margin-top: var(--ws-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-brand);
+  color: var(--ws-on-brand);
+  font-size: var(--ws-type-cta-size);
+  font-weight: var(--ws-type-cta-weight);
+}
+
+/* The fieldset is already faded by :disabled; do not fade its controls a second time. */
+aside.ws-layer form.ws-check fieldset:disabled :disabled {
+  opacity: 1;
+}
+
 .ws-layer-grab {
   flex: none;
   align-self: center;

@@ -14,8 +14,8 @@ const sha256 = (p: string) => createHash('sha256').update(readFileSync(p)).diges
 const svgs = (dir: string) => readdirSync(dir).filter((n) => n.endsWith('.svg')).sort();
 
 describe('mascot identity', () => {
-  it('public 마스코트 8종과 디자인 원본의 파일명 집합이 같다', () => {
-    expect(svgs(PUBLIC_DIR)).toHaveLength(8);
+  it('public 마스코트 11종과 디자인 원본의 파일명 집합이 같다', () => {
+    expect(svgs(PUBLIC_DIR)).toHaveLength(11);
     expect(svgs(PUBLIC_DIR)).toEqual(svgs(DESIGN_DIR));
   });
 

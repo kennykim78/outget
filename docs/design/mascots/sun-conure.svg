@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="썬코뉴어">
+  <ellipse cx="48" cy="65" rx="26" ry="27" fill="#f4c94f"/>
+  <circle cx="48" cy="39" r="24" fill="#f4c94f"/>
+  <circle cx="32" cy="47" r="7.5" fill="#f08a4b"/><circle cx="64" cy="47" r="7.5" fill="#f08a4b"/>
+  <ellipse cx="48" cy="76" rx="14" ry="11" fill="#f08a4b"/>
+  <circle cx="38" cy="38" r="5.4" fill="#fbf6ee"/><circle cx="58" cy="38" r="5.4" fill="#fbf6ee"/>
+  <circle cx="38" cy="38" r="3.2" fill="#2f2b27"/><circle cx="58" cy="38" r="3.2" fill="#2f2b27"/>
+  <path d="M41 46 h14 l-7 10z" fill="#4a443e"/>
+  <path d="M30 70 q-8 6 -4 17" stroke="#6fae52" stroke-width="5" fill="none" stroke-linecap="round"/>
+</svg>
