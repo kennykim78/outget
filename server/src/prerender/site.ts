@@ -143,7 +143,7 @@ export interface SiteBuild {
   feedRail: Map<string, PublicFeedRailCard[]>;
   /**
    * 362 N9 피드 HTML 변형(dist {dir}/index.feed.html · index.feed-noprice.html). 기본 파일(pages)은 피드 없음 그대로.
-   *   대상: 피드 블록이 1개 이상인 타입의 TYPE 라우트 전부(홈 B 레일·L4/L5/L7 — 같은 main) + 문서 요구사항 중 블록이 있는 /supplies/{item}/{type}. 그 밖 라우트는 변형 0.
+   *   대상: 피드 블록이 1개 이상인 타입의 TYPE 라우트 전부(홈 B 레일·L4/L5/L7 — 같은 main) + 문서 요구사항 중 블록이 있는 /supplies/{item}/{type}. 홈 A(/·/save·/pick)는 상품 구역 껍데기 + data.feed.home. 그 밖 라우트는 변형 0.
    */
   feedPages: BuiltFeedPage[];
 }
@@ -157,6 +157,11 @@ export interface BuiltFeedPage extends BuiltPage {
 /** 이 라우트의 피드 변형 입력(없으면 null — 변형 파일 0). */
 function pageFeedFor(page: BuiltPage, feed: FeedOutput, stage: FeedLiveStage): PageFeed | null {
   const { route } = page;
+  // 홈 A 를 그리는 세 라우트(본문 공유, misc.ts homeParts) — 상품 구역의 탭 정보만, 블록·카드 0.
+  if (route.kind === 'HOME' || route.kind === 'SAVE' || route.kind === 'PICK') {
+    const home = feed.home[stage];
+    return home ? { blocks: new Map(), data: home } : null;
+  }
   if (route.typeId === undefined) return null;
   const tf = feed.types.get(route.typeId);
   const data = tf?.data[stage];

@@ -46,6 +46,24 @@ describe('isWsFeedData', () => {
   ];
   for (const [name, mk] of bad) it(`거부: ${name}`, () => expect(isWsFeedData(mk(full()))).toBe(false));
 
+  it('home: 타입·품목·이름이 맞고 다른 목록이 비어 있을 때만', () => {
+    const home = { types: [{ typeId: 'hamster-golden', all: ['wheel'] }], names: { wheel: '쳇바퀴' } };
+    const f = { v: 1, stage: 'noprice', freshMs: FRESH, items: [], all: [], rail: [], home };
+    expect(isWsFeedData(f)).toBe(true);
+    for (const bad of [
+      { ...home, types: [] },
+      { ...home, types: [{ typeId: '../x', all: ['wheel'] }] },
+      { ...home, types: [home.types[0], home.types[0]] },
+      { ...home, types: [{ typeId: 'hamster-golden', all: [] }] },
+      { ...home, names: {} },
+      { ...home, names: { wheel: ' ' } },
+      { ...home, names: { wheel: '쳇바퀴', cage: '케이지' } },
+      { ...home, extra: 1 },
+    ])
+      expect(isWsFeedData({ ...f, home: bad }), JSON.stringify(bad)).toBe(false);
+    expect(isWsFeedData({ ...f, all: ['wheel'] })).toBe(false);
+  });
+
   it('all: 필수 · items 가 비어도 통과 · 형식 밖·중복·65개 거부', () => {
     expect(isWsFeedData({ v: 1, stage: 'noprice', freshMs: FRESH, items: [], all: ['wheel'], rail: [] })).toBe(true);
     const { all: _a, ...rest } = noprice();

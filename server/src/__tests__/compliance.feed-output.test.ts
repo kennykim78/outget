@@ -74,6 +74,21 @@ describe('N12 피드 산출물(C11-FEED-OUT·C2-PRICE·C8)', () => {
     expect(r.some((x) => x.rule === 'C11-FEED-OUT' && /data\.feed\.all.*FOOD\/HEALTH/.test(x.message)), JSON.stringify(r)).toBe(true);
   });
 
+  it.each([
+    ['food', 'C11-FEED-OUT', (s: string) => s.replace(/("home":\{"types":\[\{"typeId":"[^"]+","all":\[)/, '$1"food",')],
+    ['없는 타입', 'C3-OUT-ID', (s: string) => s.replace(/("home":\{"types":\[\{"typeId":")[^"]+/, '$1ghost')],
+    ['없는 품목', 'C3-OUT-ID', (s: string) => s.replace(/("home":\{"types":\[\{"typeId":"[^"]+","all":\[)/, '$1"ghost",')],
+  ])('data.feed.home 에 %s → %s', (_n, rule, f) => {
+    let changed = false;
+    const r = scanBuilt(GEN_MS + H, (files) => {
+      const before = files.get('index.feed.html') as string;
+      files.set('index.feed.html', f(before));
+      changed = files.get('index.feed.html') !== before;
+    });
+    expect(changed).toBe(true);
+    expect(r.some((x) => x.rule === rule && /data\.feed\.home/.test(x.message)), JSON.stringify(r)).toBe(true);
+  });
+
   // 362 N16(365/367 틈): FOOD/HEALTH 품목 피드 0 을 산출물 스캐너가 따로 잠근다 — ws-data data.feed.items/rail · 피드 JSON 경로/본문.
   it.each([
     ['data.feed.items 에 food', T_FULL, (s: string) => s.replace(/"items":\["/, '"items":["food","')],

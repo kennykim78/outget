@@ -60,6 +60,10 @@ export const COPY = deepFreeze({
     heroSub: sent('준비물부터 크기까지, 함께 골라요.'),
     /** 히어로 선택 바(입력 아님 — /pick 링크, 하이드레이션 후 L1). L1 제목(picker.title)과 같은 문장(286 U4 통일). */
     heroBar: PICK_QUESTION,
+    /** 상품 구역(상품 피드가 켜진 때만) — 동물 탭 + 그 동물의 「전체 상품」 격자. */
+    productsTitle: sent('준비물을 바로 둘러봐요'),
+    productsTabs: '동물 고르기',
+    productsLink: '{animal} 준비물 자세히 보기',
     reviewsTitle: '실제 이용 후기 — 이용이 확인된 분들만',
     reviewVerifiedChip: '이용 확인',
     startTitle: sent('어떤 친구와 함께하나요?'),

@@ -105,6 +105,7 @@ describe('data.feed.all — 추천 0 + 전체 ≥1', () => {
   it('전체 목록·manifest·HTML 변형만 더해지고 블록·레일 0, 기본 파일은 off 와 바이트 동일', () => {
     const added = [...b.files.keys()].filter((k) => !off.files.has(k));
     expect(added.filter((k) => k.endsWith('.json')).sort()).toEqual(['feed-manifest.json', FULL, NOPRICE]);
+    expect(added).not.toContain('index.feed.html'); // 전부 미달이면 홈 A 상품 구역 없음
     for (const k of added.filter((x) => !x.endsWith('.json'))) expect(k).toMatch(/\/index\.feed(-noprice)?\.html$/);
     for (const [k, v] of off.files) expect(b.files.get(k), k).toBe(v);
     expect(b.feedRail.size).toBe(0);
@@ -146,6 +147,18 @@ describe('data.feed.all — 추천 0 + 전체 ≥1', () => {
     const order = on.model.types.find((t) => t.id === G)!.requirements.map((r) => r.item.id);
     expect(f?.all).toEqual(order.filter((id) => id === 'wheel' || id === 'hideout'));
     for (const id of f?.items ?? []) expect(f?.all).toContain(id);
+  });
+});
+
+describe('홈 A data.feed.home', () => {
+  it('미달만 있는 품목·FOOD 는 빠지고 이름은 쓰인 품목만, noprice 는 가격 키 0', () => {
+    const b = buildSite(seed, opts(GEN_MS + H, [...ROWS, row('hideout', '햄스터 나무 은신처')]));
+    const f = feedOf(b, 'index.feed.html');
+    expect(f?.home?.types.map((t) => t.typeId)).toEqual([G]);
+    expect([...(f?.home?.types[0].all ?? [])].sort()).toEqual(['hideout', 'wheel']);
+    expect(Object.keys(f?.home?.names ?? {}).sort()).toEqual(['hideout', 'wheel']);
+    expect(isWsFeedData(f)).toBe(true);
+    expect(JSON.stringify(feedOf(b, 'index.feed-noprice.html'))).not.toMatch(/"price"|priceCheckedOn/);
   });
 });
 

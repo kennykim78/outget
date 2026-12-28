@@ -813,7 +813,7 @@ button.ws-now-cta {
   white-space: nowrap;
 }
 
-/* ② 상품 격자 — 모바일 2열, ≥768 4열(카드 ≤200). 열은 minmax(0,…) 로 320px 넘침 0. */
+/* ② 상품 격자 — 모바일 2열, ≥768 폭을 채우는 만큼(카드 ≥200, 빈 칸은 auto-fill 로 남겨 적은 목록이 늘어나지 않는다). 열은 minmax(0,…) 로 320px 넘침 0. */
 .ws-home-b .ws-products-sec > ul.ws-rail,
 .ws-home-b .ws-mall-sec > ul.ws-rail {
   display: grid;
@@ -929,7 +929,7 @@ ul.ws-later-list > li {
   }
   .ws-home-b .ws-products-sec > ul.ws-rail,
   .ws-home-b .ws-mall-sec > ul.ws-rail {
-    grid-template-columns: repeat(4, minmax(0, 200px));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   }
   .ws-spec-sec-body {
     display: grid;
@@ -1333,7 +1333,8 @@ li.ws-feed-card > .ws-feed-aff {
   margin-top: var(--ws-space-3);
 }
 
-/* ── 동물 홈 「전체 상품」 격자(시안 1214) — 품목 칩 한 줄(줄 안에서만 가로 스크롤) + 2열, ≥768 4열(카드 ≤200). */
+/* ── 동물 홈 「전체 상품」 격자(시안 1214) — 품목 칩 한 줄(줄 안에서만 가로 스크롤) + 2열, ≥768 폭을 채우는 만큼(카드 ≥200). 홈 A 동물 탭(ws-home-tabs)은 같은 줄 모양. */
+ul.ws-home-tabs,
 ul.ws-feed-chips {
   display: flex;
   gap: var(--ws-space-2);
@@ -1343,10 +1344,12 @@ ul.ws-feed-chips {
   list-style: none;
 }
 
+ul.ws-home-tabs > li,
 ul.ws-feed-chips > li {
   flex: none;
 }
 
+.ws-home-tab,
 .ws-feed-chip {
   min-width: var(--ws-touch);
   min-height: var(--ws-touch);
@@ -1367,6 +1370,42 @@ ul.ws-feed-chips > li {
   color: var(--ws-surface);
 }
 
+/* 홈 A 상품 구역(히어로 바로 뒤, 피드가 켜진 때만) — 고른 동물 탭은 브랜드색, 아래 품목 칩과 구분. */
+.ws-home-tab[aria-pressed='true'] {
+  border-color: var(--ws-brand);
+  background: var(--ws-brand);
+  color: var(--ws-on-brand);
+}
+
+.ws-hero:has(+ .ws-home-products) {
+  padding-top: var(--ws-space-8);
+}
+
+.ws-hero:has(+ .ws-home-products) .ws-pick-bar {
+  margin-top: var(--ws-space-4);
+}
+
+.ws-home-products {
+  margin-top: var(--ws-space-8);
+}
+
+.ws-home-products > h2 {
+  margin-bottom: var(--ws-space-3);
+}
+
+.ws-home-a .ws-home-products > .ws-home-feed {
+  margin-top: 0;
+}
+
+/* 읽는 동안 아래 섹션이 첫 화면으로 올라왔다가 밀리지 않게 한 화면을 비워 둔다. */
+.ws-home-products-wait {
+  min-height: 100vh;
+}
+
+.ws-home-products-more {
+  margin-top: var(--ws-space-4);
+}
+
 .ws-home-feed .ws-catalog-head,
 .ws-home-feed .ws-aff-note {
   margin-bottom: var(--ws-space-2);
@@ -1383,7 +1422,7 @@ ul.ws-feed-chips > li {
 
 @media (min-width: 768px) {
   .ws-home-feed .ws-catalog-grid {
-    grid-template-columns: repeat(4, minmax(0, 200px));
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   }
   .ws-home-feed .ws-catalog-more {
     width: auto;

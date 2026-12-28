@@ -254,6 +254,27 @@ function checkWsData(d, rel, line, ex, add) {
         for (const [name, list] of idLists) for (const it of list) giBad(it, `data.feed.${name}`);
         for (const c of arr.rail) giBad(isObj(c) ? c.supplyItemId : undefined, 'data.feed.rail');
       }
+      // 홈 A 상품 구역(data.feed.home) — 타입을 스스로 밝히므로 라우트 문맥 대신 그 타입으로 같은 노출·FOOD/HEALTH·GI 검사를 한다.
+      if (arr.home !== undefined) {
+        const home = arr.home;
+        if (!isObj(home) || !Array.isArray(home.types) || !isObj(home.names) || !isObj(r) || !['HOME', 'SAVE', 'PICK'].includes(r.kind)) bad('data.feed.home 형식');
+        else {
+          const strict = ex.feedStrictPairs instanceof Set ? ex.feedStrictPairs : new Set();
+          for (const t of home.types) {
+            if (!isObj(t) || !Array.isArray(t.all)) {
+              bad('data.feed.home.types 형식');
+              continue;
+            }
+            if (!ex.ids.animalTypes.has(t.typeId)) bad(`data.feed.home typeId ${L(t.typeId)}`);
+            for (const it of t.all) {
+              if (!ex.pairs.has(`${t.typeId}|${it}`)) bad(`data.feed.home ${pairLabel(t.typeId, it)}`);
+              if (feedBad(it)) foodHealth(`data.feed.home ${L(it)}`);
+              if (!strict.has(`${t.typeId}|${it}`)) add('C11-FEED-OUT', 'FAIL', rel, line, `ws-data data.feed.home ${pairLabel(t.typeId, it)} — 체인이 전부 VERIFIED 가 아님(GENERAL_INFO 체인 피드 0)`);
+            }
+          }
+          for (const it of Object.keys(home.names)) if (!ex.ids.supplyItems.has(it)) bad(`data.feed.home.names ${L(it)}`);
+        }
+      }
       for (const c of arr.rail) {
         const tid = isObj(r) ? r.typeId : undefined; // 레일 카드는 라우트 타입 문맥(카드에 타입 id 없음)
         if (!isObj(c) || !ex.pairs.has(`${tid}|${c.supplyItemId}`)) bad(`data.feed.rail ${pairLabel(tid, c?.supplyItemId)}`);
