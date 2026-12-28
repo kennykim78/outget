@@ -212,3 +212,12 @@ test('the seeded approved list is well formed', () => {
   assert.ok(list.length > 0);
   assert.ok(list.every((r) => r.key.split('|').length === 3 && typeof r.title === 'string' && r.title !== ''));
 });
+
+test('an undeployed approved-list change does not stop the run; another file beside it does', async () => {
+  const live = (stdout) => world({ run: (l) => l.startsWith('git diff --no-renames --name-only live') && { stdout } });
+  const ok = live(`scripts/dev/feed-approved.json\n${FEED_PATH}\n`);
+  assert.equal(await main([], ok.deps), 0, ok.logs.join('\n'));
+  const no = live('scripts/dev/feed-approved.json\nscripts/dev/feed-drops.json\n');
+  assert.equal(await main([], no.deps), 1);
+  assert.equal(no.has('gen-product-feed'), false);
+});

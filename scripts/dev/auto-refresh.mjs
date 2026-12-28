@@ -16,6 +16,8 @@ import { diffFeed, rowKey } from './feed-diff.mjs';
 
 const HERE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const FEED_PATH = 'server/product-feed/aliexpress.json';
+// not served by the site, so an undeployed change to it ships nothing new
+const NOT_SERVED = 'scripts/dev/feed-approved.json';
 export const MIN_AGE_HOURS = 44;
 export const MIN_TOTAL_RATIO = 0.7;
 export const MAX_FAILURES = 2;
@@ -181,7 +183,7 @@ async function refresh(ctx) {
   };
   const onlyFeedUndeployed = (target) => {
     const names = git('diff', '--no-renames', '--name-only', deployedSha(), target).split('\n');
-    if (names.some((n) => n !== '' && n !== FEED_PATH)) throw new Stop('undeployed changes besides the feed JSON; deploy by hand first');
+    if (names.some((n) => n !== '' && n !== FEED_PATH && n !== NOT_SERVED)) throw new Stop('undeployed changes besides the feed JSON; deploy by hand first');
   };
 
   if (git('status', '--porcelain') !== '') throw new Stop('tree dirty');
