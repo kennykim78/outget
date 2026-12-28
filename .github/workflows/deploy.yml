@@ -157,6 +157,17 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
+      - name: Remote main must still be expected_sha
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if [ -n "$EXPECTED_SHA" ]; then
+            head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)" || { echo "cannot read remote main"; exit 1; }
+            if [ "$head" != "$EXPECTED_SHA" ]; then echo "main moved during the build; not deploying"; exit 1; fi
+          fi
+
       - name: Run on server
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}

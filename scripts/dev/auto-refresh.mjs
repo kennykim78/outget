@@ -154,7 +154,7 @@ async function refresh(ctx) {
   const mainStill = (sha) => {
     if (originMain() !== sha) throw new Stop('main moved');
   };
-  const ghRuns = (args) => JSON.parse(must('gh', ['run', 'list', ...args, '--json', 'databaseId,headSha,status,conclusion']).stdout);
+  const ghRuns = (args) => JSON.parse(must('gh', ['run', 'list', ...args, '--json', 'databaseId,headSha,status,conclusion,updatedAt']).stdout);
   const waitRun = async (label, find, minutes) => {
     const until = now() + minutes * MINUTE;
     for (;;) {
@@ -169,15 +169,16 @@ async function refresh(ctx) {
   };
   const ci = (sha, event) => () => ghRuns(['--workflow', 'ci.yml', '--commit', sha, '--event', event])[0];
 
+  const deploys = () => ghRuns(['--workflow', 'deploy.yml', '--branch', 'main', '--limit', '100']);
   // a deploy ships all of main, so everything not yet live must be the feed file alone
   const deployedSha = () => {
-    for (const r of ghRuns(['--workflow', 'deploy.yml', '--branch', 'main', '--limit', '20'])) {
-      if (r.status !== 'completed') break;
-      const { jobs } = JSON.parse(must('gh', ['run', 'view', String(r.databaseId), '--json', 'jobs']).stdout);
-      const job = (prefix) => jobs.find((j) => j.name.startsWith(prefix))?.conclusion;
-      if (job('deploy') === 'skipped') continue; // the server was not touched
-      if (job('deploy') === 'success' && job('build') === 'success') return r.headSha;
-      break; // rollback or failed deploy
+    // the run that finished last decides (a re-run keeps its old place in the list)
+    const runs = deploys().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    const [last] = runs;
+    if (last?.conclusion === 'success' && runs.every((r) => r.status === 'completed')) {
+      const { jobs } = JSON.parse(must('gh', ['run', 'view', String(last.databaseId), '--json', 'jobs']).stdout);
+      const done = (prefix) => jobs.find((j) => j.name.startsWith(prefix))?.conclusion === 'success';
+      if (done('build') && done('deploy')) return last.headSha; // a rollback has no build
     }
     throw new Stop('deployed commit unknown; deploy by hand first');
   };
@@ -244,7 +245,6 @@ async function refresh(ctx) {
   mainStill(merged);
 
   onlyFeedUndeployed(merged);
-  const deploys = () => ghRuns(['--workflow', 'deploy.yml', '--limit', '10']);
   const seen = new Set(deploys().map((r) => r.databaseId));
   must('gh', ['workflow', 'run', 'deploy.yml', '--ref', 'main', '-f', 'action=deploy', '-f', `expected_sha=${merged}`]);
   await waitRun(

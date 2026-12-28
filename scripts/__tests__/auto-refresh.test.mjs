@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -77,7 +77,7 @@ function world(over = {}) {
     if (line.startsWith('gh pr merge')) merged = true;
     if (line.startsWith('gh workflow run')) dispatched = true;
     if (line.startsWith('gh run list --workflow ci.yml')) return out(JSON.stringify([{ status: 'completed', conclusion: 'success' }]));
-    const done = (databaseId, headSha) => ({ databaseId, headSha, status: 'completed', conclusion: 'success' });
+    const done = (databaseId, headSha) => ({ databaseId, headSha, status: 'completed', conclusion: 'success', updatedAt: `2026-12-2${databaseId}T00:00:00Z` });
     if (line.startsWith('gh run list --workflow deploy.yml')) return out(JSON.stringify([...(dispatched ? [done(2, 'merge')] : []), done(1, 'live')]));
     if (line.startsWith('gh run view')) return out(jobs('success', 'success'));
     return out();
@@ -220,4 +220,35 @@ test('an undeployed approved-list change does not stop the run; another file bes
   const no = live('scripts/dev/feed-approved.json\nscripts/dev/feed-drops.json\n');
   assert.equal(await main([], no.deps), 1);
   assert.equal(no.has('gen-product-feed'), false);
+});
+
+test('the live commit is the last completed deploy, and a later unsuccessful run stops', async () => {
+  const history = (list) => world({
+    run: (l, s) =>
+      (l.startsWith('gh run list --workflow deploy.yml') && !s.merged && { stdout: JSON.stringify(list) }) ||
+      (l.startsWith('git diff --no-renames --name-only other') && { stdout: 'server/src/app.ts\n' }),
+  });
+  const at = (databaseId, headSha, day, conclusion = 'success') => ({ databaseId, headSha, status: 'completed', conclusion, updatedAt: `2026-12-${day}T00:00:00Z` });
+  // created later (listed first) but finished earlier than the re-run of an old run
+  const rerun = history([at(9, 'other', 20), at(1, 'live', 27)]);
+  assert.equal(await main([], rerun.deps), 0, rerun.logs.join('\n'));
+  const failed = history([at(9, 'live', 20), at(1, 'other', 27, 'failure')]);
+  assert.equal(await main([], failed.deps), 1);
+  assert.match(failed.logs.join('\n'), /deployed commit unknown/);
+});
+
+const SH = spawnSync('sh', ['-c', 'true']).status === 0;
+test('deploy.yml re-checks remote main right before SSH when expected_sha is given', { skip: !SH }, () => {
+  const yml = readFileSync(new URL('../../.github/workflows/deploy.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const steps = yml.slice(yml.indexOf('\n  deploy:\n')).split('\n      - name: ');
+  const i = steps.findIndex((x) => x.startsWith('Run on server'));
+  const step = steps[i - 1];
+  assert.match(step, /EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/);
+  const script = step.slice(step.indexOf('run: |\n') + 7).replace(/^ {10}/gm, '');
+  const exit = (EXPECTED_SHA, FAKE_HEAD, FAKE_CODE = '0') =>
+    spawnSync('sh', ['-c', `gh() { printf '%s\\n' "$FAKE_HEAD"; return "$FAKE_CODE"; }\n${script}`], { env: { ...process.env, GITHUB_REPOSITORY: 'o/r', EXPECTED_SHA, FAKE_HEAD, FAKE_CODE } }).status;
+  assert.equal(exit('abc', 'abc'), 0);
+  assert.notEqual(exit('abc', 'def'), 0);
+  assert.notEqual(exit('abc', 'abc', '1'), 0);
+  assert.equal(exit('', 'def', '1'), 0);
 });
