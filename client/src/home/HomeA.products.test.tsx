@@ -110,6 +110,8 @@ describe('홈 A 상품 구역', () => {
     fetchMock.mockImplementation(async () => new Response('', { status: 500 }));
     home(feed());
     await waitFor(() => expect(sec()).toHaveTextContent(COPY.feed.errorTitle));
+    // 실패해도 예약 높이 유지(아래 섹션이 튀어 올라오지 않게)
+    expect(sec().querySelector('[role="status"]')).toHaveClass('ws-home-products-wait');
     expect(titles()).toEqual([]);
     expect(footerNote()).toBe(0);
     expect(sec().querySelector('.ws-home-products-more a')).not.toBeNull();

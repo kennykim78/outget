@@ -1397,7 +1397,7 @@ ul.ws-feed-chips > li {
   margin-top: 0;
 }
 
-/* 읽는 동안 아래 섹션이 첫 화면으로 올라왔다가 밀리지 않게 한 화면을 비워 둔다. */
+/* 읽는 동안·못 읽었을 때 아래 섹션이 올라왔다가 밀리지 않게 한 화면을 비워 둔다. */
 .ws-home-products-wait {
   min-height: 100vh;
 }

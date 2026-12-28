@@ -47,7 +47,7 @@ export default function HomeProducts({
     body = <HomeFeedGrid key={type.id} groups={groups} below={below} showPrice={stage === 'full'} />;
   } else {
     body = (
-      <p className={catalogs === null ? 'ws-t-body ws-muted ws-home-products-wait' : 'ws-t-body ws-muted'} role="status">
+      <p className="ws-t-body ws-muted ws-home-products-wait" role="status">
         {catalogs === null ? COPY.feed.loadingTitle : COPY.feed.errorTitle}
       </p>
     );
