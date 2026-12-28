@@ -479,7 +479,7 @@ describe('useLayer history (C-R5-5)', () => {
   });
 });
 
-// R6 G1 ① 레이어 document.title — "<레이어 제목> — WithSmall"(프리렌더 titleSuffix), 스텝 전환 갱신, 닫으면 복원.
+// R6 G1 ① 레이어 document.title — "<레이어 제목> — 위드스몰"(프리렌더 titleSuffix), 스텝 전환 갱신, 닫으면 복원.
 function StepBody({ props }: { props: Record<string, unknown> }) {
   const { setTitle } = useLayerChrome();
   const step = typeof props.step === 'string' ? props.step : '';
@@ -496,15 +496,15 @@ describe('레이어 document.title (R6 G1)', () => {
     document.title = PAGE_TITLE;
   });
 
-  it('열면 "<제목> — WithSmall", 스텝 전환(setTitle) 시 갱신, 닫으면 이전 제목 복원', async () => {
+  it('열면 "<제목> — 위드스몰", 스텝 전환(setTitle) 시 갱신, 닫으면 이전 제목 복원', async () => {
     render(<LayerHost registry={stepRegistry} />);
     act(() => layerStore.open('L1', { step: 'group' }));
     expect(document.title).toBe(layerDocumentTitle('친구 고르기'));
-    expect(document.title).toBe('친구 고르기 — WithSmall');
+    expect(document.title).toBe('친구 고르기 — 위드스몰');
     act(() => layerStore.open('L1', { step: 'species' }));
-    await waitFor(() => expect(document.title).toBe('종 고르기 — WithSmall'), WAIT);
+    await waitFor(() => expect(document.title).toBe('종 고르기 — 위드스몰'), WAIT);
     act(() => layerStore.open('L4', { itemId: 'cage' }, { url: '/hamster/golden/supplies/cage' }));
-    expect(document.title).toBe('L4 제목 — WithSmall');
+    expect(document.title).toBe('L4 제목 — 위드스몰');
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(dialogKind()).toBeNull(), WAIT);
     expect(document.title).toBe(PAGE_TITLE);
@@ -514,7 +514,7 @@ describe('레이어 document.title (R6 G1)', () => {
     document.title = `골든햄스터 케이지${COPY.site.titleSuffix}`;
     host();
     act(() => layerStore.initDeepLink('L4', { typeId: 't', itemId: 'cage' }, '/hamster/golden'));
-    expect(document.title).toBe('L4 제목 — WithSmall');
+    expect(document.title).toBe('L4 제목 — 위드스몰');
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(dialogKind()).toBeNull(), WAIT);
     expect(document.title).toBe(COPY.site.homeTitle);

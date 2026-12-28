@@ -1,7 +1,7 @@
 // 레이어 호스트 — 저장소(useLayer)의 현재 레이어를 registry 로 찾아 <Layer> 안에 그린다. 한 번에 하나.
 //   popstate 를 연결한다(뒤로 = 이전 레이어 또는 닫기). 내용 컴포넌트가 throw 해도 페이지 전체가 무너지지 않게 레이어만 닫는다.
 //   내용은 React.lazy 일 수 있다(L5·L8 등 다른 레인 모듈) — Suspense 대기 중에도 레이어 껍데기(제목·✕)는 그대로.
-//   document.title(R6 G1): 열리면 "<레이어 제목> — WithSmall"(프리렌더 titleSuffix 와 같은 형식), 스텝·setTitle 로 제목이 바뀌면 갱신,
+//   document.title(R6 G1): 열리면 "<레이어 제목> — 위드스몰"(프리렌더 titleSuffix 와 같은 형식), 스텝·setTitle 로 제목이 바뀌면 갱신,
 //   다 닫히면 연 직전 제목으로 복원. 딥링크(depth 0)로 시작한 레이어는 직전 제목이 레이어 자신의 프리렌더 제목이라 홈 제목으로 복원.
 import { Component, Suspense, useEffect, useLayoutEffect, useRef, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { COPY } from '@ws/copy';

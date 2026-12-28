@@ -28,10 +28,10 @@ const PICK_QUESTION = '어떤 친구와 함께하나요?';
 export const COPY = deepFreeze({
   site: {
     name: 'WithSmall',
-    homeTitle: 'WithSmall — 작은 친구의 첫 준비',
-    titleSuffix: ' — WithSmall',
-    description: sent('작은 반려동물을 처음 맞을 때, 지금 필요한 것과 아직 필요 없는 것을 종별 기준으로 정리해 드려요.'),
-    typeTitle: '{animal} 준비 — 지금 필요한 것과 규격',
+    homeTitle: '햄스터·기니피그·저빌 처음 키우기 준비물 — 위드스몰',
+    titleSuffix: ' — 위드스몰',
+    description: sent('햄스터·기니피그·저빌을 처음 키울 때 필요한 준비물과 케이지 크기 기준을 위드스몰이 동물별로 정리해 드려요.'),
+    typeTitle: '{animal} 키우기 준비물과 케이지 크기',
     /** Appended to a meta description shorter than 40 characters. */
     descriptionTail: sent('위드스몰이 종별 기준으로 준비할 것을 정리해 드려요.'),
     typeDescription: sent('{animal} 준비에 지금 필요한 것과 아직 필요 없는 것을 종별 기준으로 정리해 드려요.'),
