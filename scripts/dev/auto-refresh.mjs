@@ -7,7 +7,9 @@
 //   --dry-run: no API call, no git/gh/deploy command; judges an existing trial file against the local feed.
 //   This script never reads the env file; it only passes its path to gen-product-feed.mjs.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { diffFeed, rowKey } from './feed-diff.mjs';
@@ -30,12 +32,22 @@ class Stop extends Error {}
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const approvalId = (key, title) => `${key}\n${title}`;
 
+const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
+
 export function feedAgeHours(feed, nowMs) {
-  const stamps = [feed.generatedAt, ...(feed.rows ?? []).map((r) => r.fetchedAt)].filter(Boolean).map((s) => Date.parse(s));
-  // no readable time = treat as very old, the gates still apply
-  if (stamps.length === 0 || stamps.some(Number.isNaN)) return Infinity;
+  const stamps = [feed.generatedAt, ...(feed.rows ?? []).map((r) => r.fetchedAt)].map((s) => (typeof s === 'string' && ISO_TIME.test(s) ? Date.parse(s) : NaN));
+  // an unknown age must never count as old
+  if (stamps.some(Number.isNaN)) throw new Stop('missing or unreadable timestamp in the feed');
   return (nowMs - Math.min(...stamps)) / 3_600_000;
 }
+
+/** Keeps URLs and credential-like text out of the log and the state file. 40-hex commit ids stay. */
+export const mask = (text) =>
+  String(text)
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s'"]+/gi, '<url>')
+    .replace(/\b(\w*(?:key|secret|token|password|sign)\w*)(\s*[=:]\s*)\S+/gi, '$1$2<secret>')
+    .replace(/\b(?:gh[pousr]_|github_pat_)\w+/g, '<secret>')
+    .replace(/[A-Za-z0-9_+=]{32,}/g, (m) => (/^[0-9a-f]{40}$/.test(m) ? m : '<secret>'));
 
 /** Splits a trial file into the rows to publish and the new rows to hold, and lists every reason not to publish. */
 export function judge({ trial, base, drops, approved, hidden, unshown }) {
@@ -101,26 +113,27 @@ async function judgeAt(root, trial, base, loadHidden) {
   });
 }
 
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
-
-function takeLock(file) {
-  try {
-    writeFileSync(file, String(process.pid), { flag: 'wx' });
-    return true;
-  } catch (e) {
-    if (e.code !== 'EEXIST') throw e;
-    const pid = Number(readFileSync(file, 'utf8'));
-    if (!pid || alive(pid)) return false;
-    rmSync(file);
-    return takeLock(file);
-  }
+/**
+ * One run per clone, held by the OS (named pipe, abstract socket or loopback port) so that it ends with the process.
+ * Resolves to a release function, or null when another process holds it.
+ */
+export function takeLock(root) {
+  const win = process.platform === 'win32';
+  const id = createHash('sha256').update(win ? resolve(root).toLowerCase() : resolve(root)).digest('hex').slice(0, 16);
+  const name = `ws-auto-refresh-${id}`;
+  const at = win
+    ? { path: `\\\\.\\pipe\\${name}` }
+    : process.platform === 'linux'
+      ? { path: `\0${name}` }
+      : { host: '127.0.0.1', port: 20_000 + (parseInt(id.slice(0, 8), 16) % 20_000) };
+  return new Promise((done, fail) => {
+    const server = createServer((socket) => socket.destroy());
+    server.once('error', (e) => (e.code === 'EADDRINUSE' ? done(null) : fail(e)));
+    server.listen({ ...at, exclusive: true }, () => {
+      server.unref();
+      done(() => new Promise((closed) => server.close(closed)));
+    });
+  });
 }
 
 /** Fetch, build, gate, PR, merge, deploy, live check. Throws Stop on the first doubt. */
@@ -154,7 +167,25 @@ async function refresh(ctx) {
   };
   const ci = (sha, event) => () => ghRuns(['--workflow', 'ci.yml', '--commit', sha, '--event', event])[0];
 
+  // a deploy ships all of main, so everything not yet live must be the feed file alone
+  const deployedSha = () => {
+    for (const r of ghRuns(['--workflow', 'deploy.yml', '--branch', 'main', '--limit', '20'])) {
+      if (r.status !== 'completed') break;
+      const { jobs } = JSON.parse(must('gh', ['run', 'view', String(r.databaseId), '--json', 'jobs']).stdout);
+      const job = (prefix) => jobs.find((j) => j.name.startsWith(prefix))?.conclusion;
+      if (job('deploy') === 'skipped') continue; // the server was not touched
+      if (job('deploy') === 'success' && job('build') === 'success') return r.headSha;
+      break; // rollback or failed deploy
+    }
+    throw new Stop('deployed commit unknown; deploy by hand first');
+  };
+  const onlyFeedUndeployed = (target) => {
+    const names = git('diff', '--no-renames', '--name-only', deployedSha(), target).split('\n');
+    if (names.some((n) => n !== '' && n !== FEED_PATH)) throw new Stop('undeployed changes besides the feed JSON; deploy by hand first');
+  };
+
   if (git('status', '--porcelain') !== '') throw new Stop('tree dirty');
+  onlyFeedUndeployed(base);
   const was = git('rev-parse', '--abbrev-ref', 'HEAD');
   ctx.restore = was === 'HEAD' ? git('rev-parse', 'HEAD') : was;
   const stamp = new Date(now() + 9 * 3_600_000).toISOString();
@@ -200,7 +231,7 @@ async function refresh(ctx) {
   git('push', '--quiet', 'origin', branch);
   const body = `Automatic refresh: ${res.publish.rows.length} approved rows, ${res.held.length} new rows held for eye check.`;
   const pr = must('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', title, '--body', body]).stdout.trim();
-  log(`PR ${pr}`);
+  log(`PR #${/\/pull\/(\d+)/.exec(pr)?.[1] ?? '?'} opened`);
   await waitRun('PR CI', ci(head, 'pull_request'), 60);
   mainStill(base);
   must('gh', ['pr', 'merge', pr, '--merge', '--match-head-commit', head]);
@@ -210,9 +241,10 @@ async function refresh(ctx) {
   await waitRun('main CI', ci(merged, 'push'), 60);
   mainStill(merged);
 
+  onlyFeedUndeployed(merged);
   const deploys = () => ghRuns(['--workflow', 'deploy.yml', '--limit', '10']);
   const seen = new Set(deploys().map((r) => r.databaseId));
-  must('gh', ['workflow', 'run', 'deploy.yml', '--ref', 'main', '-f', 'action=deploy']);
+  must('gh', ['workflow', 'run', 'deploy.yml', '--ref', 'main', '-f', 'action=deploy', '-f', `expected_sha=${merged}`]);
   await waitRun(
     'deploy',
     () => {
@@ -245,7 +277,13 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
 
   if (opts.dryRun) {
     const base = readJson(join(root, FEED_PATH));
-    const age = feedAgeHours(base, now());
+    let age;
+    try {
+      age = feedAgeHours(base, now());
+    } catch (e) {
+      out(`  STOP ${e.message}`);
+      return 1;
+    }
     out(`dry run: local feed age ${age.toFixed(1)} h, ${age >= MIN_AGE_HOURS ? 'would act' : 'would skip'}`);
     const trialFile = opts.trial ?? join(root, '_workspace', 'feed-trial', 'aliexpress.json');
     if (!existsSync(trialFile)) {
@@ -262,13 +300,14 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   const dir = join(root, '_workspace', 'auto-refresh');
   mkdirSync(dir, { recursive: true });
   const stateFile = join(dir, 'state.json');
-  const lockFile = join(dir, 'lock');
   const logFile = join(dir, 'auto-refresh.log');
-  const log = (l) => {
+  const log = (line) => {
+    const l = mask(line);
     out(l);
     appendFileSync(logFile, `${new Date(now()).toISOString()} ${l}\n`);
   };
-  if (!takeLock(lockFile)) {
+  const release = await takeLock(root);
+  if (!release) {
     log('auto-refresh: another run holds the lock');
     return 3;
   }
@@ -289,7 +328,8 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     delete childEnv.NODE_ENV;
     const run = (cmd, args, o = {}) => {
       const r = baseRun(cmd, args, { cwd: root, env: { ...childEnv, ...o.env } });
-      appendFileSync(logFile, `$ ${cmd} ${args.join(' ')} -> ${r.code}\n${r.code !== 0 ? `${r.stdout}${r.stderr}`.slice(-4000) : ''}`);
+      // child output is never stored: it can carry credentials
+      appendFileSync(logFile, `${mask(`$ ${cmd} ${args.join(' ')} -> ${r.code}`)}\n`);
       return r;
     };
     const ctx = { root, run, now, log, dir, envFile: opts.envFile, loadHidden, sleep: deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))) };
@@ -313,7 +353,8 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       save({ failures: 0 });
       return 0;
     } catch (e) {
-      const why = e instanceof Stop ? e.message : `error: ${e.message}`;
+      // other error messages can quote child output, so only their type is kept
+      const why = e instanceof Stop ? mask(e.message) : `error: ${e.name}`;
       save({ failures: state.failures + 1, lastError: why });
       log(`auto-refresh: STOPPED - ${why}`);
       return 1;
@@ -325,7 +366,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       }
     }
   } finally {
-    rmSync(lockFile, { force: true });
+    await release();
   }
 }
 

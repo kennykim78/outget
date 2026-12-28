@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { FEED_PATH, feedAgeHours, judge, main } from '../dev/auto-refresh.mjs';
+import { FEED_PATH, feedAgeHours, judge, main, mask, takeLock } from '../dev/auto-refresh.mjs';
 import { rowKey } from '../dev/feed-diff.mjs';
 
 const NOW = Date.parse('2026-12-30T12:00:00+09:00');
@@ -34,6 +35,8 @@ test('gates: emptied slot, slot down over half, total under 70%, missing price',
 test('age is counted from the oldest time in the file', () => {
   assert.equal(feedAgeHours({ generatedAt: NEW, rows: [row('a.jpg', { fetchedAt: '2026-12-28T12:00:00+09:00' })] }, NOW), 48);
 });
+
+const jobs = (build, deploy) => JSON.stringify({ jobs: [{ name: 'require main', conclusion: 'success' }, { name: 'build + push (GHCR)', conclusion: build }, { name: 'deploy (SSH forced command)', conclusion: deploy }] });
 
 /** A temp repo with fake git/npm/node/gh. `over` changes single answers. */
 function world(over = {}) {
@@ -66,7 +69,7 @@ function world(over = {}) {
     if (line.startsWith('git show')) return out(JSON.stringify(feed));
     if (line === 'git status --porcelain') return out(calls.some((c) => c.includes('compliance-scan')) && !committed ? ` M ${FEED_PATH}\n` : '');
     if (line.startsWith('git commit')) committed = true;
-    if (line.startsWith('git diff')) return out(`${FEED_PATH}\n`);
+    if (line.startsWith('git diff')) return out(line.includes(' live ') && !committed ? '' : `${FEED_PATH}\n`);
     if (line.startsWith('git rev-list')) return out('merge base head');
     if (line.includes('gen-product-feed')) put('_workspace/feed-trial/aliexpress.json', { generatedAt: NEW, rows: base });
     if (line.includes('prerender.mjs')) put('client/dist/x/index.feed.html', '');
@@ -74,7 +77,9 @@ function world(over = {}) {
     if (line.startsWith('gh pr merge')) merged = true;
     if (line.startsWith('gh workflow run')) dispatched = true;
     if (line.startsWith('gh run list --workflow ci.yml')) return out(JSON.stringify([{ status: 'completed', conclusion: 'success' }]));
-    if (line.startsWith('gh run list --workflow deploy.yml')) return out(JSON.stringify(dispatched ? [{ databaseId: 2, headSha: 'merge', status: 'completed', conclusion: 'success' }] : []));
+    const done = (databaseId, headSha) => ({ databaseId, headSha, status: 'completed', conclusion: 'success' });
+    if (line.startsWith('gh run list --workflow deploy.yml')) return out(JSON.stringify([...(dispatched ? [done(2, 'merge')] : []), done(1, 'live')]));
+    if (line.startsWith('gh run view')) return out(jobs('success', 'success'));
     return out();
   };
   const deps = { root, run, now: () => NOW, sleep: async () => {}, log: (l) => logs.push(l), loadHidden: async () => () => false };
@@ -86,10 +91,10 @@ test('a clean run goes through PR, CI, merge, main CI, deploy and live check', a
   const w = world();
   assert.equal(await main([], w.deps), 0, w.logs.join('\n'));
   assert.ok(w.has('gh pr merge https://pr/1 --merge --match-head-commit head'));
-  assert.ok(w.has('gh workflow run deploy.yml --ref main'));
+  assert.ok(w.has('gh workflow run deploy.yml --ref main -f action=deploy -f expected_sha=merge'));
+  assert.ok(w.has('git diff --no-renames --name-only live merge'));
   assert.ok(w.has('live-check.mjs --launch --feed=2026-12-30'));
   assert.equal(w.state().failures, 0);
-  assert.equal(existsSync(join(w.root, '_workspace/auto-refresh/lock')), false);
 });
 
 test('a fresh feed does nothing', async () => {
@@ -132,13 +137,74 @@ test('a failed live check is not retried or rolled back, and two failures pause 
   assert.equal(again.state().failures, 0);
 });
 
-test('a live lock blocks the run; --dry-run runs no command', async () => {
+test('deploy.yml fails early when the dispatched commit is not expected_sha', () => {
+  const yml = readFileSync(new URL('../../.github/workflows/deploy.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(yml, /^ {6}expected_sha:$/m);
+  const first = yml.slice(yml.indexOf('\n  require-main:'), yml.indexOf('\n  build-push:'));
+  assert.match(first, /EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/);
+  assert.match(first, /\[ -n "\$EXPECTED_SHA" \] && \[ "\$EXPECTED_SHA" != "\$GITHUB_SHA" \]/);
+});
+
+const liveStops = [
+  ['main holds undeployed code', (l) => l.startsWith('git diff --no-renames --name-only live') && { stdout: 'server/src/app.ts\n' }, /undeployed changes/],
+  ['last server run was a rollback', (l) => l.startsWith('gh run view') && { stdout: jobs('skipped', 'success') }, /deployed commit unknown/],
+  ['last deploy failed', (l) => l.startsWith('gh run view') && { stdout: jobs('success', 'failure') }, /deployed commit unknown/],
+  ['no deploy history', (l) => l.startsWith('gh run list --workflow deploy.yml') && { stdout: '[]' }, /deployed commit unknown/],
+];
+for (const [name, run, why] of liveStops) {
+  test(`stops before generating: ${name}`, async () => {
+    const w = world({ run });
+    assert.equal(await main([], w.deps), 1);
+    assert.match(w.logs.join('\n'), why);
+    assert.equal(w.has('gen-product-feed'), false);
+  });
+}
+
+test('a missing or unreadable time stops the run instead of counting as old', async () => {
+  const good = row('a.jpg');
+  for (const feed of [{ rows: [good] }, { generatedAt: NEW, rows: [{ ...good, fetchedAt: 'soon' }] }, { generatedAt: NEW, rows: [{ ...good, fetchedAt: undefined }] }, { generatedAt: '2026', rows: [good] }]) {
+    assert.throws(() => feedAgeHours(feed, NOW), /timestamp/);
+  }
+  const w = world({ generatedAt: 'broken' });
+  assert.equal(await main([], w.deps), 1);
+  assert.equal(w.has('npm'), false);
+});
+
+test('a held lock blocks the run and --reset; --dry-run runs no command', async () => {
   const w = world();
-  mkdirSync(join(w.root, '_workspace/auto-refresh'), { recursive: true });
-  writeFileSync(join(w.root, '_workspace/auto-refresh/lock'), String(process.pid));
+  const release = await takeLock(w.root);
   assert.equal(await main([], w.deps), 3);
+  assert.equal(await main(['--reset'], w.deps), 3);
   assert.equal(await main(['--dry-run'], w.deps), 0);
   assert.equal(w.calls.length, 0);
+  await release();
+});
+
+test('the lock of a killed process and leftover lock files do not block', async () => {
+  const w = world();
+  const url = new URL('../dev/auto-refresh.mjs', import.meta.url).href;
+  const code = `const m = await import(${JSON.stringify(url)}); await m.takeLock(${JSON.stringify(w.root)}); console.log('held'); setInterval(() => {}, 1000);`;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((r) => child.stdout.once('data', r));
+  assert.equal(await takeLock(w.root), null);
+  const gone = new Promise((r) => child.once('exit', r));
+  child.kill('SIGKILL');
+  await gone;
+  mkdirSync(join(w.root, '_workspace/auto-refresh'), { recursive: true });
+  writeFileSync(join(w.root, '_workspace/auto-refresh/lock'), '');
+  assert.equal(await main(['--reset'], w.deps), 0);
+  assert.equal(await main([], w.deps), 0, w.logs.join('\n'));
+});
+
+test('child output is not logged, and secrets and URLs are masked', async () => {
+  const secret = 'abcd1234abcd1234abcd1234abcd1234';
+  const w = world({ run: (l) => l.includes('gen-product-feed') && { code: 1, stdout: `RAWOUT ${secret}`, stderr: 'https://u:pw@host/x?sign=zz' } });
+  await main([], w.deps);
+  const log = readFileSync(join(w.root, '_workspace/auto-refresh/auto-refresh.log'), 'utf8');
+  assert.doesNotMatch(log, /RAWOUT|abcd1234|u:pw/);
+  assert.match(log, /gen-product-feed\.mjs --live -> 1/);
+  const masked = mask(`at https://u:pw@host/x APP_SECRET=hunter2 ${secret} ghp_abc123`);
+  assert.doesNotMatch(masked, /u:pw|hunter2|abcd1234|ghp_abc/);
 });
 
 test('the seeded approved list is well formed', () => {

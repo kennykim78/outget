@@ -23,6 +23,11 @@ on:
           - deploy
           - rollback
         default: deploy
+      expected_sha:
+        description: 비우면 검사 없음. 값이 있으면 이 커밋(40자)이 아닐 때 시작에서 실패
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -37,6 +42,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
+      - name: Dispatched commit must match expected_sha
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -eu
+          if [ -n "$EXPECTED_SHA" ] && [ "$EXPECTED_SHA" != "$GITHUB_SHA" ]; then
+            echo "main moved: this run is for $GITHUB_SHA, not the expected commit"
+            exit 1
+          fi
+
       - name: Dispatch ref must be main
         env:
           REF: ${{ github.ref }}
