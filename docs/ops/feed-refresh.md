@@ -45,3 +45,14 @@ To keep prices visible, refresh every 3 days. To keep the block, refresh at leas
 ## Turning it off
 
 Remove `WS_PRODUCT_FEED` from the server `server.env` and restart. The feed pages and JSON then return 404 (`deploy.md`).
+
+## Automatic refresh (`scripts/dev/auto-refresh.mjs`)
+
+Runs the steps above unattended, in a clone nobody else works in. Not scheduled by this repository; registering a schedule needs Kenny's approval. `server/.env` stays where it is, or pass `--env-file FILE`.
+
+- Acts only when the feed on `origin/main` is 44 hours old or more.
+- Publishes only rows listed in `scripts/dev/feed-approved.json` (same key and same title). New rows are written to `_workspace/auto-refresh/held-<date>.json`; after an eye check, add their `key` and `title` to the list. Do the same after a manual refresh, or the next automatic run drops the new rows.
+- Stops without deploying on: a failed command or skipped API call, an animal/item slot emptied or down over half, total under 70% of the current file, a row without price, scan FAIL or 0 feed pages, a change beyond the feed JSON, CI not green, `main` moved, or a dirty tree. A failed live check is reported only (no retry, no rollback).
+- Two failed runs in a row pause it until `--reset`. A stop after the merge leaves `main` fresh but the site old: deploy by hand.
+- `--dry-run [--trial FILE]` runs no command and calls no API; it judges an existing trial file.
+- Log, state and lock: `_workspace/auto-refresh/`.
