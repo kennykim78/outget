@@ -111,7 +111,7 @@ describe('data.feed.all — 추천 0 + 전체 ≥1', () => {
     expect(b.feedRail.size).toBe(0);
   });
 
-  it('TYPE·SIT 변형의 data.feed = items·rail 빈 배열 + all, 마크업은 타입 홈은 기본과 같고 그 항목의 L4 는 상품 먼저·접힘 구조', () => {
+  it('TYPE·SIT 변형의 data.feed = items·rail 빈 배열 + all, 마크업은 타입 홈은 격자 자리 한 줄만 다르고 그 항목의 L4 는 상품 먼저·접힘 구조', () => {
     const want = { v: 1, stage: 'full', freshMs: GEN_MS, priceCheckedOn: '2026-11-23', items: [], all: ['wheel'], rail: [] };
     for (const f of ['hamster/golden/index.feed.html', 'hamster/golden/supplies/wheel/index.feed.html', 'supplies/wheel/hamster-golden/index.feed.html']) {
       expect(feedOf(b, f), f).toEqual(want);
@@ -119,7 +119,10 @@ describe('data.feed.all — 추천 0 + 전체 ≥1', () => {
       const base = b.files.get(f.replace('index.feed.html', 'index.html')) as string;
       const variant = (b.files.get(f) as string).replace(WS_DATA_RE, '');
       if (!f.includes('wheel')) {
-        expect(variant, f).toBe(base.replace(WS_DATA_RE, ''));
+        // 타입 홈은 상품 격자 자리(읽는 중 줄) 한 줄만 다르다.
+        const wait = /<p class="ws-t-body ws-muted ws-home-products-wait" role="status">[^<]*<\/p>\n?/;
+        expect(variant, f).toMatch(wait);
+        expect(variant.replace(wait, ''), f).toBe(base.replace(WS_DATA_RE, ''));
         continue;
       }
       // client SupplyLayer(listOn)와 같은 구조 — 설명·검수는 접힘(HTML 에 남는다), 전체 목록 행은 싣지 않는다.

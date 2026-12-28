@@ -1402,6 +1402,13 @@ ul.ws-feed-chips > li {
   min-height: 100vh;
 }
 
+/* JS 가 꺼진 브라우저에는 목록이 오지 않으므로 빈 자리를 두지 않는다. */
+@media (scripting: none) {
+  .ws-home-products-wait {
+    display: none;
+  }
+}
+
 .ws-home-products-more {
   margin-top: var(--ws-space-4);
 }

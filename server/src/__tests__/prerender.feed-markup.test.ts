@@ -305,6 +305,13 @@ describe('380 S3 블록 제목 — 인기순 확인 sort 허용 목록', () => {
 });
 
 describe('N9 홈 B 레일', () => {
+  it('피드 변형: 상품 격자 자리(읽는 중 줄)를 지금 필요한 것 앞에 둔다. 기본 파일에는 없다', () => {
+    const html = on.files.get('hamster/golden/index.feed.html') as string;
+    expect(count(html, 'ws-home-products-wait')).toBe(1);
+    expect(html.indexOf('ws-home-products-wait')).toBeLessThan(html.indexOf('data-ws-section="now"'));
+    expect(on.files.get('hamster/golden/index.html') as string).not.toContain('ws-home-products-wait');
+  });
+
   // 실시드엔 노출 운영자 상품이 없다(cp-001 DRAFT) — 순서 검사는 승격 픽스처(cp-001 VERIFIED)로.
   const withOps = buildSite(promoted(), { ...opts(GEN_MS + H), ...baseOptions(FIXTURE_AS_OF), productFeed: opts(GEN_MS + H).productFeed });
 
