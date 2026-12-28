@@ -11,10 +11,11 @@ export interface PhotoSize {
   spec: Readonly<Record<string, SpecValue>>;
 }
 
-export const FEED_PHOTO_SIZES: ReadonlyMap<string, PhotoSize> = new Map([
+export const FEED_PHOTO_SIZES: ReadonlyMap<string, PhotoSize> = new Map<string, PhotoSize>([
   ['cage|S23292ca0e9374777ab4b333a3848d2e53.jpg', { text: '60*40*40cm', readAt: '2026-12-25', spec: { floorWcm: 60, floorDcm: 40, heightCm: 40 } }],
   // 제목에 인치로만 적힌 크기(17.7×11.8×13.5인치) — 제목 읽기는 cm 만 알아서 여기 적는다.
   ['cage|S698078df66e7460284fc704bb676a5d18.jpg', { text: '17.7x11.8x13.5인치', readAt: '2026-12-25', spec: { floorWcm: 45, floorDcm: 30, heightCm: 34 } }],
+  ['cage|S7c4537b3f61b45b5b9b11c06ce6908940.jpg', { text: '47cm 대형 히어로 케이트', readAt: '2026-12-28', spec: { floorWcm: 47 } }],
 ]);
 
 export function feedPhotoSize(supplyItemId: string, imageUrl: string | null): PhotoSize | null {
