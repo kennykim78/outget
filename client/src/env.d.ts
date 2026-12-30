@@ -8,3 +8,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** GA4 measurement ID from env WS_GA_ID at build (vite define); empty = off. */
+declare const __WS_GA_ID__: string;

@@ -24,7 +24,7 @@ import type { PageFeed } from './pages/feed.js';
 import { jsonForScript } from './html.js';
 import { projectSite, type SiteModel } from './project.js';
 import { planRoutes, type RoutePlan } from './routes.js';
-import { PRIVACY_POLICY, privacyPagePublished, type PrivacyPolicy } from './privacy-content.js';
+import { PRIVACY_POLICY, privacyPagePublished, withGaNotice, type PrivacyPolicy } from './privacy-content.js';
 import { buildRobots } from './robots.js';
 import { buildSitemap, normalizeOrigin } from './sitemap.js';
 import { injectTemplate } from './template.js';
@@ -70,6 +70,8 @@ export interface BuildSiteOptions {
   production?: boolean;
   /** 처리방침 데이터(테스트 주입용 — 기본 privacy-content.ts PRIVACY_POLICY). 294: 운영 빌드에서 자리표시가 남았으면 /privacy 를 내보내지 않는다. */
   privacyPolicy?: PrivacyPolicy;
+  /** GA4 켜짐(cli.ts: WS_GA_ID 형식 일치)이면 처리방침에 방문 통계 문구. 없으면 산출물 불변. */
+  analytics?: boolean;
   /**
    * 362 N6·N7 상품 피드(cli.ts 는 productFeedGate 가 켜졌을 때만 넘긴다). 없으면 피드 산출물 0 — 나머지 파일 바이트 불변.
    *   피드는 ws-data 에 싣지 않는다(C1) — 정적 JSON {slug}/feed/{item}(.noprice).json + feed-manifest.json(feed-out.ts).
@@ -286,7 +288,8 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
   attachProductOffers(seed, model.types, opts.asOf, enabledShops, aliNote);
   model.sets = ss.sets;
   model.lists = ss.lists;
-  const policy = opts.privacyPolicy ?? PRIVACY_POLICY;
+  const basePolicy = opts.privacyPolicy ?? PRIVACY_POLICY;
+  const policy = opts.analytics ? withGaNotice(basePolicy) : basePolicy;
   const privacyPage = privacyPagePublished(opts.production === true, policy);
   // 피드로 채운 세트는 변형 파일에만 쓴다. model.sets 는 기본(피드 없음) 그대로 — 기본 파일·TYPE 변형 바이트 불변.
   const pfIn = opts.productFeed;

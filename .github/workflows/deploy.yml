@@ -135,6 +135,7 @@ jobs:
             VITE_NAVER_MAP_CLIENT_ID=${{ vars.VITE_NAVER_MAP_CLIENT_ID }}
             WS_PRODUCT_FEED=${{ vars.WS_PRODUCT_FEED }}
             WS_AFFILIATE_ORIGINS=${{ vars.WS_AFFILIATE_ORIGINS }}
+            WS_GA_ID=${{ vars.WS_GA_ID }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

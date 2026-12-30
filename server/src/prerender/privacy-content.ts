@@ -98,6 +98,8 @@ export interface PrivacyPolicy {
   readonly sections: readonly PrivacySection[];
 }
 
+const NO_ANALYTICS_LINE = '광고용 쿠키나 외부 분석 도구는 쓰지 않아요.';
+
 export const PRIVACY_POLICY: PrivacyPolicy = {
   version: '1.0',
   effectiveDate: '',
@@ -290,7 +292,7 @@ export const PRIVACY_POLICY: PrivacyPolicy = {
             '브라우저 저장소(ws.로 시작하는 항목): 고른 친구, 케이지 크기, 준비 체크, 남긴 반응, 이용 통계용 무작위 값을 이 기기에 저장해요.',
           ],
         },
-        { p: '광고용 쿠키나 외부 분석 도구는 쓰지 않아요.' },
+        { p: NO_ANALYTICS_LINE },
         { p: '브라우저 설정에서 쿠키와 사이트 데이터를 막거나 지울 수 있어요. 막으면 이메일 연결이 유지되지 않고, 준비 내용이 이 기기에 남지 않을 수 있어요.' },
         { p: '병원 페이지의 지도는 네이버 지도를 불러와요. 이때 브라우저가 네이버 서버에 직접 접속하고, 네이버의 개인정보 처리방침이 적용돼요. 위드스몰은 위치를 저장하지 않아요.' },
       ],
@@ -457,4 +459,62 @@ export function linkMailto(html: string): string {
 export function assertInternalHref(href: string): string {
   if (!/^\/(?![/\\])[^\s"'<>\\]*$/.test(href)) throw new Error(`privacy: 내부 경로가 아닌 링크 ${href}`);
   return href;
+}
+
+/** GA4 켜짐(WS_GA_ID) 빌드의 처리방침. 꺼짐 빌드는 원본 객체 그대로를 쓴다. */
+export function withGaNotice(policy: PrivacyPolicy): PrivacyPolicy {
+  return {
+    ...policy,
+    sections: policy.sections.map((s) => {
+      if (s.id === 'auto-collect') {
+        return {
+          ...s,
+          blocks: s.blocks.flatMap((b): PrivacyBlock[] =>
+            'p' in b && b.p === NO_ANALYTICS_LINE
+              ? [
+                  { p: '광고용 쿠키는 쓰지 않아요. 방문 통계를 보려고 Google LLC의 Google Analytics를 써요.' },
+                  {
+                    ul: [
+                      '수집하는 것: 본 화면의 주소 경로와 이전 페이지 주소(물음표·# 뒤의 값은 빼요), 방문 시각, 브라우저와 기기 정보, 대략적인 지역, 쿠키에 담은 무작위 식별값이에요.',
+                      '쿠키: _ga로 시작하는 쿠키를 만들고, 길게는 2년 동안 남아요.',
+                      '구글 신호 데이터와 광고 맞춤 설정은 꺼 두었어요.',
+                      '막는 방법: 브라우저 설정에서 쿠키를 막거나 지우거나, 구글이 제공하는 Google Analytics 차단 부가 기능을 설치해 주세요. 막아도 사이트는 그대로 쓸 수 있어요.',
+                    ],
+                  },
+                ]
+              : [b],
+          ),
+        };
+      }
+      if (s.id === 'outsourcing') {
+        return {
+          ...s,
+          blocks: s.blocks.map((b): PrivacyBlock =>
+            'table' in b ? { table: { ...b.table, rows: [...b.table.rows, ['Google LLC', '방문 통계(Google Analytics)']] } } : b,
+          ),
+        };
+      }
+      if (s.id === 'overseas') {
+        return {
+          ...s,
+          blocks: [
+            ...s.blocks.map((b): PrivacyBlock => ('p' in b ? { ...b, p: b.p.replace('아래 두 곳으로', '아래 곳들로') } : b)),
+            { p: '방문 통계를 내려고 브라우저가 구글 서버로 정보를 직접 보내요.' },
+            {
+              ul: [
+                '이전 근거: 개인정보 보호법 제28조의8제1항제3호(계약 이행에 필요한 처리위탁, 처리방침 공개)',
+                "이전하는 항목: '자동으로 수집하는 장치'에 적은 Google Analytics 수집 항목",
+                '이전하는 국가: 미국 등 구글 서버가 있는 나라',
+                '이전 시기와 방법: 화면을 볼 때마다 암호화된 통신(HTTPS)으로 보내요.',
+                '이전받는 곳: Google LLC',
+                '이전받는 곳의 이용 목적과 보유 기간: 방문 통계, Google Analytics에 설정한 데이터 보관 기간까지',
+                '거부 방법과 효과: 쿠키를 막거나 차단 부가 기능을 쓰면 돼요. 사이트 이용에는 영향이 없어요.',
+              ],
+            },
+          ],
+        };
+      }
+      return s;
+    }),
+  };
 }

@@ -7,6 +7,7 @@ import { resolveClientDist } from '../config/env.js';
 import { FEED_MANIFEST_FILE, feedStage, feedVariantFile, parseFeedInstant, type FeedStage } from '../engine/feed-types.js';
 import { FEED_IMAGE_HOSTS } from '../engine/providers.js';
 import type { FeedManifest } from '../engine/public.js';
+import { parseGaId } from '../shared/ga.js';
 
 // SPA(클라이언트 빌드) 정적 서빙 — 동일 오리진 단일 컨테이너 배포 전용.
 //   app.ts 에서 NODE_ENV==='production' 일 때만 mountSpa(app) 으로 마운트한다.
@@ -78,9 +79,26 @@ export function spaCsp(feedImgHosts: readonly string[] = []): string {
   return SPA_CSP.replace("img-src 'self' data: blob:", `img-src 'self' data: blob: ${feedImgHosts.map((h) => `https://${h}`).join(' ')}`);
 }
 
+/** GA4 on (env WS_GA_ID): add only the tag script and collect hosts. No 'unsafe-inline'. */
+const GA_CSP_HOSTS: Readonly<Record<string, string>> = {
+  'script-src': 'https://www.googletagmanager.com',
+  'img-src': 'https://*.google-analytics.com',
+  'connect-src': 'https://*.google-analytics.com https://*.analytics.google.com',
+};
+export function gaCsp(csp: string): string {
+  return csp
+    .split('; ')
+    .map((d) => {
+      const extra = GA_CSP_HOSTS[d.split(' ')[0]];
+      return extra ? `${d} ${extra}` : d;
+    })
+    .join('; ');
+}
+
 /** 정규화된 요청 경로 → CSP. 지도 호스트는 /vet 과 그 하위만. */
-export function cspForPath(p: string, feedImgHosts: readonly string[] = []): string {
-  return p === '/vet' || p.startsWith('/vet/') ? VET_CSP : feedImgHosts.length === 0 ? SPA_CSP : spaCsp(feedImgHosts);
+export function cspForPath(p: string, feedImgHosts: readonly string[] = [], ga = false): string {
+  const csp = p === '/vet' || p.startsWith('/vet/') ? VET_CSP : feedImgHosts.length === 0 ? SPA_CSP : spaCsp(feedImgHosts);
+  return ga ? gaCsp(csp) : csp;
 }
 
 // ── 362 N11: 피드 변형 선택(353 §6-3) — 요청 시각 기준 파일 선택만(외부 호출 0) ───────────────
@@ -373,8 +391,9 @@ export function mountSpa(app: Express, opts: MountSpaOptions = {}): void {
   // 408-A: 런타임도 명시적으로 켜야 한다. 꺼짐은 manifest 없음과 같게 처리한다.
   const feedMan = (env.WS_PRODUCT_FEED ?? '').trim() === 'public' ? loadFeedManifest(clientDist) : null;
   const feedImgHosts = feedMan !== null && feedMan !== 'bad' ? configuredFeedImgHosts : [];
-  const SPA_CSP_HERE = spaCsp(feedImgHosts);
-  const cspFor = (p: string): string => cspForPath(p, feedImgHosts);
+  const gaOn = parseGaId(env.WS_GA_ID) !== null;
+  const SPA_CSP_HERE = gaOn ? gaCsp(spaCsp(feedImgHosts)) : spaCsp(feedImgHosts);
+  const cspFor = (p: string): string => cspForPath(p, feedImgHosts, gaOn);
   const nowMs = opts.nowMs ?? Date.now;
   const stageNow = (): FeedStage => (feedMan === null || feedMan === 'bad' ? 'nofeed' : feedStage(nowMs(), feedMan.generatedAt));
 

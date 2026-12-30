@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isPhotoUsable, type PhotoRec } from '../engine/index.js';
 import { formatIssue, isIsoDate } from '../seed/common.js';
 import { asSeedBundle, readSeedDirRaw } from '../seed/read.js';
+import { parseGaId } from '../shared/ga.js';
 import { affiliateGate, affiliateMapWarnings, parseAffiliateMapText, toAffiliateLinkMap, type AffiliateLinkMap, type AffiliateMapFile } from './affiliate.js';
 import { validateSeed } from '../seed/validate.js';
 import { seedDigest } from './digest.js';
@@ -385,7 +386,7 @@ export async function runPrerenderCli(argv: readonly string[], io: PrerenderIo):
   try {
     // G-4: 지도 키는 존재 여부만 넘긴다(값은 프리렌더 산출물에 들어가지 않는다).
     const vetMap = (io.env.VITE_NAVER_MAP_CLIENT_ID ?? '').trim() !== '';
-    b = buildSite(asSeedBundle(raw), { template, origin, indexable, seedDigest: seedDigest(args.seedDir), asOf, mascots, vetMap, production, affiliate, productFeed, ...(fixtureGate.on ? { demoFixture: true } : {}), setPicks: setPicksOf(setPicks), enabledOfferShops: offerShops });
+    b = buildSite(asSeedBundle(raw), { template, origin, indexable, seedDigest: seedDigest(args.seedDir), asOf, mascots, vetMap, production, affiliate, productFeed, ...(fixtureGate.on ? { demoFixture: true } : {}), setPicks: setPicksOf(setPicks), enabledOfferShops: offerShops, analytics: parseGaId(io.env.WS_GA_ID) !== null });
   } catch (e) {
     io.stderr(`prerender: ${(e as Error).message}`);
     return 1;
