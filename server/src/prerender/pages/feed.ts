@@ -14,6 +14,8 @@ export interface PageFeed {
   blocks: ReadonlyMap<string, PublicFeedBlock>;
   /** 이 페이지 ws-data data.feed 그대로 — 단계·확인일·홈 레일 카드(1.5KB 예산으로 덜어 낸 뒤)는 여기서만 읽는다(마크업 = 하이드레이션 데이터). */
   data: WsFeedData;
+  /** 세트 상세 변형만: 상품 목록이 있는 품목 — 빈자리의 「찾기」를 준비물 화면으로 잇는다. */
+  listed?: ReadonlySet<string>;
 }
 
 /** 쿠팡 파트너스 활동 링크 rel(검색 제휴 링크와 같은 토큰 — sponsored 포함). */

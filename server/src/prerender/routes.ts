@@ -55,6 +55,8 @@ export function fileOf(path: string): string {
 export interface PlanRoutesOptions {
   /** 294: false 면 /privacy 라우트를 만들지 않는다(운영 빌드 ∧ 처리방침 자리표시 남음 — privacy-content.ts privacyPagePublished). 기본 true. */
   privacyPage?: boolean;
+  /** 구매 목록 라우트를 만들 세트 id 추가분(피드로 채워 살 수 있게 된 세트, site.ts). 기본 파일은 빈 상태, 상품은 피드 변형에만. */
+  buyableSets?: ReadonlySet<string>;
 }
 
 export function planRoutes(m: SiteModel, opts: PlanRoutesOptions = {}): RoutePlan[] {
@@ -87,11 +89,11 @@ export function planRoutes(m: SiteModel, opts: PlanRoutesOptions = {}): RoutePla
     // 301: 노출 팁 ≥ 1 일 때만(0건 = 라우트·링크·sitemap 0). 색인 포함 — lastmod 는 타입 것(팁은 검수일이 없다).
     if (t.tips.length > 0) add({ path: `${base}/tips`, kind: 'TIPS', indexable: true, lastmod: t.lastmod, typeId, layer: null });
     // S7(05 §4.2·4.3·§7): 세트 상세 = 노출 구성안 중 SET_TIERS(sets.ts — resolveSetPicks 가 null 이 아닌 것). 색인 포함.
-    //   구매 목록 = set-picks 행이 있는 세트만(서명 전 0), noindex·sitemap 제외(개인 진행 화면).
+    //   구매 목록 = set-picks 행이 있거나 피드로 살 수 있는 세트만(피드 꺼짐 ∧ 서명 전 = 0), noindex·sitemap 제외(개인 진행 화면).
     for (const s of m.sets?.get(typeId) ?? []) {
       const bundleId = segment(s.bundle.id, 'SetupBundle');
       add({ path: `${base}/setup/${bundleId}`, kind: 'SET_DETAIL', indexable: true, lastmod: t.lastmod, typeId, bundleId, layer: null });
-      if (s.hasPicks) add({ path: `${base}/setup/${bundleId}/buy`, kind: 'SET_BUY', indexable: false, lastmod: null, typeId, bundleId, layer: null });
+      if (s.buyable || opts.buyableSets?.has(`${typeId}|${s.bundle.id}`)) add({ path: `${base}/setup/${bundleId}/buy`, kind: 'SET_BUY', indexable: false, lastmod: null, typeId, bundleId, layer: null });
     }
     for (const r of t.requirements) {
       const itemId = segment(r.item.id, 'SupplyItem');

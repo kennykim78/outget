@@ -387,7 +387,7 @@ describe('resolveSetPicks — FEED(불변식 3·5)', () => {
     pick(item, { kind: 'FEED', provider: r.provider, productId: feedRowPickKey(r.url)! }, over);
 
   it('규격 통과 행 → LISTED_PASS·제휴 링크, K9: 가격 칸 없음(price null)·합계 없음', () => {
-    const v = resolveSetPicks(cat, input({ feed, picks: [fpick('wheel', ok, { qty: 2 }), fpick('bedding', bed)] }))!;
+    const v = resolveSetPicks(cat, input({ feed: { ...feed, rows: [ok, below, mesh, bed] }, picks: [fpick('wheel', ok, { qty: 2 }), fpick('bedding', bed)] }))!;
     const w = itemOf(v, 'wheel').picked!;
     expect(w).toMatchObject({ source: 'FEED', provider: 'COUPANG', badge: 'LISTED_PASS', verdict: 'OK', fixture: false, productId: null });
     expect(w.link).toEqual({ shop: 'COUPANG', url: ok.url, affiliate: true });
@@ -399,35 +399,52 @@ describe('resolveSetPicks — FEED(불변식 3·5)', () => {
     expect(v.totals.openOrder).toEqual(['wheel', 'bedding']);
     expect(v.feedFreshMs).toBe(Date.UTC(2026, 11, 8, 13, 0, 0)); // feedFreshAt = 가장 이른 fetchedAt
   });
-  it('최소 규격 미달·표면 미달 행을 고르면 빈자리(selectFeedRows 가 버림)', () => {
+  it('최소 규격 미달·표면 미달 행은 고르거나 자동으로도 안 들어간다 — 통과 행이 있으면 그 행(수량 1·이유 없음)', () => {
     for (const r of [below, mesh]) {
-      const v = resolveSetPicks(cat, input({ feed, picks: [fpick('wheel', r)] }))!;
-      expect(itemOf(v, 'wheel').picked, r.title).toBeNull();
+      const only = itemOf(resolveSetPicks(cat, input({ feed: { ...feed, rows: [below, mesh] }, picks: [fpick('wheel', r)] }))!, 'wheel');
+      expect(only.picked, r.title).toBeNull();
+      expect(only.candidates.every((c) => c.source === 'CURATED'), r.title).toBe(true);
+      const auto = itemOf(resolveSetPicks(cat, input({ feed, picks: [fpick('wheel', r, { qty: 3 })] }))!, 'wheel');
+      expect(auto, r.title).toMatchObject({ picked: { title: ok.title, badge: 'LISTED_PASS' }, qty: 1, reason: null });
     }
   });
-  it('규칙 0 품목(은신처, CHECK_NEEDED △) → 빈자리 · 후보에도 피드 0', () => {
-    const v = resolveSetPicks(cat, input({ feed, picks: [fpick('hideout', hide)] }))!;
-    expect(itemOf(v, 'hideout').picked).toBeNull();
-    expect(itemOf(v, 'hideout').candidates.every((c) => c.source === 'CURATED')).toBe(true);
+  it('D2(Kenny 12/30): 규칙 0 품목(은신처) → △ 규격 확인 필요 대표 1 + 후보 3, 판정·규격 값·가격 0', () => {
+    const more = [2, 3, 4, 5].map((n) => row('hideout', `햄스터 나무 은신처 ${n}호`));
+    const it0 = itemOf(resolveSetPicks(cat, input({ feed: { ...feed, rows: [hide, ...more] }, products: [] }))!, 'hideout');
+    expect(it0.picked).toMatchObject({ source: 'FEED', badge: 'CHECK_NEEDED', verdict: null, specValues: {}, price: null, title: hide.title });
+    expect(it0.candidates.map((c) => [c.badge, c.title])).toEqual(more.slice(0, 3).map((x) => ['CHECK_NEEDED', x.title]));
+    expect(it0).toMatchObject({ qty: 1, reason: null, candidateTotal: 4, candidateFeedCount: 4 });
+  });
+  it('D1(Kenny 12/30): 링크 있는 운영자 상품이 있으면 자동으로 채우지 않고, 링크가 없으면 피드가 대표·후보 앞', () => {
+    const ok2 = row('wheel', '햄스터 쳇바퀴 24cm 통면');
+    const rows = [ok, ok2];
+    const bare = itemOf(resolveSetPicks(cat, input({ feed: { ...feed, rows } }))!, 'wheel');
+    expect(bare.picked).toMatchObject({ source: 'FEED', title: ok.title });
+    expect(bare.candidates.map((c) => c.source)).toEqual(['FEED', 'CURATED', 'CURATED']);
+    const wheelId = bare.candidates[1]!.productId;
+    const linked = products((x) => {
+      x.find((p) => p.id === wheelId)!.offers = [{ shop: 'NAVER', url: 'https://smartstore.naver.com/s/products/1', priceKrw: null, priceCheckedAt: null }];
+    });
+    expect(itemOf(resolveSetPicks(cat, input({ feed: { ...feed, rows }, products: linked }))!, 'wheel').picked).toBeNull();
   });
   it('FOOD 품목 피드 행 → 빈자리', () => {
     const food = row('food', '햄스터 사료 펠렛 500g');
     const v = resolveSetPicks(cat, input({ feed: { ...feed, rows: [...feed.rows, food] }, picks: [fpick('food', food)] }))!;
     expect(itemOf(v, 'food').picked).toBeNull();
   });
-  it('피드 꺼짐(null) · 공급자 불일치 · 키 불일치 → 빈자리', () => {
+  it('피드 꺼짐(null) → 빈자리 · 공급자/키 불일치 픽 → 픽은 버리고 첫 통과 행(수량 1·이유 없음)', () => {
+    expect(itemOf(resolveSetPicks(cat, input({ feed: null, picks: [fpick('wheel', ok)] }))!, 'wheel').picked).toBeNull();
     const cases: Array<[ResolveSetPicksInput['feed'], SetPickRec]> = [
-      [null, fpick('wheel', ok)],
       [feed, pick('wheel', { kind: 'FEED', provider: 'ALIEXPRESS', productId: feedRowPickKey(ok.url)! })],
       [feed, pick('wheel', { kind: 'FEED', provider: 'COUPANG', productId: 'Nope999' })],
     ];
     for (const [f, p] of cases) {
       const v = resolveSetPicks(cat, input({ feed: f, picks: [p] }))!;
-      expect(itemOf(v, 'wheel').picked).toBeNull();
+      expect(itemOf(v, 'wheel')).toMatchObject({ picked: { title: ok.title }, qty: 1, reason: null });
     }
   });
   it('72h 넘은 피드(빌드 시점) → 가격 null·가격 확인 필요', () => {
-    const v = resolveSetPicks(cat, input({ feed, buildAtMs: GEN_MS + 80 * H, picks: [fpick('wheel', ok)] }))!;
+    const v = resolveSetPicks(cat, input({ feed: { ...feed, rows: [ok] }, buildAtMs: GEN_MS + 80 * H, picks: [fpick('wheel', ok)] }))!;
     expect(itemOf(v, 'wheel').picked!.price).toBeNull();
     expect(v.totals).toMatchObject({ sumKrw: null, unknownCount: 1 });
   });
@@ -555,10 +572,10 @@ describe('resolveSetPicks — 「미확인」 빈자리 채움(불변식 3 개�
     expect(it0).toMatchObject({ qty: 1, reason: null, candidateFeedCount: 0 });
   });
 
-  it('통과 행이 있으면 채우지 않고, 걸리는 행만 있으면 빈자리, 운영자 상품이 있으면 채우지 않는다', () => {
-    expect(view([unknown, pass]).picked).toBeNull();
+  it('통과 행이 있으면 통과 행이 대표, 걸리는 행만 있으면 빈자리, 링크 없는 운영자 상품만 있으면 채운다', () => {
+    expect(view([unknown, pass]).picked).toMatchObject({ badge: 'LISTED_PASS', title: pass.title });
     expect(view([bad]).picked).toBeNull();
-    expect(view([unknown], { products: products() }).picked).toBeNull();
+    expect(view([unknown], { products: products() }).picked).toMatchObject({ badge: 'LISTED_UNKNOWN', title: unknown.title });
   });
 
   it('판매·인기순 배치(Kenny 12/15): 미확인 행이 여럿이면 대표 1 + 후보 3 = 4개, 순서는 행 순서(rank) 그대로, 대표는 후보에 안 겹친다', () => {
@@ -574,6 +591,6 @@ describe('resolveSetPicks — 「미확인」 빈자리 채움(불변식 3 개�
   it('미확인 행을 고른 픽은 통과 행이 없을 때만 살아난다', () => {
     const picks = [pick('wheel', { kind: 'FEED', provider: 'COUPANG', productId: feedRowPickKey(unknown.url)! }, { qty: 2 })];
     expect(view([unknown], { picks, products: products() })).toMatchObject({ qty: 2, picked: { badge: 'LISTED_UNKNOWN' } });
-    expect(view([unknown, pass], { picks }).picked).toBeNull();
+    expect(view([unknown, pass], { picks })).toMatchObject({ qty: 1, reason: null, picked: { badge: 'LISTED_PASS' } });
   });
 });

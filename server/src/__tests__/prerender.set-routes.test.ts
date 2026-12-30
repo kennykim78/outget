@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CuratedProductRec, SeedBundle, SetPickRec } from '../engine/index.js';
-import { naverMapSearchUrl } from '../engine/index.js';
+import { buildSearchKeyword, createCatalog, naverMapSearchUrl, resolveRequirement } from '../engine/index.js';
+import type { FeedRowIn } from '../engine/feed-types.js';
 import { buildSite, type SiteBuild } from '../prerender/site.js';
 import { COPY } from '../prerender/copy.js';
 import { renderSetBuy, renderSetDetail } from '../prerender/pages/set.js';
@@ -343,5 +344,79 @@ describe('C10-AFF-OUT 회귀 — 제휴 맵을 메모리로 적용해도 세트 
       empties += (html.match(/ws-set-row--empty/g) ?? []).length;
     }
     expect(empties).toBeGreaterThan(0);
+  });
+});
+
+describe('피드 켠 세트 변형(Kenny 12/30 D1·D2)', () => {
+  const GEN = '2026-12-09T09:00:00+09:00';
+  const seed = realSeed();
+  const cat = createCatalog(seed);
+  const at = seed.animalTypes.find((x) => x.id === DW)!;
+  let seq = 0;
+  const row = (item: string, title: string): FeedRowIn => ({
+    provider: 'ALIEXPRESS',
+    animalTypeId: DW,
+    supplyItemId: item,
+    keyword: buildSearchKeyword(at, resolveRequirement(cat, DW, item)!),
+    rank: ++seq,
+    title,
+    url: `https://s.click.aliexpress.com/e/_Set${seq}x`,
+    imageUrl: 'https://ae-pic-a1.aliexpress-media.com/image1/x.jpg',
+    price: { amount: 12900, currency: 'KRW' },
+    fetchedAt: GEN,
+  });
+  const rows = [
+    row('wheel', '햄스터 쳇바퀴 26cm 통면 스탠드'),
+    row('wheel', '햄스터 쳇바퀴 10cm 통면'),
+    ...[1, 2, 3, 4, 5].map((n) => row('hideout', `햄스터 나무 은신처 ${n}호`)),
+    row('food', '햄스터 사료 1kg'),
+  ];
+  const b = buildSite(seed, {
+    template: TEMPLATE,
+    origin: 'http://localhost:3001',
+    seedDigest: 'a'.repeat(64),
+    asOf: AS_OF,
+    productFeed: { rows, generatedAt: GEN, buildAtMs: Date.parse(GEN) + 3_600_000, isTitleBanned: (t) => lintText(t).length > 0 },
+  });
+  const dir = 'hamster/dwarf/setup/sb-dwarf-balanced';
+  const detail = b.files.get(`${dir}/index.feed.html`) ?? '';
+  const li = (html: string, id: string): string =>
+    mainOf(html)
+      .split(/(?=<li class="ws-set-row )/)
+      .find((x) => x.includes(`data-ws-set-item="${id}"`)) ?? '';
+
+  it('규칙 0 품목: 대표 1 + 후보 3 모두 △ 규격 확인 필요, 펼친 목록(접힘 안 제휴 링크 0)', () => {
+    const h = li(detail, 'hideout');
+    expect(h).toContain('ws-set-row--picked');
+    expect(h.split('ws-feed-badge--check')).toHaveLength(5);
+    expect(h.split('ws-set-go')).toHaveLength(5);
+    expect(h).toContain('<div class="ws-set-cands"');
+    expect(h).not.toContain('<details class="ws-set-cands"');
+  });
+  it('펼친 후보의 「전체 보기」는 몰 상품이 보이는 준비물 화면으로 잇는다', () => {
+    expect(li(detail, 'hideout')).toContain('href="/hamster/dwarf/supplies/hideout"');
+    expect(li(detail, 'hideout')).not.toContain('/hamster/dwarf/list/hideout');
+  });
+  it('미달 행·사료 행은 없고, 몰 이미지도 없다', () => {
+    expect(li(detail, 'wheel')).toContain('26cm');
+    expect(mainOf(detail)).not.toContain('10cm 통면');
+    expect(li(detail, 'food')).toContain('ws-set-row--empty');
+    expect(mainOf(detail)).not.toContain('햄스터 사료 1kg');
+    expect(mainOf(detail)).not.toContain('ae-pic-a1.aliexpress-media.com');
+  });
+  it('목록이 있는 빈 품목만 준비물 화면으로 잇는다', () => {
+    expect(li(detail, 'food')).toContain('/hamster/dwarf/list/food');
+  });
+  it('기본 HTML 은 피드 0 · 구매 목록 변형에 △ 행이 있고 noindex', () => {
+    expect(b.files.get(`${dir}/index.html`)).not.toContain('s.click.aliexpress.com');
+    const buy = b.routes.filter((r) => r.kind === 'SET_BUY');
+    expect(buy.some((r) => r.bundleId === 'sb-dwarf-balanced' && !r.indexable)).toBe(true);
+    const html = b.files.get(`${dir}/buy/index.feed.html`) ?? '';
+    expect(html).toContain('ws-set-go');
+    expect(html).toContain('은신처');
+    expect(mainOf(html)).not.toContain('10cm 통면');
+  });
+  it('화면 문구 금지어 0', () => {
+    expect(lintText(visible(mainOf(detail)))).toEqual([]);
   });
 });

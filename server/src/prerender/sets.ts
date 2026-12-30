@@ -14,13 +14,25 @@ import {
   type SetPickRec,
   type SetProductView,
 } from '../engine/index.js';
+import type { FeedRowIn } from '../engine/feed-types.js';
 import type { SiteModel } from './project.js';
 
 export interface SetModel {
   bundle: PublicBundle;
   view: ResolvedSetView;
-  /** set-picks.json 에 이 세트 행이 하나라도 있으면 true(05 §7: 서명 전 = 구매 목록 라우트 0, set.unsigned 문장). */
+  /** set-picks.json 에 이 세트 행이 하나라도 있으면 true(05 §7). */
   hasPicks: boolean;
+  /** 구매 목록 라우트·버튼 조건: 픽이 있거나(hasPicks), 피드로 채운 자리에 살 수 있는 링크가 하나라도 있음. */
+  buyable: boolean;
+}
+
+/** 피드 변형용 입력(site.ts). 기본 HTML 은 넘기지 않는다. */
+export interface SetsFeedInput {
+  rows: readonly FeedRowIn[];
+  generatedAt: string | null;
+  buildAtMs: number;
+  isTitleBanned: (title: string) => boolean;
+  fixture: boolean;
 }
 
 export interface SiteSets {
@@ -60,7 +72,7 @@ export function attachProductOffers(seed: SeedBundle, types: SiteModel['types'],
  * 타입마다 SET_TIERS 순(추천 → 가성비, D-S3) 노출 구성안의 상세 모델 + 요구사항마다 공용 리스트 CURATED 행.
  *   picks 는 validate(SP00~SP08) 통과분(cli.ts setPicksOf). 엔진이 형식·AI_DRAFT·중복을 다시 본다(fail-closed).
  */
-export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'>, asOf: string, picks: readonly SetPickRec[], enabledOfferShops: readonly string[] = []): SiteSets {
+export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'>, asOf: string, picks: readonly SetPickRec[], enabledOfferShops: readonly string[] = [], feedIn: SetsFeedInput | null = null): SiteSets {
   const sets = new Map<string, SetModel[]>();
   const lists = new Map<string, SetProductView[]>();
   const recOf = new Map<string, CuratedProductRec>(seed.curatedProducts.map((p) => [p.id, p]));
@@ -75,13 +87,15 @@ export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'
           animalTypeId: t.id,
           picks,
           products: seed.curatedProducts,
-          feed: null,
+          feed: feedIn ? { rows: feedIn.rows, generatedAt: feedIn.generatedAt, fixture: feedIn.fixture } : null,
           asOf,
-          buildAtMs: 0, // feed null — 피드 판정을 부르지 않는다
-          isTitleBanned: () => true,
+          buildAtMs: feedIn ? feedIn.buildAtMs : 0, // feed null — 피드 판정을 부르지 않는다
+          isTitleBanned: feedIn ? feedIn.isTitleBanned : () => true,
           enabledOfferShops,
         });
-        if (view) out.push({ bundle: b, view, hasPicks: picks.some((p) => p !== null && typeof p === 'object' && p.bundleId === b.id) });
+        if (!view) continue;
+        const hasPicks = picks.some((p) => p !== null && typeof p === 'object' && p.bundleId === b.id);
+        out.push({ bundle: b, view, hasPicks, buyable: hasPicks || (feedIn !== null && view.totals.openOrder.length > 0) });
       }
     }
     if (out.length > 0) sets.set(t.id, out);

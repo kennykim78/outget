@@ -4,7 +4,7 @@
 //   구매 목록은 판매처 묶음 + 「다음 상품 열기 1/N」 한 개씩(타이머 0 — 동작은 클라 S9, 여기서는 data-* 훅만).
 //   결제·장바구니·담기 0(불변식 4). 위치 0(불변식 8): 주변 찾기는 지역 없는 네이버 지도 검색 링크만.
 //   ws-data 키는 6개 고정(C3-OUT-ID) — 세트 모델은 ws-data 에 싣지 않고 마크업 data-* 로만 둔다.
-import { ALI_AFFILIATE_GATE, buildSearchLinks, feedCheckedParts, feedPriceText, figureValueText, minSpecFigure, specLine, type ResolvedSetView, type SetItemView, type SetProductView } from '../../engine/index.js';
+import { ALI_AFFILIATE_GATE, buildSearchLinks, feedCheckedParts, feedPriceText, figureValueText, minSpecFigure, specLine, type ResolvedSetView, type SetItemView, type SetProductView, type WsPageData } from '../../engine/index.js';
 import { COPY, feedCheckedText, formatCopy } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
 import type { RequirementModel, SiteModel, TypeModel } from '../project.js';
@@ -57,9 +57,7 @@ function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where
   const pub = p.productId ? t.products.find((x) => x.id === p.productId) : undefined;
   const img =
     p.source === 'FEED'
-      ? p.imageUrl
-        ? `<img class="ws-set-thumb" src="${a(p.imageUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
-        : photoTile(r.pub.photo, 'ws-set-photo')
+      ? photoTile(r.pub.photo, 'ws-set-photo') // 몰 이미지 핫링크는 피드 블록(L4·홈) 안에만 — 세트 화면은 품목 사진
       : pub?.imageAsset
         ? `<img class="ws-set-thumb" src="${a(pub.imageAsset)}" alt="${a(p.title)}" loading="lazy" decoding="async" width="160" height="160">`
         : imageTile(r.item.glyph);
@@ -74,7 +72,7 @@ function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where
     specText ? `<p class="ws-t-meta ws-spec">${h(specText)}</p>` : '',
     p.badge === 'LISTED_UNKNOWN'
       ? `<div class="ws-set-badge">${unknownBadge().join('')}</div>`
-      : `<p class="ws-set-badge">${p.badge === 'MEETS_MIN' ? meetsBadge() : feedBadge('LISTED_PASS')}</p>`,
+      : `<p class="ws-set-badge">${p.badge === 'MEETS_MIN' ? meetsBadge() : feedBadge(p.badge)}</p>`,
     priceLine(p, listPage),
     goLink(p, where, aliNote, p.productId ?? ''),
   ]
@@ -109,29 +107,34 @@ function feedFreshAttr(v: ResolvedSetView): Record<string, string> {
   return v.feedFreshMs !== null ? { 'data-ws-feed-fresh': String(v.feedFreshMs) } : {};
 }
 
-function setRow(t: TypeModel, it: SetItemView, aliNote: string | undefined): string {
+function setRow(t: TypeModel, it: SetItemView, aliNote: string | undefined, listed: ReadonlySet<string> | undefined): string {
   const r = reqOf(t, it.supplyItemId);
   const head = `<h2 class="ws-set-row-item"><span class="ws-set-glyph" aria-hidden="true">${h(it.glyph)}</span>${h(it.itemName)}${it.qty > 1 ? ` × ${it.qty}` : ''}</h2>`;
   const listHref = hrefOf(`${base(t)}/list/${it.supplyItemId}`);
+  // 피드 변형: 상품 목록이 있는 품목은 그 목록이 있는 준비물 화면으로 보낸다.
+  const findHref = listed?.has(it.supplyItemId) ? hrefOf(`${base(t)}/supplies/${it.supplyItemId}`) : listHref;
   if (!it.picked) {
     // 빈자리 = 한 줄(품목 · 찾기). 검색어·몰 검색 링크는 리스트 화면(/list/{item})에 있다. 묶음 접힘은 renderSetDetail.
     return [
       `<li class="ws-set-row ws-set-row--empty" ${rowAttrs(it, null)}>`,
       head,
-      `<p class="ws-set-all"><a href="${a(listHref)}" aria-label="${a(`${it.itemName} ${COPY.set.findItem}`)}">${h(COPY.set.findItem)} ›</a></p>`,
+      `<p class="ws-set-all"><a href="${a(findHref)}" aria-label="${a(`${it.itemName} ${COPY.set.findItem}`)}">${h(COPY.set.findItem)} ›</a></p>`,
       '</li>',
     ].join('\n');
   }
+  // 제휴 링크는 접힘 안에 두지 않는다(compliance: 숨김·접힘 요소 안 FAIL) — 피드 후보가 보이는 자리는 펼친 목록.
+  const open = it.candidates.some((c) => c.source === 'FEED');
+  const candHead = h(formatCopy(COPY.set.candidates, { n: it.candidateTotal }));
   const cands =
     it.candidateTotal > 0
       ? [
-          `<details class="ws-set-cands"${candAttrs(it)}>`,
-          `<summary>${h(formatCopy(COPY.set.candidates, { n: it.candidateTotal }))}</summary>`,
+          `<${open ? 'div' : 'details'} class="ws-set-cands"${candAttrs(it)}>`,
+          open ? `<p class="ws-t-label ws-set-cands-head">${candHead}</p>` : `<summary>${candHead}</summary>`,
           `<ul class="ws-set-cand-list">${it.candidates
             .map((c) => `<li class="ws-set-cand" data-ws-source="${c.source}">${productBody(t, r, c, `${t.id}/${it.supplyItemId} 후보`, aliNote)}</li>`)
             .join('')}</ul>`,
-          `<p class="ws-set-all"><a href="${a(listHref)}">${h(formatCopy(COPY.set.candidatesAll, { item: it.itemName }))}</a></p>`,
-          '</details>',
+          `<p class="ws-set-all"><a href="${a(open ? findHref : listHref)}">${h(formatCopy(COPY.set.candidatesAll, { item: it.itemName }))}</a></p>`,
+          open ? '</div>' : '</details>',
         ].join('\n')
       : '';
   return [
@@ -207,7 +210,8 @@ function nearbyFind(): string {
 
 /** 하단 공통(헤더·푸터·ws-data) — 세트·리스트는 타입 ws-data(상품 0, /setup 과 같은 규칙). */
 function typePage(m: SiteModel, ctx: PageContext, t: TypeModel, o: { title: string; description: string; crumbName: string; main: string[]; aff: { coupang: boolean; ali: boolean } }): RenderedPage {
-  const data = { ...typeData(m, t), products: [] };
+  const data: WsPageData['data'] = { ...typeData(m, t), products: [] };
+  if (ctx.feed) data.feed = ctx.feed.data;
   return {
     head: renderHead(ctx, { title: o.title, description: o.description, crumbs: [...crumbsOf(t), { name: o.crumbName, path: ctx.route.path }] }),
     body: [renderHeader(t.pub, navCurrent(ctx.route), data), ...o.main, renderFooter(o.aff.coupang, ctx.privacyPage !== false, o.aff.ali)].join('\n'),
@@ -221,11 +225,12 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
   const s = setOf(m, ctx, t);
   const b = s.bundle;
   const v = s.view;
-  const aff = feedAffiliates(v.items.flatMap((it) => [it.picked, ...it.candidates]));
+  const shown = v.items.flatMap((it) => (it.picked ? [it.picked, ...it.candidates] : [])); // 빈자리 행은 후보를 그리지 않는다 — 실제 렌더되는 행만
+  const aff = feedAffiliates(shown);
   const buyHref = hrefOf(`${base(t)}/setup/${b.id}/buy`);
   // 담긴 품목 먼저, 빈 품목은 한 접힘(네이티브 details — 내용은 HTML 에 남는다).
   const rows = (items: readonly SetItemView[]): string =>
-    items.length ? `<ol class="ws-set-items">\n${items.map((it) => setRow(t, it, m.shopNotes?.[ALI_AFFILIATE_GATE])).join('\n')}\n</ol>` : '';
+    items.length ? `<ol class="ws-set-items">\n${items.map((it) => setRow(t, it, m.shopNotes?.[ALI_AFFILIATE_GATE], ctx.feed?.listed)).join('\n')}\n</ol>` : '';
   const empties = v.items.filter((it) => !it.picked);
   const main = [
     mainOpen(ctx, t.id, { 'data-ws-set': b.id, 'data-ws-tier': b.tier, ...feedFreshAttr(v) }, 'ws-set-page'),
@@ -233,17 +238,17 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
     `<p class="ws-set-purpose">${h(b.purpose)}</p>`,
     ...(generalInfoNote(t) ? [generalInfoNote(t)] : []),
     v.totals.hasFixture ? `<p class="ws-set-fixture-banner" role="note">${h(COPY.set.fixtureBanner)}</p>` : '',
-    s.hasPicks ? '' : `<p class="ws-set-unsigned">${h(COPY.set.unsigned)}</p>`,
+    s.hasPicks || v.totals.filled > 0 ? '' : `<p class="ws-set-unsigned">${h(COPY.set.unsigned)}</p>`,
     !s.hasPicks && b.estimatedRangeText
       ? `<p class="ws-set-range"><span class="ws-t-label">${h(COPY.setup.rangeTitle)}</span> ${h(b.estimatedRangeText)}</p><p class="ws-range-note">${h(COPY.setup.priceNote)}</p>`
       : '',
     totalsBlock(v, true),
-    ...headNotes(m, aff, v.items.flatMap((it) => (it.picked ? [it.picked, ...it.candidates] : []))), // 빈자리 행은 후보를 그리지 않는다 — 실제 렌더되는 행만
+    ...headNotes(m, aff, shown),
     rows(v.items.filter((it) => it.picked)),
     empties.length
       ? `<details class="ws-fold ws-set-empties">\n<summary class="ws-t-body">${h(formatCopy(COPY.homeB.emptyItems, { n: empties.length }))}</summary>\n${rows(empties)}\n</details>`
       : '',
-    s.hasPicks ? `<p class="ws-set-cta"><a class="ws-btn ws-btn--fill" href="${a(buyHref)}" data-ws-set-buy>${h(COPY.set.toBuy)}</a></p>` : '',
+    s.buyable ? `<p class="ws-set-cta"><a class="ws-btn ws-btn--fill" href="${a(buyHref)}" data-ws-set-buy>${h(COPY.set.toBuy)}</a></p>` : '',
     b.note ? `<details class="ws-fold">\n<summary class="ws-t-label">${h(COPY.product.foldDetail)}</summary>\n<p class="ws-bundle-note">${h(b.note)}</p>\n</details>` : '',
     // S14(05 §4.2 · §3.7): 참고 글 목록 = 이 세트 품목의 노출 팁(도메인 ≥ 2, ≤ 3). 목록에 올릴 팁이 없으면 이전 진입 줄 그대로(팁 0 이면 그것도 0).
     tipListSection(t, 'set', b.itemIds) || (t.tips.length > 0 ? tipsEntry(t) : ''),

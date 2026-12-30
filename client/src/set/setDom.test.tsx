@@ -385,6 +385,21 @@ describe('S9 런타임 강등(엔진 setPicksAt)', () => {
     expect(main.querySelector('a.ws-set-go')).toBeNull();
     expect(main.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.itemsFilled, { n: 0, total: 1 }));
   });
+  it('펼친 후보(div)·△ 배지 행도 168h 초과면 피드 링크 0 · 빈자리', () => {
+    const main = build(T);
+    const li = main.querySelector('li.ws-set-row')!;
+    li.innerHTML = li.innerHTML
+      .replace('</p><a class', '</p><p class="ws-set-badge"><span class="ws-feed-badge ws-feed-badge--check">△ 규격 확인 필요</span></p><a class')
+      .replace(/<details class="ws-set-cands"/, '<div class="ws-set-cands"')
+      .replace(/<summary>([^<]*)<\/summary>/, '<p class="ws-t-label ws-set-cands-head">$1</p>')
+      .replace('</details>', '</div>');
+    expect(readSetItems(main)[0]!.picked).toMatchObject({ badge: 'CHECK_NEEDED', verdict: null });
+    enhanceSetDetail(main, { ...store(), nowMs: () => T + 200 * H });
+    const row = main.querySelector('li.ws-set-row')!;
+    expect(row.classList.contains('ws-set-row--empty')).toBe(true);
+    expect(main.querySelector('a.ws-set-go, [data-ws-source="FEED"]')).toBeNull();
+    expect(row.querySelector('a[href="/hamster/dwarf/list/wheel"]')).not.toBeNull();
+  });
 });
 
 describe('표시 결함(12/14) — 홈 세트 카드 · 구매 목록 판매처 머리', () => {
