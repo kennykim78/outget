@@ -111,10 +111,10 @@ function setRow(t: TypeModel, it: SetItemView, aliNote: string | undefined, list
   const r = reqOf(t, it.supplyItemId);
   const head = `<h2 class="ws-set-row-item"><span class="ws-set-glyph" aria-hidden="true">${h(it.glyph)}</span>${h(it.itemName)}${it.qty > 1 ? ` × ${it.qty}` : ''}</h2>`;
   const listHref = hrefOf(`${base(t)}/list/${it.supplyItemId}`);
+  // 피드 변형: 상품 목록이 있는 품목은 그 목록이 있는 준비물 화면으로 보낸다.
+  const findHref = listed?.has(it.supplyItemId) ? hrefOf(`${base(t)}/supplies/${it.supplyItemId}`) : listHref;
   if (!it.picked) {
     // 빈자리 = 한 줄(품목 · 찾기). 검색어·몰 검색 링크는 리스트 화면(/list/{item})에 있다. 묶음 접힘은 renderSetDetail.
-    // 피드 변형: 상품 목록이 있는 품목은 그 목록이 있는 준비물 화면으로 보낸다.
-    const findHref = listed?.has(it.supplyItemId) ? hrefOf(`${base(t)}/supplies/${it.supplyItemId}`) : listHref;
     return [
       `<li class="ws-set-row ws-set-row--empty" ${rowAttrs(it, null)}>`,
       head,
@@ -133,7 +133,7 @@ function setRow(t: TypeModel, it: SetItemView, aliNote: string | undefined, list
           `<ul class="ws-set-cand-list">${it.candidates
             .map((c) => `<li class="ws-set-cand" data-ws-source="${c.source}">${productBody(t, r, c, `${t.id}/${it.supplyItemId} 후보`, aliNote)}</li>`)
             .join('')}</ul>`,
-          `<p class="ws-set-all"><a href="${a(listHref)}">${h(formatCopy(COPY.set.candidatesAll, { item: it.itemName }))}</a></p>`,
+          `<p class="ws-set-all"><a href="${a(open ? findHref : listHref)}">${h(formatCopy(COPY.set.candidatesAll, { item: it.itemName }))}</a></p>`,
           open ? '</div>' : '</details>',
         ].join('\n')
       : '';

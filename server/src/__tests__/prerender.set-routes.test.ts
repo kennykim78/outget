@@ -393,6 +393,10 @@ describe('피드 켠 세트 변형(Kenny 12/30 D1·D2)', () => {
     expect(h).toContain('<div class="ws-set-cands"');
     expect(h).not.toContain('<details class="ws-set-cands"');
   });
+  it('펼친 후보의 「전체 보기」는 몰 상품이 보이는 준비물 화면으로 잇는다', () => {
+    expect(li(detail, 'hideout')).toContain('href="/hamster/dwarf/supplies/hideout"');
+    expect(li(detail, 'hideout')).not.toContain('/hamster/dwarf/list/hideout');
+  });
   it('미달 행·사료 행은 없고, 몰 이미지도 없다', () => {
     expect(li(detail, 'wheel')).toContain('26cm');
     expect(mainOf(detail)).not.toContain('10cm 통면');
