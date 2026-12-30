@@ -115,7 +115,7 @@ describe('S15 /vet 「주변 병원·소동물 샵 찾기」', () => {
     expect(window.location.search).toBe('');
   });
 
-  it("입력칸에서 Enter 는 첫 번째 지도 검색 링크를 연다(한글 조합 중 Enter 는 무시)", () => {
+  it("입력칸에서 Enter 는 첫 번째 지도 검색 링크를 연다(한글 조합 중 Enter 는 무시)", async () => {
     render(<VetPage page={vetPage()} capturedMain={null} />);
     const input = screen.getByLabelText(VET_SEARCH_COPY.regionLabel);
     const opened: string[] = [];
@@ -126,6 +126,7 @@ describe('S15 /vet 「주변 병원·소동물 샵 찾기」', () => {
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     expect(opened).toEqual([]);
     fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(opened).toHaveLength(1));
     expect(opened).toEqual([naverMapSearchUrl(`서울 마포구 ${VET_SEARCH_COPY.vetQuery}`)]);
     click.mockRestore();
   });
@@ -201,6 +202,53 @@ describe('K6 지역검색 프록시 결과', () => {
     expect(sessionStorage.length).toBe(0);
     expect(localStorage.length).toBe(0);
     expect(box.textContent).not.toMatch(/진료 가능|추천|괜찮|안전하/);
+  });
+
+  const reply = (body: unknown) => vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(body) } as unknown as Response);
+  const item = { name: '숲동물병원', address: '', roadAddress: '서울 마포구 길 1', mapUrl: naverMapSearchUrl('x') };
+  const enter = () => fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+  const opened = () => vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+  it('결과가 보이면 네이버 지도 링크는 결과 아래 보조 버튼, Enter 는 지도를 열지 않는다', async () => {
+    vetSearchDeps.fetch = reply({ enabled: true, results: [item] });
+    const click = opened();
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '마포구' } });
+    await waitFor(() => expect(document.querySelector('[data-ws-vet-results]')).not.toBeNull());
+    const results = document.querySelector('[data-ws-vet-results]') as Element;
+    const links = document.querySelector('.ws-vet-search-links') as Element;
+    expect(results.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(links.querySelectorAll('.ws-btn--fill')).toHaveLength(0);
+    enter();
+    expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it('입력 직후 Enter — 기다리지 않고 화면 안에서 검색한다', async () => {
+    vetSearchDeps.debounceMs = 100000;
+    const f = reply({ enabled: true, results: [item] });
+    vetSearchDeps.fetch = f;
+    const click = opened();
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '마포구' } });
+    enter();
+    await waitFor(() => expect(document.querySelector('[data-ws-vet-results]')).not.toBeNull());
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it('서버 검색이 꺼져 있으면 Enter 는 지도 검색 링크를 연다', async () => {
+    vetSearchDeps.debounceMs = 100000;
+    vetSearchDeps.fetch = reply({ enabled: false });
+    const click = opened();
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '마포구' } });
+    enter();
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    enter();
+    expect(click).toHaveBeenCalledTimes(2);
+    click.mockRestore();
   });
 
   it('enabled:false — 결과 없음·현행 유지, 이후 더 부르지 않는다', async () => {
