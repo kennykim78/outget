@@ -494,15 +494,17 @@ function photoTooSmall(r: ResolvedRequirement, minRules: ResolvedRequirement['mi
   return sizeBelowMin(r, minRules, feedPhotoSize(r.supplyItemId, row.imageUrl)?.spec ?? null);
 }
 
+const isSizeFloor = (rule: ResolvedRequirement['minSpec']['rules'][number]): boolean => rule.op === 'gte' && /Cm$/i.test(rule.key);
+
 function sizeBelowMin(r: ResolvedRequirement, minRules: ResolvedRequirement['minSpec']['rules'], parsed: Readonly<Record<string, SpecValue>> | null): boolean {
-  const sizeRules = minRules.filter((rule) => rule.op === 'gte' && /Cm$/i.test(rule.key));
+  const sizeRules = minRules.filter(isSizeFloor);
   if (sizeRules.length === 0) return false;
   return parsed !== null && evaluateRuleSet(r.item.specSchema, { ...r.minSpec, rules: sizeRules }, parsed, 'MIN').verdict === 'BELOW_MIN';
 }
 
 /**
  * 「전체 상품」 목록(불변식 3·7 개정 12/14) — 그 타입·품목의 피드 행을 판정과 무관하게 모두, 충족 > 일부 > 미확인 > 미달 순.
- *   추천 영역·세트·구매 목록·홈 레일은 이 함수를 쓰지 않는다. 관문(체인 VERIFIED·유효·FOOD·HEALTH 제외·신선도)과
+ *   추천 영역·세트·구매 목록·홈 레일은 이 함수를 쓰지 않는다(예외: 가성비 세트 — selectFeedBudget). 관문(체인 VERIFIED·유효·FOOD·HEALTH 제외·신선도)과
  *   내용 제외(연락처·URL·금지어·가격/날짜 제목·의료 효능어·avoid 사전어)는 selectFeedRows 와 같다. 행 수 상한 없음.
  *   같은 등급 안 정렬은 공급자 고정순 → rank(가격 비입력).
  */
@@ -542,6 +544,29 @@ export function selectFeedCatalog(
     (a, b) => FIT_ORDER[a.fit] - FIT_ORDER[b.fit] || FEED_PROVIDER_ORDER.indexOf(a.provider) - FEED_PROVIDER_ORDER.indexOf(b.provider) || a.rank - b.rank,
   );
   return { showPrice: gate.showPrice, rows: out, dropped };
+}
+
+/**
+ * 가성비(BUDGET) 세트 전용 행(Kenny 12/30) — 전체 목록과 같은 관문·내용 제외에 크기 미달 행까지 담는다.
+ *   크기 말고 다른 최소 기준(망 바닥·금지 재질 등)에도 걸린 행은 「작아요」로 설명되지 않으므로 뺀다. 다른 추천 영역은 쓰지 않는다.
+ */
+export function selectFeedBudget(
+  cat: EngineCatalog,
+  animalTypeId: string,
+  supplyItemId: string,
+  rows: readonly FeedRowIn[],
+  opts: FeedSelectOptions,
+): FeedCatalogRow[] {
+  const all = selectFeedCatalog(cat, animalTypeId, supplyItemId, rows, opts);
+  const r = resolveRequirement(cat, animalTypeId, supplyItemId);
+  if (all === null || r === null) return [];
+  const rest = { ...r.minSpec, rules: (Array.isArray(r.minSpec?.rules) ? r.minSpec.rules : []).filter((rule) => !isSizeFloor(rule)) };
+  return all.rows.filter((row) => {
+    if (row.fit !== 'BELOW') return true;
+    if (!row.tooSmall || hitsNotInWord(r, row.title, [r.minSpec])) return false;
+    const parsed = parseTitleSpec(supplyItemId, row.title);
+    return parsed === null || evaluateRuleSet(r.item.specSchema, rest, parsed, 'MIN').verdict !== 'BELOW_MIN';
+  });
 }
 
 /** 후기 레코드 자체: APPROVED ∧ verifiedUsage(불변식 7). 공개 노출 판정은 isTestimonialPublic(동물 타입까지). */

@@ -7,6 +7,7 @@ import {
   SET_TIERS,
   curatedProductView,
   resolveSetPicks,
+  shownFeedKeys,
   type CuratedProductRec,
   type PublicBundle,
   type ResolvedSetView,
@@ -78,7 +79,9 @@ export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'
   const recOf = new Map<string, CuratedProductRec>(seed.curatedProducts.map((p) => [p.id, p]));
   for (const t of m.types) {
     const out: SetModel[] = [];
-    for (const tier of SET_TIERS) {
+    // 가성비를 먼저 풀어 균형이 같은 상품을 피하게 한다(Kenny 12/30). 화면 순서는 SET_TIERS 그대로.
+    let shownElsewhere: ReturnType<typeof shownFeedKeys> | undefined;
+    for (const tier of [...SET_TIERS].reverse()) {
       for (const b of t.bundles.filter((x) => x.tier === tier)) {
         const rec = seed.setupBundles.find((x) => x.id === b.id);
         if (!rec) continue;
@@ -92,12 +95,15 @@ export function projectSets(seed: SeedBundle, m: Pick<SiteModel, 'cat' | 'types'
           buildAtMs: feedIn ? feedIn.buildAtMs : 0, // feed null — 피드 판정을 부르지 않는다
           isTitleBanned: feedIn ? feedIn.isTitleBanned : () => true,
           enabledOfferShops,
+          shownElsewhere,
         });
         if (!view) continue;
+        if (tier === 'BUDGET') shownElsewhere = shownFeedKeys(view);
         const hasPicks = picks.some((p) => p !== null && typeof p === 'object' && p.bundleId === b.id);
         out.push({ bundle: b, view, hasPicks, buyable: hasPicks || (feedIn !== null && view.totals.openOrder.length > 0) });
       }
     }
+    out.sort((x, y) => SET_TIERS.indexOf(x.view.tier) - SET_TIERS.indexOf(y.view.tier));
     if (out.length > 0) sets.set(t.id, out);
     for (const r of t.requirements) {
       const rows = r.products.flatMap((p) => {

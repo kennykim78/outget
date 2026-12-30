@@ -1,7 +1,7 @@
 // 타입 홈 B(R4 시안 home_selected 톤 + PRD US-003 섹션 — 컨텍스트 헤더 + 지금·나중·처음 준비·규격·준비물·병원·저장) · 구성안(/setup)
 //   · 레이어 L4/L5/L7(부모 페이지 + 레이어 본문, UX §2.2).
 //   D18: ① 은 L3 이전 상태 — 숫자 없이 "필수 준비를 먼저 확인해요" + REQUIRED 항목 카드(neutral).
-import { PICK_PATH, hasSpecStandard, SET_TIERS, FEED_EXCLUDED_CATEGORIES, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type SetProductView, type WsPageData } from '../../engine/index.js';
+import { PICK_PATH, hasSpecStandard, SET_TIERS, FEED_EXCLUDED_CATEGORIES, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicBundle, type PublicProduct, type PublicVet, type SetProductView, type WsPageData } from '../../engine/index.js';
 import { affiliateDisclosureOn, renderableSearchLinks } from '../affiliate.js';
 import { COPY, aliasWithParticle, formatCopy, objectParticle } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
@@ -732,6 +732,9 @@ export function renderTypePage(m: SiteModel, ctx: PageContext, t: TypeModel): Re
   };
 }
 
+/** 세트 설명 — 가성비는 화면 문구(copy)로, 그 밖은 서명된 시드 문구 그대로. */
+export const bundlePurpose = (b: Pick<PublicBundle, 'tier' | 'purpose'>): string => (b.tier === 'BUDGET' ? COPY.set.budgetPurpose : b.purpose);
+
 /** /{slug}/setup — 구성안 3안 상세(노출 번들 ≥ 1 일 때만 생성). */
 export function renderSetupPage(m: SiteModel, ctx: PageContext, t: TypeModel): RenderedPage {
   const crumbs = [...crumbsOf(t), { name: COPY.homeB.bundlesTitle, path: ctx.route.path }];
@@ -741,7 +744,7 @@ export function renderSetupPage(m: SiteModel, ctx: PageContext, t: TypeModel): R
     [
       `<section class="ws-bundle" data-ws-id="setupBundles#${a(b.id)}">`,
       detailOf.has(b.id) ? `<h2><a href="${a(hrefOf(`${base(t)}/setup/${b.id}`))}">${h(b.name)}</a></h2>` : `<h2>${h(b.name)}</h2>`,
-      `<p>${h(b.purpose)}</p>`,
+      `<p>${h(bundlePurpose(b))}</p>`,
       `<h3>${h(COPY.setup.itemsTitle)}</h3>`,
       `<ul>\n${b.itemIds
         .map((id) => t.requirements.find((r) => r.item.id === id))

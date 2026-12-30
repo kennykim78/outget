@@ -3,11 +3,12 @@
 //   노출·규격 판정은 새로 만들지 않는다 — CURATED 는 orderExposableProducts(=isProductExposable, checkAnimalMinSpec 재계산),
 //   FEED 는 selectFeedRows(규칙 ≥1 → LISTED_PASS 블록만, MIN 판정 OK 행만) 를 그대로 부른다(불변식 3·7, 엔진 의미 변경 0).
 //   못 넘으면 그 자리는 빈자리(검색 링크) — 규격 미달·미검수 상품으로 채우지 않는다(불변식 3).
+//   예외(Kenny 12/30): 가성비(BUDGET) 세트의 피드 행만 selectFeedBudget — 가격 낮은 순, 크기 미달 행도 「이 동물엔 작아요」를 붙여 담는다.
 //   결제·장바구니·주문 0(불변식 4): 판매처 링크와 표시용 합계만 내고, 결제는 각 판매처에서 한다.
 //   가격(K9, Kenny 12/11): 운영자 입력 offers[].priceKrw·priceCheckedAt 만 표시한다(CURATED, 링크와 같은 첫 유효 offer). FEED 행은 가격 0(칸 자체 없음).
 //   확인일이 OFFER_PRICE_FRESH_DAYS 를 넘으면 stale(「가격 확인 필요」, 합계 제외). 기준일은 입력 asOf — 시계 0.
 //   providers.ts·search-links.ts 를 import 하지 않는다(C10-AFF-IMPORT — 제휴 레지스트리와 분리). 제휴 호스트 리터럴 0(C10-AFF-HOST).
-import { isBundleExposable, orderExposableProducts, selectFeedRows, selectFeedUnknown, type SelectedFeedRow } from './exposure.js';
+import { isBundleExposable, orderExposableProducts, selectFeedBudget, selectFeedRows, selectFeedUnknown, type FeedCatalogRow, type SelectedFeedRow } from './exposure.js';
 import { FEED_BLOCK_HOURS, FEED_CLOCK_SKEW_MS, feedFreshAt, parseFeedInstant, type FeedProvider, type FeedRowIn } from './feed-types.js';
 import { resolveRequirement } from './resolve.js';
 import {
@@ -111,7 +112,8 @@ export interface SetProductView {
   title: string;
   /** 배지: CURATED ○ 기준 충족(MEETS_MIN) · FEED 표기 규격 통과(LISTED_PASS) · 최소 규격 규칙 0 품목의 FEED △ 규격 확인 필요(CHECK_NEEDED, Kenny 12/30). */
   /** LISTED_UNKNOWN = 「규격 미확인」 피드 행(불변식 3 개정 12/15) — 통과가 아니며 verdict null·specValues {}. */
-  badge: 'MEETS_MIN' | 'LISTED_PASS' | 'LISTED_UNKNOWN' | 'CHECK_NEEDED';
+  /** TOO_SMALL = 최소 크기 미달 피드 행 「이 동물엔 작아요」 — 가성비 세트에만(Kenny 12/30). */
+  badge: 'MEETS_MIN' | 'LISTED_PASS' | 'LISTED_UNKNOWN' | 'CHECK_NEEDED' | 'TOO_SMALL';
   /** 권장 단계 판정(최소 규격은 둘 다 통과한 것만 들어온다). */
   verdict: 'OK' | 'BELOW_RECOMMENDED' | null;
   specValues: Record<string, SpecValue>;
@@ -216,6 +218,8 @@ export interface ResolveSetPicksInput {
    *   엔진은 파일을 읽지 않는다. 없음·빈 배열 = 게이트 몰 offer 는 전부 숨김(fail-closed, 기존 3몰은 영향 0).
    */
   enabledOfferShops?: readonly string[];
+  /** 품목 → 같은 동물의 가성비 세트가 보여 주는 피드 상품 키(shownFeedKeys). 균형 세트가 그 행을 뒤로 미룬다. */
+  shownElsewhere?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** 운영자 입력 순서 그대로 첫 유효 offer(가격은 보지 않고 고르지도 않는다 — 불변식 3). 형식은 validate O01 과 같은 판정으로 다시 본다. 승인 전 게이트 몰 offer 는 건너뛴다. */
@@ -286,8 +290,8 @@ function feedView(r: SelectedFeedRow, fixture: boolean): SetProductView | null {
   };
 }
 
-/** 판정이 없는 피드 행: 「규격 미확인」(selectFeedUnknown) · 「△ 규격 확인 필요」(규칙 0 품목). 판정·규격 값 0. */
-function unreadView(r: SelectedFeedRow, fixture: boolean, badge: 'LISTED_UNKNOWN' | 'CHECK_NEEDED'): SetProductView {
+/** 판정이 없는 피드 행: 「규격 미확인」(selectFeedUnknown) · 「△ 규격 확인 필요」(규칙 0 품목) · 「이 동물엔 작아요」(가성비). 판정·규격 값 0. */
+function unreadView(r: SelectedFeedRow | FeedCatalogRow, fixture: boolean, badge: 'LISTED_UNKNOWN' | 'CHECK_NEEDED' | 'TOO_SMALL'): SetProductView {
   return {
     source: 'FEED',
     productId: null,
@@ -301,6 +305,42 @@ function unreadView(r: SelectedFeedRow, fixture: boolean, badge: 'LISTED_UNKNOWN
     price: null,
     fixture,
   };
+}
+
+interface FeedOption {
+  row: SelectedFeedRow | FeedCatalogRow;
+  view: SetProductView;
+}
+
+/** 같은 상품으로 볼 키 = 링크와 사진 주소. */
+const feedKeys = (row: { url: string | null; imageUrl: string | null }): string[] => [row.url, row.imageUrl].filter((x): x is string => x !== null);
+
+/** 이 세트 화면에 실제로 보이는 피드 상품 키(품목별, 대표 + 후보). 빈자리는 후보도 그리지 않으므로 없음. */
+export function shownFeedKeys(view: ResolvedSetView): Map<string, ReadonlySet<string>> {
+  return new Map(
+    view.items.map((it) => {
+      const shown = it.picked ? [it.picked, ...it.candidates].filter((p) => p.source === 'FEED') : [];
+      return [it.supplyItemId, new Set(shown.flatMap((p) => feedKeys({ url: p.link?.url ?? null, imageUrl: p.imageUrl })))];
+    }),
+  );
+}
+
+/** 가격 낮은 순, 가격 없는 행은 맨 뒤, 같으면 rank. 가격은 원본 피드 값(72h 뒤 빌드에서도 같은 결과). */
+function byPrice(list: readonly FeedOption[], priceOf: ReadonlyMap<string, number>): FeedOption[] {
+  const p = (x: FeedOption): number => priceOf.get(x.row.url) ?? Number.MAX_SAFE_INTEGER;
+  return [...list].sort((a, b) => p(a) - p(b) || a.row.rank - b.row.rank);
+}
+
+/** 균형: 가성비가 보여 준 행을 빼고(남는 게 없으면 그대로), 중간값 0.5~1.5배 안의 첫 행 → 없으면 중간값에 가장 가까운 행을 맨 앞으로. */
+function balancedOrder(pool: readonly FeedOption[], priceOf: ReadonlyMap<string, number>, avoid: ReadonlySet<string>): FeedOption[] {
+  const left = pool.filter((x) => !feedKeys(x.row).some((k) => avoid.has(k)));
+  const rest = left.length > 0 ? left : [...pool];
+  const prices = pool.flatMap((x) => priceOf.get(x.row.url) ?? []).sort((a, b) => a - b);
+  if (prices.length === 0) return rest;
+  const mid = (prices[(prices.length - 1) >> 1]! + prices[prices.length >> 1]!) / 2;
+  const gap = (x: FeedOption): number => Math.abs((priceOf.get(x.row.url) ?? Infinity) - mid);
+  const rep = rest.find((x) => gap(x) <= mid * 0.5) ?? rest.reduce((best, x) => (gap(x) < gap(best) ? x : best));
+  return [rep, ...rest.filter((x) => x !== rep)];
 }
 
 const validPick = (p: SetPickRec): boolean =>
@@ -324,6 +364,7 @@ const validPick = (p: SetPickRec): boolean =>
  *     CURATED 픽 → 같은 품목 ∧ orderExposableProducts 통과(ACTIVE·meetsMinSpec·VERIFIED 유효·체인 엄격·checkAnimalMinSpec 재계산)일 때만.
  *     FEED 픽 → 피드 있음 ∧ selectFeedRows 블록 LISTED_PASS(규칙 ≥1, FOOD·HEALTH·GENERAL_INFO 체인 null) ∧ 같은 공급자·feedRowPickKey 행.
  *     그 밖(픽 없음·중복 픽·형식 밖·AI_DRAFT·판정 탈락) → 링크 있는 CURATED 가 없으면 피드 첫 행(통과 → 미확인 → 규칙 0 품목 △)으로 자동 채움, 없으면 빈자리.
+ *     피드 행 순서(Kenny 12/30): 가성비 = 가격 낮은 순(크기 미달 포함), 균형 = 가성비와 겹치지 않는 중간 가격대 대표.
  *   입력은 바꾸지 않는다.
  */
 export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput): ResolvedSetView | null {
@@ -348,14 +389,8 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       input.products.filter((p) => p && p.supplyItemId === itemId && p.status === 'ACTIVE'),
       asOf,
     );
-    const sel = feed
-      ? selectFeedRows(cat, animalTypeId, itemId, feedRows, {
-          asOf,
-          buildAtMs: input.buildAtMs,
-          generatedAt: feed.generatedAt,
-          isTitleBanned: input.isTitleBanned,
-        })
-      : null;
+    const feedOpts = { asOf, buildAtMs: input.buildAtMs, generatedAt: feed ? feed.generatedAt : null, isTitleBanned: input.isTitleBanned };
+    const sel = feed ? selectFeedRows(cat, animalTypeId, itemId, feedRows, feedOpts) : null;
 
     const slot = mine.filter((p) => p.supplyItemId === itemId);
     const pick = slot.length === 1 && validPick(slot[0]) ? slot[0] : null; // 자리당 1개 — 중복은 모호하니 픽으로 보지 않는다(fail-closed)
@@ -366,7 +401,7 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
     // 이 자리에 쓸 수 있는 피드 행(한 등급만, 섞지 않는다): 표기 규격 통과 → 없으면 「규격 미확인」 → 규칙 0 품목은 「△ 규격 확인 필요」.
     //   미달로 확실한 행·FOOD·HEALTH·GENERAL_INFO 는 selectFeedRows/selectFeedUnknown 이 이미 뺀다. 고른 운영자 상품이 있으면 통과 행만 후보가 된다.
     const isFixture = feed?.fixture === true;
-    let feedList: Array<{ row: SelectedFeedRow; view: SetProductView }> = [];
+    let feedList: FeedOption[] = [];
     if (feed && sel !== null) {
       if (sel.badge === 'LISTED_PASS') {
         feedList = sel.rows.flatMap((row) => {
@@ -374,12 +409,7 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
           return view ? [{ row, view }] : [];
         });
         if (sel.rows.length === 0 && !pickedCurated) {
-          const unknown = selectFeedUnknown(cat, animalTypeId, itemId, feedRows, {
-            asOf,
-            buildAtMs: input.buildAtMs,
-            generatedAt: feed.generatedAt,
-            isTitleBanned: input.isTitleBanned,
-          });
+          const unknown = selectFeedUnknown(cat, animalTypeId, itemId, feedRows, feedOpts);
           feedList = (unknown?.rows ?? []).map((row) => ({ row, view: unreadView(row, isFixture, 'LISTED_UNKNOWN') }));
         }
       } else if (!pickedCurated) {
@@ -391,6 +421,21 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       ref?.kind === 'FEED' && sel?.badge === 'LISTED_PASS'
         ? feedList.find((x) => x.row.provider === ref.provider && feedRowPickKey(x.row.url) === ref.productId)
         : undefined;
+    if (feed && sel !== null) {
+      const priceOf = new Map(feedRows.flatMap((x) => (x && x.animalTypeId === animalTypeId && x.supplyItemId === itemId && x.price ? [[x.url, x.price.amount] as const] : [])));
+      if (bundle.tier === 'BALANCED') feedList = balancedOrder(feedList, priceOf, input.shownElsewhere?.get(itemId) ?? new Set());
+      else {
+        if (!pickedCurated) {
+          const passed = new Map(feedList.filter((x) => x.view.badge === 'LISTED_PASS').map((x) => [x.row.url, x.view]));
+          const noRules = sel.badge === 'CHECK_NEEDED';
+          feedList = selectFeedBudget(cat, animalTypeId, itemId, feedRows, feedOpts).map((row) => ({
+            row,
+            view: passed.get(row.url) ?? unreadView(row, isFixture, row.tooSmall ? 'TOO_SMALL' : noRules ? 'CHECK_NEEDED' : 'LISTED_UNKNOWN'),
+          }));
+        }
+        feedList = byPrice(feedList, priceOf);
+      }
+    }
     // 자동 채움(Kenny 12/30 D1·D2): 살아 있는 픽이 없고, 판매처 링크가 있는 운영자 상품도 없을 때만 피드 첫 행을 대표로 올린다.
     const auto = !pickedCurated && !chosen && curated.every((x) => x.link === null) ? feedList[0] : undefined;
     const feedRep = chosen ?? auto;

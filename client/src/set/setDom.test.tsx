@@ -385,6 +385,12 @@ describe('S9 런타임 강등(엔진 setPicksAt)', () => {
     expect(main.querySelector('a.ws-set-go')).toBeNull();
     expect(main.querySelector('[data-ws-set-summary]')!.textContent).toContain(formatCopy(COPY.set.itemsFilled, { n: 0, total: 1 }));
   });
+  it('「이 동물엔 작아요」 행 → TOO_SMALL · 판정 null', () => {
+    const main = build(T);
+    const li = main.querySelector('li.ws-set-row')!;
+    li.innerHTML = li.innerHTML.replace('</p><a class', '</p><p class="ws-set-badge"><span class="ws-t-meta ws-catalog-small">이 동물엔 작아요</span></p><a class');
+    expect(readSetItems(main)[0]!.picked).toMatchObject({ badge: 'TOO_SMALL', verdict: null });
+  });
   it('펼친 후보(div)·△ 배지 행도 168h 초과면 피드 링크 0 · 빈자리', () => {
     const main = build(T);
     const li = main.querySelector('li.ws-set-row')!;

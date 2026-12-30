@@ -32,7 +32,7 @@ import { badge as feedBadge, unknownBadge } from './feed.js';
 import { ALI_NOTE_MARK, NEW_WINDOW, SET_AFF_NOTE_ID, aliNoteLine, goLink, openerLink, priceLine, shopName } from './offer.js';
 import { feedNoteId } from './feed.js';
 import { vetSearchUrl } from './misc.js';
-import { base, crumbsOf, generalInfoNote, tipListSection, tipsEntry, typeData } from './type.js';
+import { base, bundlePurpose, crumbsOf, generalInfoNote, tipListSection, tipsEntry, typeData } from './type.js';
 
 function typeOf(m: SiteModel, ctx: PageContext): TypeModel {
   const t = m.types.find((x) => x.id === ctx.route.typeId);
@@ -72,7 +72,9 @@ function productBody(t: TypeModel, r: RequirementModel, p: SetProductView, where
     specText ? `<p class="ws-t-meta ws-spec">${h(specText)}</p>` : '',
     p.badge === 'LISTED_UNKNOWN'
       ? `<div class="ws-set-badge">${unknownBadge().join('')}</div>`
-      : `<p class="ws-set-badge">${p.badge === 'MEETS_MIN' ? meetsBadge() : feedBadge(p.badge)}</p>`,
+      : p.badge === 'TOO_SMALL'
+        ? `<p class="ws-set-badge"><span class="ws-t-meta ws-catalog-small">${h(COPY.feed.tooSmall)}</span></p>`
+        : `<p class="ws-set-badge">${p.badge === 'MEETS_MIN' ? meetsBadge() : feedBadge(p.badge)}</p>`,
     priceLine(p, listPage),
     goLink(p, where, aliNote, p.productId ?? ''),
   ]
@@ -235,7 +237,7 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
   const main = [
     mainOpen(ctx, t.id, { 'data-ws-set': b.id, 'data-ws-tier': b.tier, ...feedFreshAttr(v) }, 'ws-set-page'),
     `<h1>${h(t.pub.displayName)} · ${h(b.name)}</h1>`,
-    `<p class="ws-set-purpose">${h(b.purpose)}</p>`,
+    `<p class="ws-set-purpose">${h(bundlePurpose(b))}</p>`,
     ...(generalInfoNote(t) ? [generalInfoNote(t)] : []),
     v.totals.hasFixture ? `<p class="ws-set-fixture-banner" role="note">${h(COPY.set.fixtureBanner)}</p>` : '',
     s.hasPicks || v.totals.filled > 0 ? '' : `<p class="ws-set-unsigned">${h(COPY.set.unsigned)}</p>`,
@@ -257,7 +259,7 @@ export function renderSetDetail(m: SiteModel, ctx: PageContext): RenderedPage {
   ].filter((x) => x !== '');
   return typePage(m, ctx, t, {
     title: `${t.pub.displayName} ${b.name}${COPY.site.titleSuffix}`,
-    description: b.purpose,
+    description: bundlePurpose(b),
     crumbName: b.name,
     main,
     aff,
