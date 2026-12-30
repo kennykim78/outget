@@ -87,7 +87,7 @@ describe('N9 기본 파일 불변', () => {
 
   it('변형 대상: 블록 있는 타입의 TYPE 라우트 + 문서 요구사항 중 블록 있는 SIT + 홈 A(SETUP·TIPS 0)', () => {
     for (const p of on.feedPages) {
-      expect(['TYPE', 'SUPPLY_ITEM_TYPE', 'HOME', 'SAVE', 'PICK']).toContain(p.route.kind);
+      expect(['TYPE', 'SUPPLY_ITEM_TYPE', 'HOME', 'SAVE', 'PICK', 'SET_DETAIL', 'SET_BUY']).toContain(p.route.kind);
       expect(p.file).toBe(p.route.file.replace(/index\.html$/, p.stage === 'full' ? 'index.feed.html' : 'index.feed-noprice.html'));
     }
     // 홈 A: 동물 탭 정보와 껍데기만 — 카드·제휴 링크·고지 0(목록은 클라가 고른 동물 것만 읽는다).

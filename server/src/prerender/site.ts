@@ -79,7 +79,7 @@ export interface BuildSiteOptions {
   demoFixture?: boolean;
   /**
    * S7 set-picks.json(validate SP00~SP08 통과분, cli.ts setPicksOf). 없으면 빈 목록 — 세트 상세는 그대로(빈자리 + 참고 범위),
-   *   구매 목록 라우트 0(서명 전). 세트 화면은 피드 없이 그린다(피드 변형 0 — 가정, 보고서 참조).
+   *   구매 목록 라우트 0(서명 전). 기본 세트 화면은 피드 없이 그리고, 피드로 채운 화면은 변형 파일에만 둔다.
    */
   setPicks?: readonly SetPickRec[];
   /**
@@ -155,7 +155,7 @@ export interface BuiltFeedPage extends BuiltPage {
 }
 
 /** 이 라우트의 피드 변형 입력(없으면 null — 변형 파일 0). */
-function pageFeedFor(page: BuiltPage, feed: FeedOutput, stage: FeedLiveStage): PageFeed | null {
+function pageFeedFor(page: BuiltPage, feed: FeedOutput, stage: FeedLiveStage, feedSets: SiteModel['sets']): PageFeed | null {
   const { route } = page;
   // 홈 A 를 그리는 세 라우트(본문 공유, misc.ts homeParts) — 상품 구역의 탭 정보만, 블록·카드 0.
   if (route.kind === 'HOME' || route.kind === 'SAVE' || route.kind === 'PICK') {
@@ -166,6 +166,16 @@ function pageFeedFor(page: BuiltPage, feed: FeedOutput, stage: FeedLiveStage): P
   const tf = feed.types.get(route.typeId);
   const data = tf?.data[stage];
   if (!tf || !data) return null;
+  if (route.kind === 'SET_DETAIL' || route.kind === 'SET_BUY') {
+    // 상품은 정적 본문에만 싣는다 — ws-data 에는 단계·신선도·확인일만(목록·카드·가격 0).
+    const view = feedSets?.get(route.typeId)?.find((s) => s.bundle.id === route.bundleId)?.view;
+    if (!view) return null;
+    const listed = new Set([...data.items, ...data.all]);
+    const linked = route.kind === 'SET_DETAIL' && view.items.some((it) => !it.picked && listed.has(it.supplyItemId));
+    if (view.feedFreshMs === null && !linked) return null;
+    // 세트가 쓴 행의 신선도(feedFreshAt)는 타입 데이터와 같은 피드 전체 기준이다.
+    return { blocks: new Map(), data: { v: 1, stage, freshMs: data.freshMs, ...(stage === 'full' ? { priceCheckedOn: data.priceCheckedOn } : {}), items: [], all: [], rail: [] }, listed };
+  }
   const blockOf = (id: string) => tf.blocks.get(id)?.[stage];
   if (route.kind === 'TYPE') {
     const blocks = new Map<string, PublicFeedBlock>();
@@ -278,7 +288,13 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
   model.lists = ss.lists;
   const policy = opts.privacyPolicy ?? PRIVACY_POLICY;
   const privacyPage = privacyPagePublished(opts.production === true, policy);
-  const routes = planRoutes(model, { privacyPage });
+  // 피드로 채운 세트는 변형 파일에만 쓴다. model.sets 는 기본(피드 없음) 그대로 — 기본 파일·TYPE 변형 바이트 불변.
+  const pfIn = opts.productFeed;
+  const feedSets = pfIn
+    ? projectSets(seed, model, opts.asOf, opts.setPicks ?? [], enabledShops, { rows: pfIn.rows, generatedAt: pfIn.generatedAt, buildAtMs: pfIn.buildAtMs, isTitleBanned: pfIn.isTitleBanned, fixture: opts.demoFixture === true }).sets
+    : undefined;
+  const buyableSets = new Set([...(feedSets ?? [])].flatMap(([typeId, list]) => list.filter((s) => s.buyable).map((s) => `${typeId}|${s.bundle.id}`)));
+  const routes = planRoutes(model, { privacyPage, buyableSets });
 
   const catalog: PublicCatalog = { v: 1, seedDigest: opts.seedDigest, ...model.catalog };
   const catalogJson = `${JSON.stringify(catalog)}\n`;
@@ -290,7 +306,7 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
 
   const files = new Map<string, string>();
   const OG_DEFAULT_CARD = '/og-default.png'; // neutral brand card (mascot + name), client/public
-  const renderOne = (route: RoutePlan, feed?: PageFeed): BuiltPage => {
+  const renderOne = (route: RoutePlan, feed?: PageFeed, mdl: SiteModel = model): BuiltPage => {
     const ctx: PageContext = { origin, route, catalogUrl, mascots, vetMap: opts.vetMap === true, privacyPage };
     if (feed) ctx.feed = feed;
     // Only this route's own animal; other pages without a type get the neutral brand card, never a species photo (C6-IMG-SPECIES).
@@ -301,7 +317,7 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
           ? model.types.find((t) => t.pub.id === route.typeId)?.pub.photos?.habitat?.asset
           : model.types.length > 0 ? OG_DEFAULT_CARD : undefined;
     if (ogImage) ctx.ogImage = ogImage;
-    const p = render(model, ctx, policy);
+    const p = render(mdl, ctx, policy);
     const json = jsonForScript(opts.wsDataWire === 1 ? toWsPageV1(p.data) : encodeWsPage(p.data));
     const html = injectTemplate(opts.template, {
       head: templateHasColorScheme ? p.head.replace(`${COLOR_SCHEME_META}\n`, '') : p.head,
@@ -351,11 +367,12 @@ export function buildSite(seed: SeedBundle, opts: BuildSiteOptions): SiteBuild {
       for (const stage of feed.stages) {
         for (const base of pages) {
           const { route } = base;
-          const pf = pageFeedFor(base, feed, stage);
+          const pf = pageFeedFor(base, feed, stage, feedSets);
           if (!pf) continue;
           const file = feedVariantFile(route.file, stage);
           if (file === null) throw new Error(`site: 피드 변형 파일 이름을 만들 수 없다 ${route.file}`);
-          const b = renderOne(route, pf);
+          const isSet = route.kind === 'SET_DETAIL' || route.kind === 'SET_BUY';
+          const b = renderOne(route, pf, isSet && feedSets ? { ...model, sets: feedSets } : model);
           const wire = b.data.data.feed;
           if (!isWsFeedData(wire)) throw new Error(`site: 피드 변형 ${file} data.feed 형식 위반`);
           put(file, b.html);

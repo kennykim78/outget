@@ -109,9 +109,9 @@ export interface SetProductView {
   /** FEED 공급자(알리 행은 고지 문안 K4 전이라 마크업이 빌드 오류 — 엔진은 조용히 빼지 않는다). CURATED 는 null. */
   provider: FeedProvider | null;
   title: string;
-  /** 배지: CURATED ○ 기준 충족(MEETS_MIN) · FEED 표기 규격 통과(LISTED_PASS). 둘 다 동시 0, △ 0. */
+  /** 배지: CURATED ○ 기준 충족(MEETS_MIN) · FEED 표기 규격 통과(LISTED_PASS) · 최소 규격 규칙 0 품목의 FEED △ 규격 확인 필요(CHECK_NEEDED, Kenny 12/30). */
   /** LISTED_UNKNOWN = 「규격 미확인」 피드 행(불변식 3 개정 12/15) — 통과가 아니며 verdict null·specValues {}. */
-  badge: 'MEETS_MIN' | 'LISTED_PASS' | 'LISTED_UNKNOWN';
+  badge: 'MEETS_MIN' | 'LISTED_PASS' | 'LISTED_UNKNOWN' | 'CHECK_NEEDED';
   /** 권장 단계 판정(최소 규격은 둘 다 통과한 것만 들어온다). */
   verdict: 'OK' | 'BELOW_RECOMMENDED' | null;
   specValues: Record<string, SpecValue>;
@@ -133,7 +133,7 @@ export interface SetItemView {
   qty: number;
   /** 운영자 「넣은 이유」(set-picks.reason). 빈자리면 null. */
   reason: string | null;
-  /** 다른 후보(CURATED 규격→검수→선호 순 → FEED 피드 순), 고른 것 제외, ≤ SET_CANDIDATES_MAX. */
+  /** 다른 후보(CURATED 규격→검수→선호 순 → FEED 피드 순, 자동 채움 자리는 FEED 먼저), 고른 것 제외, ≤ SET_CANDIDATES_MAX. */
   candidates: SetProductView[];
   /** 후보 전체 수(상한 전). */
   candidateTotal: number;
@@ -270,7 +270,7 @@ function curatedView(p: CuratedProductRec, verdict: 'OK' | 'BELOW_RECOMMENDED', 
 }
 
 function feedView(r: SelectedFeedRow, fixture: boolean): SetProductView | null {
-  if (r.verdict === null || r.specValues === null) return null; // LISTED_PASS 행만(CHECK_NEEDED △ 는 세트에 0)
+  if (r.verdict === null || r.specValues === null) return null; // LISTED_PASS 행만
   return {
     source: 'FEED',
     productId: null,
@@ -286,14 +286,14 @@ function feedView(r: SelectedFeedRow, fixture: boolean): SetProductView | null {
   };
 }
 
-/** 「규격 미확인」 빈자리 상품(selectFeedUnknown 행만). 판정·규격 값 0. */
-function unknownView(r: SelectedFeedRow, fixture: boolean): SetProductView {
+/** 판정이 없는 피드 행: 「규격 미확인」(selectFeedUnknown) · 「△ 규격 확인 필요」(규칙 0 품목). 판정·규격 값 0. */
+function unreadView(r: SelectedFeedRow, fixture: boolean, badge: 'LISTED_UNKNOWN' | 'CHECK_NEEDED'): SetProductView {
   return {
     source: 'FEED',
     productId: null,
     provider: r.provider,
     title: r.title,
-    badge: 'LISTED_UNKNOWN',
+    badge,
     verdict: null,
     specValues: {},
     imageUrl: fixture ? null : r.imageUrl,
@@ -323,7 +323,7 @@ const validPick = (p: SetPickRec): boolean =>
  *   품목 순서 = bundle.itemIds(재정렬 0). 자리마다:
  *     CURATED 픽 → 같은 품목 ∧ orderExposableProducts 통과(ACTIVE·meetsMinSpec·VERIFIED 유효·체인 엄격·checkAnimalMinSpec 재계산)일 때만.
  *     FEED 픽 → 피드 있음 ∧ selectFeedRows 블록 LISTED_PASS(규칙 ≥1, FOOD·HEALTH·GENERAL_INFO 체인 null) ∧ 같은 공급자·feedRowPickKey 행.
- *     그 밖(픽 없음·중복 픽·형식 밖·AI_DRAFT·판정 탈락) → 빈자리.
+ *     그 밖(픽 없음·중복 픽·형식 밖·AI_DRAFT·판정 탈락) → 링크 있는 CURATED 가 없으면 피드 첫 행(통과 → 미확인 → 규칙 0 품목 △)으로 자동 채움, 없으면 빈자리.
  *   입력은 바꾸지 않는다.
  */
 export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput): ResolvedSetView | null {
@@ -356,62 +356,51 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
           isTitleBanned: input.isTitleBanned,
         })
       : null;
-    const feedOk = sel !== null && sel.badge === 'LISTED_PASS' ? sel.rows : [];
 
     const slot = mine.filter((p) => p.supplyItemId === itemId);
-    let picked: SetProductView | null = null;
-    let pickedCurated: string | null = null;
-    let pickedFeed: { provider: FeedProvider; key: string } | null = null;
-    const pick = slot.length === 1 && validPick(slot[0]) ? slot[0] : null; // 자리당 1개 — 중복은 모호하니 빈자리(fail-closed)
-    if (pick) {
-      const ref = pick.productRef;
-      if (ref.kind === 'CURATED' && typeof ref.id === 'string') {
-        const hit = ordered.find((x) => x.product.id === ref.id);
-        if (hit) {
-          picked = curatedView(hit.product, hit.verdict, asOf, input.enabledOfferShops);
-          pickedCurated = hit.product.id;
+    const pick = slot.length === 1 && validPick(slot[0]) ? slot[0] : null; // 자리당 1개 — 중복은 모호하니 픽으로 보지 않는다(fail-closed)
+    const ref = pick?.productRef;
+    const curated = ordered.map((x) => curatedView(x.product, x.verdict, asOf, input.enabledOfferShops));
+    const pickedCurated = ref?.kind === 'CURATED' ? (curated.find((x) => x.productId === ref.id) ?? null) : null;
+
+    // 이 자리에 쓸 수 있는 피드 행(한 등급만, 섞지 않는다): 표기 규격 통과 → 없으면 「규격 미확인」 → 규칙 0 품목은 「△ 규격 확인 필요」.
+    //   미달로 확실한 행·FOOD·HEALTH·GENERAL_INFO 는 selectFeedRows/selectFeedUnknown 이 이미 뺀다. 고른 운영자 상품이 있으면 통과 행만 후보가 된다.
+    const isFixture = feed?.fixture === true;
+    let feedList: Array<{ row: SelectedFeedRow; view: SetProductView }> = [];
+    if (feed && sel !== null) {
+      if (sel.badge === 'LISTED_PASS') {
+        feedList = sel.rows.flatMap((row) => {
+          const view = feedView(row, isFixture);
+          return view ? [{ row, view }] : [];
+        });
+        if (sel.rows.length === 0 && !pickedCurated) {
+          const unknown = selectFeedUnknown(cat, animalTypeId, itemId, feedRows, {
+            asOf,
+            buildAtMs: input.buildAtMs,
+            generatedAt: feed.generatedAt,
+            isTitleBanned: input.isTitleBanned,
+          });
+          feedList = (unknown?.rows ?? []).map((row) => ({ row, view: unreadView(row, isFixture, 'LISTED_UNKNOWN') }));
         }
-      } else if (ref.kind === 'FEED' && typeof ref.productId === 'string') {
-        const row = feedOk.find((x) => x.provider === ref.provider && feedRowPickKey(x.url) === ref.productId);
-        const v = row ? feedView(row, feed?.fixture === true) : null;
-        if (v) {
-          picked = v;
-          pickedFeed = { provider: ref.provider, key: ref.productId };
-        }
+      } else if (!pickedCurated) {
+        feedList = sel.rows.map((row) => ({ row, view: unreadView(row, isFixture, 'CHECK_NEEDED') }));
       }
     }
+    // 픽은 규격 규칙이 있는 품목만 받는다(validate SP04 와 같은 규칙).
+    const chosen =
+      ref?.kind === 'FEED' && sel?.badge === 'LISTED_PASS'
+        ? feedList.find((x) => x.row.provider === ref.provider && feedRowPickKey(x.row.url) === ref.productId)
+        : undefined;
+    // 자동 채움(Kenny 12/30 D1·D2): 살아 있는 픽이 없고, 판매처 링크가 있는 운영자 상품도 없을 때만 피드 첫 행을 대표로 올린다.
+    const auto = !pickedCurated && !chosen && curated.every((x) => x.link === null) ? feedList[0] : undefined;
+    const feedRep = chosen ?? auto;
+    const picked = pickedCurated ?? feedRep?.view ?? null;
+    const fromPick = pickedCurated !== null || chosen !== undefined;
 
-    let unknownRows: SelectedFeedRow[] = [];
-    let pickedUnknownUrl: string | null = null;
-    // 「미확인」(12/15): 그 품목에 통과 행이 없을 때만. 고른 픽이 가리키면 그 행, 픽으로 못 채운 빈자리는 운영자 상품도 없을 때 첫 행.
-    if (!picked && feed && sel !== null && sel.badge === 'LISTED_PASS' && feedOk.length === 0) {
-      const unknown = selectFeedUnknown(cat, animalTypeId, itemId, feedRows, {
-        asOf,
-        buildAtMs: input.buildAtMs,
-        generatedAt: feed.generatedAt,
-        isTitleBanned: input.isTitleBanned,
-      })?.rows ?? [];
-      unknownRows = unknown;
-      const ref = pick?.productRef;
-      const chosen = ref?.kind === 'FEED' ? unknown.find((x) => x.provider === ref.provider && feedRowPickKey(x.url) === ref.productId) : undefined;
-      const row = chosen ?? (ordered.length === 0 ? unknown[0] : undefined);
-      if (row) {
-        picked = unknownView(row, feed.fixture === true);
-        pickedUnknownUrl = row.url;
-        if (chosen && ref?.kind === 'FEED') pickedFeed = { provider: ref.provider, key: feedRowPickKey(chosen.url)! };
-      }
-    }
-
-    const curCands = ordered.filter((x) => x.product.id !== pickedCurated).map((x) => curatedView(x.product, x.verdict, asOf, input.enabledOfferShops));
-    const feedCands = feedOk
-      .filter((x) => !(pickedFeed && x.provider === pickedFeed.provider && feedRowPickKey(x.url) === pickedFeed.key))
-      .map((x) => feedView(x, feed?.fixture === true))
-      .filter((v): v is SetProductView => v !== null);
-    // 「미확인」 후보(Kenny 12/15 판매·인기순 배치): 고른 행을 뺀 나머지를 rank(주문 수 순) 그대로 — 대표 1 + 후보 SET_CANDIDATES_MAX = 4개.
-    const unknownCands = unknownRows
-      .filter((x) => x.url !== pickedUnknownUrl)
-      .map((x) => unknownView(x, feed?.fixture === true));
-    const cands = [...curCands, ...feedCands, ...unknownCands];
+    const curCands = curated.filter((x) => x !== pickedCurated);
+    const feedCands = feedList.filter((x) => x.row.url !== feedRep?.row.url).map((x) => x.view);
+    // 자동으로 채운 자리는 링크 없는 운영자 상품보다 살 수 있는 피드 후보가 먼저다(대표 1 + 후보 SET_CANDIDATES_MAX).
+    const cands = auto ? [...feedCands, ...curCands] : [...curCands, ...feedCands];
     if (picked?.source === 'FEED' || feedCands.length > 0) usedFeed = true;
 
     return {
@@ -419,9 +408,9 @@ export function resolveSetPicks(cat: EngineCatalog, input: ResolveSetPicksInput)
       itemName,
       glyph,
       picked,
-      // 자동으로 채운 미확인 행에는 픽의 수량·이유를 옮기지 않는다(다른 상품을 고른 픽이다).
-      qty: picked && pick && (picked.badge !== 'LISTED_UNKNOWN' || pickedFeed) ? pick.qty : 1,
-      reason: picked && pick && (picked.badge !== 'LISTED_UNKNOWN' || pickedFeed) ? pick.reason : null,
+      // 자동으로 채운 행에는 픽의 수량·이유를 옮기지 않는다(다른 상품을 고른 픽이다).
+      qty: pick && fromPick ? pick.qty : 1,
+      reason: pick && fromPick ? pick.reason : null,
       candidates: cands.slice(0, SET_CANDIDATES_MAX),
       candidateTotal: cands.length,
       candidateFeedCount: feedCands.length,
@@ -523,7 +512,7 @@ export function setPicksAt(view: ResolvedSetView, nowMs: number): ResolvedSetVie
       picked,
       qty: picked ? it.qty : 1,
       reason: picked ? it.reason : null,
-      // 후보는 CURATED 가 앞이라, 피드 후보가 하나라도 보였다면 CURATED 후보는 모두 보이는 중 — 제거 뒤 상한 안에 들 CURATED 는 없다.
+      // 고른 상품이 남는 자리(CURATED 픽)는 CURATED 후보가 앞이라 제거 뒤 상한 안에 들 CURATED 가 없다. 자동 채움 자리는 빈자리가 되어 후보를 그리지 않는다.
       candidates: cands,
       candidateTotal: drop ? it.candidateTotal - it.candidateFeedCount : it.candidateTotal,
       candidateFeedCount: drop ? 0 : it.candidateFeedCount,

@@ -53,13 +53,15 @@ function productOf(row: Element, scope: Element): SetProductView | null {
   const priceEl = scope.querySelector('.ws-set-price[data-ws-price]');
   const amount = priceEl ? Number(priceEl.getAttribute('data-ws-price')) : NaN;
   const unknown = source === 'FEED' && scope.querySelector('.ws-feed-unknown') !== null;
+  // 「△ 규격 확인 필요」(규칙 0 품목) — 「규격 미확인」도 같은 배지 클래스라 안내 줄로 먼저 가른다.
+  const check = source === 'FEED' && !unknown && scope.querySelector('.ws-feed-badge--check') !== null;
   return {
     source,
     productId: null,
     provider: null,
     title: scope.querySelector('.ws-set-title')?.textContent ?? '',
-    badge: unknown ? 'LISTED_UNKNOWN' : source === 'FEED' ? 'LISTED_PASS' : 'MEETS_MIN',
-    verdict: unknown ? null : 'OK',
+    badge: unknown ? 'LISTED_UNKNOWN' : check ? 'CHECK_NEEDED' : source === 'FEED' ? 'LISTED_PASS' : 'MEETS_MIN',
+    verdict: unknown || check ? null : 'OK',
     specValues: {},
     imageUrl: null,
     link: go && isShop(shop) ? { shop, url: go.getAttribute('href') ?? '', affiliate: (go.getAttribute('rel') ?? '').split(/\s+/).includes('sponsored') } : null,
@@ -127,13 +129,13 @@ export function applyDemotion(main: HTMLElement, nowMs: number): boolean {
     if (!row || !was) return;
     if (was.source === 'FEED' && it.picked === null) toEmptyRow(main, row);
   });
-  for (const d of main.querySelectorAll<HTMLElement>('details.ws-set-cands[data-ws-cand-feed]')) {
+  for (const d of main.querySelectorAll<HTMLElement>('.ws-set-cands[data-ws-cand-feed]')) {
     if (drop) {
       d.querySelectorAll('li.ws-set-cand[data-ws-source="FEED"]').forEach((x) => x.remove());
       const n = Number(d.getAttribute('data-ws-cand-total')) - Number(d.getAttribute('data-ws-cand-feed'));
       if (!(n > 0)) d.remove();
       else {
-        const s = d.querySelector(':scope > summary');
+        const s = d.querySelector(':scope > summary, :scope > .ws-set-cands-head');
         if (s) s.textContent = formatCopy(COPY.set.candidates, { n });
       }
     }
