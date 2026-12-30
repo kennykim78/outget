@@ -71,6 +71,22 @@ function isItemIds(v: unknown): v is string[] {
   return new Set(v).size === v.length;
 }
 
+/** 홈 A 상품 구역(data.feed.home) — 타입·품목 중복 0, 빈 목록 0, names 는 쓰인 품목과 정확히 같은 집합. */
+function isFeedHome(v: unknown): boolean {
+  if (!isRecord(v) || !exactKeys(v, ['types', 'names'])) return false;
+  const { types, names } = v;
+  if (!Array.isArray(types) || types.length === 0 || !isRecord(names)) return false;
+  const typeIds: unknown[] = [];
+  const used = new Set<string>();
+  for (const t of types as unknown[]) {
+    if (!isRecord(t) || !exactKeys(t, ['typeId', 'all']) || !isItemIds(t.all) || t.all.length === 0) return false;
+    typeIds.push(t.typeId);
+    for (const id of t.all) used.add(id);
+  }
+  if (!isItemIds(typeIds)) return false;
+  return exactKeys(names, [...used]) && Object.values(names).every((n) => typeof n === 'string' && n.trim() !== '');
+}
+
 /** ws-data data.feed 형태 검사. stage=noprice 면 priceCheckedOn·price 키가 있으면 거부. */
 export function isWsFeedData(v: unknown): v is WsFeedData {
   if (!isRecord(v) || v.v !== 1) return false;
@@ -78,11 +94,13 @@ export function isWsFeedData(v: unknown): v is WsFeedData {
   if (!full && v.stage !== 'noprice') return false;
   const base = full ? ['v', 'stage', 'freshMs', 'priceCheckedOn', 'items', 'all', 'rail'] : ['v', 'stage', 'freshMs', 'items', 'all', 'rail'];
   // 알리 키는 있을 때만(빈 배열 금지). aliOnly 는 ali 의 부분집합.
-  if (!exactKeys(v, [...base, ...['ali', 'aliOnly'].filter((k) => Object.prototype.hasOwnProperty.call(v, k))])) return false;
+  if (!exactKeys(v, [...base, ...['ali', 'aliOnly', 'home'].filter((k) => Object.prototype.hasOwnProperty.call(v, k))])) return false;
   if (!Number.isSafeInteger(v.freshMs) || (v.freshMs as number) <= 0) return false;
   if (full && feedCheckedParts(v.priceCheckedOn) === null) return false;
   const items = v.items;
   if (!isItemIds(items) || !isItemIds(v.all)) return false;
+  // 홈 A 는 타입 문맥이 없어 품목 목록·레일 카드를 싣지 않는다.
+  if (v.home !== undefined && !(isFeedHome(v.home) && items.length === 0 && v.all.length === 0 && Array.isArray(v.rail) && v.rail.length === 0)) return false;
   const known = new Set([...items, ...v.all]);
   const ali = v.ali;
   if (ali !== undefined && !(isItemIds(ali) && ali.length > 0 && ali.every((x) => known.has(x)))) return false;

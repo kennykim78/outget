@@ -42,7 +42,7 @@ import { PRIVACY_POLICY, assertInternalHref, fillTokens, linkMailto, type Privac
 import { COMPARE_PATH, comparableTypes } from '../compare.js';
 import { familyName } from './family.js';
 import { generalInfoNote, layerL4, specCheckTestimonials, tipsHrefOf } from './type.js';
-import { feedLinksOn } from './feed.js';
+import { feedLinksOn, type PageFeed } from './feed.js';
 
 const HOME: Crumb = { name: COPY.site.name, path: '/' };
 
@@ -300,7 +300,7 @@ function homeExplain(data: WsPageData['data']): string[] {
 
 /** 홈 A — 히어로 · 시작 카드 · 설명 섹션(U3c~e) · 하단 CTA. */
 export function renderHome(m: SiteModel, ctx: PageContext): RenderedPage {
-  return page(ctx, { title: COPY.site.homeTitle, description: COPY.site.description, crumbs: [HOME], ...homeParts(m) });
+  return page(ctx, { title: COPY.site.homeTitle, description: COPY.site.description, crumbs: [HOME], ...homeParts(m, ctx.feed) });
 }
 
 /**
@@ -321,7 +321,7 @@ export function renderSave(m: SiteModel, ctx: PageContext): RenderedPage {
     title: `${COPY.save.title}${COPY.site.titleSuffix}`,
     description: COPY.save.description,
     crumbs: [HOME, { name: COPY.save.title, path: '/save' }],
-    ...homeParts(m),
+    ...homeParts(m, ctx.feed),
     aside,
   });
 }
@@ -336,15 +336,34 @@ export const PICK_BAR_ARROW =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 /**
+ * 홈 A 상품 구역(피드 변형만) — client home/HomeProducts.tsx 의 첫 렌더(목록 읽기 전)와 같은 마크업.
+ *   동물 탭 + 읽는 중 줄 + 그 동물 홈 링크. 상품 행·제휴 링크는 여기 없다(클라가 고른 동물의 파일만 읽는다).
+ */
+function homeProducts(types: WsPageData['data']['types'], feed?: PageFeed): string[] {
+  const shown = (feed?.data.home?.types ?? []).flatMap((x) => types.filter((t) => t.id === x.typeId));
+  if (shown.length === 0) return [];
+  const tabs = shown.map((t, i) => `<li><button type="button" class="ws-home-tab" aria-pressed="${i === 0}">${h(t.displayName)}</button></li>`).join('');
+  return [
+    '<section class="ws-home-products" data-ws-section="products" aria-labelledby="ws-home-products-title">',
+    `<h2 id="ws-home-products-title" class="ws-t-section">${h(COPY.homeA.productsTitle)}</h2>`,
+    `<ul class="ws-home-tabs" role="list" aria-label="${a(COPY.homeA.productsTabs)}">${tabs}</ul>`,
+    `<p class="ws-t-body ws-muted ws-home-products-wait" role="status">${h(COPY.feed.loadingTitle)}</p>`,
+    `<p class="ws-home-products-more"><a class="ws-home-link" href="${a(hrefOf(`/${shown[0].slug}`))}">${h(formatCopy(COPY.homeA.productsLink, { animal: shown[0].displayName }))}${HOME_ARROW}</a></p>`,
+    '</section>',
+  ];
+}
+
+/**
  * 홈 A 본문(R3 시안 v1b, 286 U3a) — client home/HomeA.tsx(Hero · StartBand)와 같은 태그·클래스·id·aria.
  *   히어로 = h1 + 부제 + 선택 바(a href=/pick — 입력 아님, 하이드레이션 후 L1) · 하단 CTA = 문장 + 채운 버튼 1(a href=/pick).
  *   후기 섹션 없음(D6: 홈 후기 비노출, ws-data testimonials 도 싣지 않는다 — 노출 경로 0 일치). 저장 타입("이어서")은 클라이언트만 알므로 정적 0.
  *   U3b(시작 카드)·U3c~e(설명 섹션 homeExplain) 는 히어로와 하단 CTA 사이.
  */
-function homeParts(m: SiteModel): { main: string[]; mainClass: string; data: WsPageData['data'] } {
+function homeParts(m: SiteModel, feed?: PageFeed): { main: string[]; mainClass: string; data: WsPageData['data'] } {
   const vets = homeVets(m);
   const types = homeTypes(m);
   const data: WsPageData['data'] = { ...emptyData(), types, vets };
+  if (feed) data.feed = feed.data;
   return {
     main: [
       '<section class="ws-hero" data-ws-section="hero" aria-labelledby="ws-hero-title">',
@@ -352,6 +371,7 @@ function homeParts(m: SiteModel): { main: string[]; mainClass: string; data: WsP
       `<p class="ws-t-body ws-muted ws-hero-sub">${h(COPY.homeA.heroSub)}</p>`,
       `<a class="ws-pick-bar" data-ws-action="pick-animal" href="${PICK_PATH}"><span class="ws-pick-bar-label">${h(COPY.homeA.heroBar)}</span><span class="ws-pick-bar-go">${PICK_BAR_ARROW}</span></a>`,
       '</section>',
+      ...homeProducts(types, feed),
       ...homeStarters(types),
       ...homeExplain(data),
       '<section class="ws-start" data-ws-section="start" aria-labelledby="ws-start-title">',
@@ -418,7 +438,7 @@ export function renderPick(m: SiteModel, ctx: PageContext): RenderedPage {
     title: `${COPY.picker.title}${COPY.site.titleSuffix}`,
     description: `${COPY.picker.title}. ${COPY.site.description}`,
     crumbs: [HOME, { name: COPY.picker.title, path: PICK_PATH }],
-    ...homeParts(m),
+    ...homeParts(m, ctx.feed),
     aside,
   });
 }

@@ -18,6 +18,7 @@ import { Setup100Watcher } from './checklist/reached100';
 import type { CapturedStatic } from './app/staticCapture';
 import HomeA from './home/HomeA';
 import HomeBFeed from './home/HomeBFeed';
+import HomeProducts from './home/HomeProducts';
 import { tipsFromCaptured } from './home/tipsCapture';
 import Footer from './shell/Footer';
 import { feedFooterAli, feedFooterOn } from './supply/feedBlock';
@@ -90,7 +91,7 @@ export default function App({ page, captured, storedTypeId }: AppProps) {
 
   let view;
   if (rv.view === 'homeA') {
-    view = <HomeA page={page} continueType={continueType} onPick={openL1} />;
+    view = <HomeA page={page} continueType={continueType} onPick={openL1} products={<HomeProducts page={livePage} onGridAffiliate={setGridAff} onGridAli={setGridAli} />} />;
   } else if (rv.view === 'homeB') {
     view = <HomeBFeed page={livePage} type={rv.type} tips={capturedTips} onGridAffiliate={setGridAff} onGridAli={setGridAli} onOpenL1={openL1} onOpenL2={openL2} onOpenL8={openL8} />;
   } else if (rv.view === 'vet') {

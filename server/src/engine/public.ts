@@ -304,6 +304,12 @@ export interface WsFeedData {
   ali?: string[];
   /** ali 중 쿠팡 행이 하나도 없는 품목 — 이 품목 화면에는 쿠팡 고지를 두지 않는다. */
   aliOnly?: string[];
+  /**
+   * 홈 A(HOME·SAVE·PICK) 변형만 — 상품 구역의 동물 탭. 이때 items·all·rail 은 빈 배열이고 ali·aliOnly 는 없다.
+   *   types: 최소 규격 미달이 아닌 「전체 상품」 행이 1개 이상인 타입만(노출 순서). all = 그 타입의 품목 id(요구사항 순서).
+   *   names: 위 품목 전부의 이름(품목 칩) — 정확히 그 집합만.
+   */
+  home?: { types: { typeId: string; all: string[] }[]; names: Record<string, string> };
 }
 
 /**

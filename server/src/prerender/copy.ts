@@ -28,10 +28,10 @@ const PICK_QUESTION = '어떤 친구와 함께하나요?';
 export const COPY = deepFreeze({
   site: {
     name: 'WithSmall',
-    homeTitle: 'WithSmall — 작은 친구의 첫 준비',
-    titleSuffix: ' — WithSmall',
-    description: sent('작은 반려동물을 처음 맞을 때, 지금 필요한 것과 아직 필요 없는 것을 종별 기준으로 정리해 드려요.'),
-    typeTitle: '{animal} 준비 — 지금 필요한 것과 규격',
+    homeTitle: '햄스터·기니피그·저빌 처음 키우기 준비물 — 위드스몰',
+    titleSuffix: ' — 위드스몰',
+    description: sent('햄스터·기니피그·저빌을 처음 키울 때 필요한 준비물과 케이지 크기 기준을 위드스몰이 동물별로 정리해 드려요.'),
+    typeTitle: '{animal} 키우기 준비물과 케이지 크기',
     /** Appended to a meta description shorter than 40 characters. */
     descriptionTail: sent('위드스몰이 종별 기준으로 준비할 것을 정리해 드려요.'),
     typeDescription: sent('{animal} 준비에 지금 필요한 것과 아직 필요 없는 것을 종별 기준으로 정리해 드려요.'),
@@ -60,6 +60,10 @@ export const COPY = deepFreeze({
     heroSub: sent('준비물부터 크기까지, 함께 골라요.'),
     /** 히어로 선택 바(입력 아님 — /pick 링크, 하이드레이션 후 L1). L1 제목(picker.title)과 같은 문장(286 U4 통일). */
     heroBar: PICK_QUESTION,
+    /** 상품 구역(상품 피드가 켜진 때만) — 동물 탭 + 그 동물의 「전체 상품」 격자. */
+    productsTitle: sent('준비물을 바로 둘러봐요'),
+    productsTabs: '동물 고르기',
+    productsLink: '{animal} 준비물 자세히 보기',
     reviewsTitle: '실제 이용 후기 — 이용이 확인된 분들만',
     reviewVerifiedChip: '이용 확인',
     startTitle: sent('어떤 친구와 함께하나요?'),

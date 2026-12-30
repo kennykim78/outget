@@ -64,12 +64,16 @@ export interface FeedOutput {
   /** 이번 빌드에서 살아 있는 단계(full 이면 ['full','noprice'], noprice 면 ['noprice'], 피드 없음 []). */
   stages: FeedLiveStage[];
   types: Map<string, FeedTypeOut>;
+  /** 홈 A(HOME·SAVE·PICK) ws-data data.feed — 미달 아닌 「전체 상품」 행이 있는 타입이 없으면 빈 객체. */
+  home: Partial<Record<FeedLiveStage, WsFeedData>>;
 }
 
 // N11: 런타임(spa.ts)도 읽는 이름이라 엔진 상수로 옮기고 여기선 다시 내보낸다(런타임이 prerender 모듈에 닿지 않게).
 export { FEED_MANIFEST_FILE } from '../engine/feed-types.js';
 /** C1 ③ — 피드 변형 페이지의 ws-data 증가 상한(바이트, `,"feed":` 포함). */
 export const FEED_WS_DATA_MAX_BYTES = 1536;
+/** 홈 A 변형의 상한 — 카드 없이 타입별 품목 id 와 품목 이름만 싣는다. */
+export const FEED_HOME_WS_DATA_MAX_BYTES = 3072;
 const SAFE_SEG = /^[a-z0-9][a-z0-9-]*$/;
 
 const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
@@ -135,8 +139,16 @@ export function fitWsFeed(stage: FeedLiveStage, freshMs: number, checkedOn: stri
   return f;
 }
 
+/** 홈 A data.feed — 상한을 넘으면 자르지 않고 빌드를 멈춘다. */
+export function homeWsFeed(stage: FeedLiveStage, freshMs: number, checkedOn: string, home: NonNullable<WsFeedData['home']>): WsFeedData {
+  const f: WsFeedData = { v: 1, stage, freshMs, ...(stage === 'full' ? { priceCheckedOn: checkedOn } : {}), items: [], all: [], rail: [], home };
+  if (feedWsDataBytes(f) > FEED_HOME_WS_DATA_MAX_BYTES) throw new Error(`feed-out: 홈 data.feed ${FEED_HOME_WS_DATA_MAX_BYTES}B 초과`);
+  if (!isWsFeedData(f)) throw new Error('feed-out: 홈 data.feed 형식 위반(isWsFeedData)');
+  return f;
+}
+
 export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: string, input: ProductFeedInput): FeedOutput {
-  const out: FeedOutput = { files: new Map(), manifest: null, rail: new Map(), stages: [], types: new Map() };
+  const out: FeedOutput = { files: new Map(), manifest: null, rail: new Map(), stages: [], types: new Map(), home: {} };
   // 373 D4: 기한 기준 = generatedAt·행 fetchedAt 중 가장 오래된 값(selectFeedRows 와 같은 feedFreshAt) — 오래된 fetchedAt 이
   //   가격·블록 기한을 늘리지 못한다. manifest.generatedAt 도 이 값(런타임 spa 단계 계산의 원천). D3: 미래 → nofeed.
   const freshAt = feedFreshAt(input.generatedAt, input.rows);
@@ -150,6 +162,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
   const checkedOn = `${pad(d.year, 4)}-${pad(d.month)}-${pad(d.day)}`;
   const full: string[] = [];
   const noprice: string[] = [];
+  const home: NonNullable<WsFeedData['home']> = { types: [], names: {} };
   for (const t of model.types) {
     const segs = t.slug.split('/');
     if (!segs.every((s) => SAFE_SEG.test(s))) throw new Error(`feed-out: slug 형식 밖 ${t.id}`);
@@ -157,6 +170,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
     const unknownCards: PublicFeedRailCard[] = []; // 통과 행이 없는 품목의 「규격 미확인」 카드 — 통과 카드 뒤(예산 초과 시 먼저 빠진다)
     const blocks: FeedTypeOut['blocks'] = new Map();
     const allIds: string[] = [];
+    const homeIds: string[] = [];
     const aliIds: string[] = [];
     const aliOnlyIds: string[] = [];
     for (const r of t.requirements) {
@@ -167,6 +181,11 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
       const all = selectFeedCatalog(cat, t.id, itemId, input.rows, selectOpts);
       if (all !== null && all.rows.length > 0) {
         allIds.push(itemId);
+        // 홈 A 에는 미달 행을 싣지 않는다 — 전부 미달인 품목은 칩·요청도 없다.
+        if (all.rows.some((x) => x.fit !== 'BELOW')) {
+          homeIds.push(itemId);
+          home.names[itemId] = r.pub.item.name;
+        }
         for (const st of stages) {
           const file = feedJsonFile(t.slug, `${itemId}.all`, st);
           out.files.set(file, `${JSON.stringify(catalogJson(t.id, itemId, all, st === 'full', checkedOn))}\n`);
@@ -203,6 +222,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
         cards.push(s.showPrice ? { ...card, price: f.price } : card);
       }
     }
+    if (homeIds.length > 0) home.types.push({ typeId: t.id, all: homeIds });
     cards.push(...unknownCards);
     if (cards.length > 0) out.rail.set(t.id, cards);
     // 추천 0 이어도 전체 목록이 있으면 data.feed 를 낸다(items·rail 빈 배열).
@@ -221,6 +241,7 @@ export function buildFeedOutputs(seed: SeedBundle, model: SiteModel, asOf: strin
   }
   if (noprice.length === 0) return out;
   out.stages = stages;
+  if (home.types.length > 0) for (const st of stages) out.home[st] = homeWsFeed(st, genMs, checkedOn, home);
   const { priceUntil, blockUntil } = feedDeadlines(genMs);
   out.manifest = {
     v: 1,

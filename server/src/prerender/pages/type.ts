@@ -1,7 +1,7 @@
 // 타입 홈 B(R4 시안 home_selected 톤 + PRD US-003 섹션 — 컨텍스트 헤더 + 지금·나중·처음 준비·규격·준비물·병원·저장) · 구성안(/setup)
 //   · 레이어 L4/L5/L7(부모 페이지 + 레이어 본문, UX §2.2).
 //   D18: ① 은 L3 이전 상태 — 숫자 없이 "필수 준비를 먼저 확인해요" + REQUIRED 항목 카드(neutral).
-import { PICK_PATH, hasSpecStandard, SET_TIERS, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type SetProductView, type WsPageData } from '../../engine/index.js';
+import { PICK_PATH, hasSpecStandard, SET_TIERS, FEED_EXCLUDED_CATEGORIES, pickTipList, chipSpecText, figureValueText, minSpecFigure, reasonLine, hasCompleteOptionLabels, isFieldOptionalForDisplay, optionLabel, splitLabel, visibleSpecFields, type MinSpecFigure, type PublicProduct, type PublicVet, type SetProductView, type WsPageData } from '../../engine/index.js';
 import { affiliateDisclosureOn, renderableSearchLinks } from '../affiliate.js';
 import { COPY, aliasWithParticle, formatCopy, objectParticle } from '../copy.js';
 import { escapeAttr as a, escapeHtml as h } from '../html.js';
@@ -191,6 +191,13 @@ export function generalInfoNote(t: Pick<TypeModel, 'pub'>): string {
   return t.pub.generalInfo ? `<p class="ws-t-meta ws-muted ws-context-note" data-ws-notice="general-info">${h(COPY.generalInfo.notice)}</p>` : '';
 }
 
+/** 「전체 상품」 격자 자리(피드 변형만) — client home/HomeBFeed.tsx 의 첫 렌더(읽는 중)와 같은 마크업·같은 대상 조건(feedCatalogPathFor). */
+function gridWait(ctx: PageContext, t: TypeModel): string {
+  const all = ctx.feed?.data.all ?? [];
+  const has = t.requirements.some((r) => !r.pub.generalInfo && all.includes(r.pub.supplyItemId) && !FEED_EXCLUDED_CATEGORIES.includes(r.item.category));
+  return has ? `<p class="ws-t-body ws-muted ws-home-products-wait" role="status">${h(COPY.feed.loadingTitle)}</p>` : '';
+}
+
 function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): string {
   const required = t.requirements.filter((r) => r.pub.priority === 'REQUIRED');
   const later = t.requirements.filter((r) => r.pub.priority === 'NOT_NOW');
@@ -324,6 +331,7 @@ function typeMain(m: Pick<SiteModel, 'sets'>, ctx: PageContext, t: TypeModel): s
     `<a class="ws-context-change" data-ws-action="change-animal" href="${PICK_PATH}" aria-label="${a(COPY.nav.changeFriend)}">${h(COPY.homeB.change)}</a>`,
     homeSearch(),
     '</section>',
+    gridWait(ctx, t),
     ...nowSection,
     productsSection,
     mallSection,
