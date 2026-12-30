@@ -205,7 +205,7 @@ describe('K6 지역검색 프록시 결과', () => {
   });
 
   const reply = (body: unknown) => vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(body) } as unknown as Response);
-  const item = { name: '숲동물병원', address: '', roadAddress: '서울 마포구 길 1', mapUrl: 'https://map.naver.com/p/search/x' };
+  const item = { name: '숲동물병원', address: '', roadAddress: '서울 마포구 길 1', mapUrl: naverMapSearchUrl('x') };
   const enter = () => fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
   const opened = () => vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
