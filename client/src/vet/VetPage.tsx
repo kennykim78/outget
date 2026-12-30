@@ -1,8 +1,8 @@
 // /vet · /vet/{region} — S15 「주변 병원·소동물 샵 찾기」(01_architect_plan S15).
 //   시·군·구 텍스트 입력 → 네이버 지도 웹 검색 딥링크(engine naverMapSearchUrl 단일 헬퍼, 새 창, 키 0).
 //   불변식 ⑧: 위치 권한·현재 위치 조회 0, 입력값 저장 0(상태로만 들고 있다 — localStorage·sessionStorage·쿼리 0).
-//   K6: 서버 /api/vet/search(네이버 지역검색 프록시)가 enabled:true 일 때만 입력 뒤 700ms 에 결과 목록을 딥링크 아래에 추가 표시.
-//   enabled:false·오류·이 모듈 첫 렌더에는 서버 호출 0, 마크업은 현행 그대로(프리렌더·하이드레이션 불변). 서버는 입력을 저장·기록하지 않는다.
+//   K6: 서버 /api/vet/search(네이버 지역검색 프록시)가 enabled:true 일 때만 입력 뒤 700ms(또는 Enter)에 결과 목록을 화면에 표시.
+//   결과가 있으면 딥링크는 결과 아래로 내려간다. enabled:false·오류·이 모듈 첫 렌더에는 서버 호출 0, 마크업은 현행 그대로(프리렌더·하이드레이션 불변). 서버는 입력을 저장·기록하지 않는다.
 //   불변식 ⑤: 의료 판단 문구 0 — 안내는 「병원에 문의」(COPY.vet.visitNote)까지만.
 //   기존 병원 목록·지도·필터·제보(vets 데이터, VetMap, VetReportForm)는 화면에서 쓰지 않는다(데이터·모듈은 보존).
 //   /vet/{region} 은 그 지역 이름을 입력칸 처음 값으로만 채운다(URL 텍스트, 저장 아님).
@@ -66,6 +66,8 @@ export default function VetPage({ page }: VetPageProps) {
   const off = useRef(false);
   const shown = useRef(false);
   const linksRef = useRef<HTMLParagraphElement>(null);
+  // 입력칸 Enter 가 기다리지 않고 부르는 현재 검색어의 조회(검색어 1개당 1회). 검색 불가·비활성이면 null.
+  const search = useRef<(() => Promise<Found | null>) | null>(null);
   const put = (v: Found | null) => {
     if (v === null && !shown.current) return;
     shown.current = v !== null;
@@ -79,26 +81,49 @@ export default function VetPage({ page }: VetPageProps) {
       return undefined;
     }
     let alive = true;
-    const timer = setTimeout(() => {
-      Promise.all([fetchOne('hospital', q), fetchOne('shop', q)])
+    let pending: Promise<Found | null> | null = null;
+    const run = () =>
+      (pending ??= Promise.all([fetchOne('hospital', q), fetchOne('shop', q)])
         .then(([hospital, shop]) => {
-          if (!alive) return;
+          if (!alive) return null;
           if (hospital === 'off' || shop === 'off') off.current = true;
           const h = Array.isArray(hospital) ? hospital : null;
           const s = Array.isArray(shop) ? shop : null;
-          put(h === null && s === null ? null : { hospital: h ?? [], shop: s ?? [] });
+          const next = h === null && s === null ? null : { hospital: h ?? [], shop: s ?? [] };
+          put(next);
+          return next;
         })
         .catch(() => {
           if (alive) put(null);
-        });
-    }, vetSearchDeps.debounceMs);
+          return null;
+        }));
+    const timer = setTimeout(run, vetSearchDeps.debounceMs);
+    search.current = () => {
+      clearTimeout(timer);
+      return run();
+    };
     return () => {
       alive = false;
+      search.current = null;
       clearTimeout(timer);
     };
   }, [text]);
   const newWindow = copyAt('a11y.newWindow');
   const visitNote = copyAt('vet.visitNote');
+  // 화면에 결과가 있으면 지도 검색 링크는 그 아래 보조 버튼이 된다(Kenny 12/30: 결과를 화면 안에서).
+  const listed = found !== null && found.hospital.length + found.shop.length > 0;
+  const openMap = () => linksRef.current?.querySelector('a')?.click();
+  const onEnter = () => {
+    const go = search.current;
+    if (!go || off.current) {
+      openMap();
+      return;
+    }
+    // 화면 안 검색 먼저. 결과를 못 얻었고 검색어가 그대로일 때만 지도 검색을 연다.
+    void go().then((v) => {
+      if (search.current === go && (!v || v.hospital.length + v.shop.length === 0)) openMap();
+    });
+  };
 
   const link = (href: string, label: string, variant: 'fill' | 'outline') => (
     <a className={`ws-btn ws-btn--${variant}`} href={href} target="_blank" rel="noopener noreferrer">
@@ -124,18 +149,14 @@ export default function VetPage({ page }: VetPageProps) {
             maxLength={40}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              // Enter = 첫 번째 지도 검색 링크. 한글 조합 확정용 Enter 는 건너뛴다.
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) linksRef.current?.querySelector('a')?.click();
+              // Enter = 화면 안 검색(꺼져 있으면 첫 번째 지도 검색 링크). 한글 조합 확정용 Enter 는 건너뛴다.
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) onEnter();
             }}
           />
         </p>
         <noscript>
           <p className="ws-vet-hint">{C.noScript}</p>
         </noscript>
-        <p className="ws-vet-search-links" ref={linksRef}>
-          {link(vetSearchUrl(text, C.vetQuery), C.vetLink, 'fill')}
-          {link(vetSearchUrl(text, C.shopQuery), C.shopLink, 'outline')}
-        </p>
         {found ? (
           <div className="ws-vet-results" data-ws-vet-results="">
             {([[C.resultsVetTitle, found.hospital], [C.resultsShopTitle, found.shop]] as const).map(([title, list]) =>
@@ -162,6 +183,10 @@ export default function VetPage({ page }: VetPageProps) {
             <p className="ws-vet-hint">{C.resultsNote}</p>
           </div>
         ) : null}
+        <p className="ws-vet-search-links" ref={linksRef}>
+          {link(vetSearchUrl(text, C.vetQuery), C.vetLink, listed ? 'outline' : 'fill')}
+          {link(vetSearchUrl(text, C.shopQuery), C.shopLink, 'outline')}
+        </p>
         <p className="ws-vet-hint">{C.privacyNote}</p>
         {visitNote ? <p className="ws-vet-hint">{visitNote}</p> : null}
       </div>
