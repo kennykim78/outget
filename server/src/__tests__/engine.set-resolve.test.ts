@@ -14,6 +14,7 @@ import {
   resolveSetPicks,
   setPicksAt,
   setTotals,
+  shownFeedKeys,
   type CuratedProductRec,
   type ResolveSetPicksInput,
   type SeedBundle,
@@ -522,6 +523,65 @@ describe('setTotals — 보유 제외(클라 재계산)', () => {
       ['COUPANG', ['wheel', 'bedding']],
     ]);
     expect(v.totals.openOrder).toEqual(['cage', 'wheel', 'bedding']);
+  });
+});
+
+describe('resolveSetPicks — 가성비·균형 피드 순서(Kenny 12/30)', () => {
+  const BUD = bundleOf('sb-dwarf-budget');
+  const won = (title: string, amount: number | null, over: Partial<FeedRowIn> = {}, item = 'wheel') =>
+    row(item, title, { price: amount === null ? null : { amount, currency: 'KRW' }, ...over });
+  const small = won('햄스터 쳇바퀴 10cm 통면', 1000);
+  const smallMesh = won('햄스터 쳇바퀴 10cm 메쉬', 500);
+  const unread = won('햄스터 쳇바퀴', 2000);
+  const pass = won('햄스터 쳇바퀴 26cm 통면', 9000);
+  const noPrice = won('햄스터 쳇바퀴 조용한', null, { rank: 0 });
+  const all = [pass, noPrice, unread, smallMesh, small];
+  const run = (bundle: SetupBundleRec, rows: FeedRowIn[], over: Partial<ResolveSetPicksInput> = {}) =>
+    resolveSetPicks(cat, input({ bundle, feed: { rows, generatedAt: GEN, fixture: false }, products: [], ...over }))!;
+  const titles = (v: ReturnType<typeof run>, id = 'wheel') => {
+    const x = itemOf(v, id);
+    return x.picked ? [x.picked, ...x.candidates].map((p) => p.title) : [];
+  };
+
+  it('가성비: 가격 낮은 순, 크기 미달은 작아요 표시, 가격 없는 행은 맨 뒤, 망 바닥까지 걸린 행은 0', () => {
+    const it0 = itemOf(run(BUD, all), 'wheel');
+    expect([it0.picked!, ...it0.candidates].map((p) => [p.badge, p.title, p.price])).toEqual([
+      ['TOO_SMALL', small.title, null],
+      ['LISTED_UNKNOWN', unread.title, null],
+      ['LISTED_PASS', pass.title, null],
+      ['LISTED_UNKNOWN', noPrice.title, null],
+    ]);
+  });
+  it('72h 넘은 빌드도 같은 순서', () => {
+    expect(titles(run(BUD, all, { buildAtMs: GEN_MS + 80 * H }))).toEqual(titles(run(BUD, all)));
+  });
+  it('가성비도 FOOD 는 빈자리, 규칙 0 품목은 △, 판매처 링크 있는 운영자 상품이 있으면 자동 채움 없음', () => {
+    const v = run(BUD, [won('햄스터 사료 1kg', 100, {}, 'food'), won('햄스터 나무 은신처', 100, {}, 'hideout')]);
+    expect(itemOf(v, 'food').picked).toBeNull();
+    expect(itemOf(v, 'hideout').picked).toMatchObject({ badge: 'CHECK_NEEDED' });
+    const linked = products((x) => {
+      for (const p of x) if (p.supplyItemId === 'wheel') p.offers = [{ shop: 'NAVER', url: 'https://smartstore.naver.com/s/products/1', priceKrw: null, priceCheckedAt: null }];
+    });
+    expect(itemOf(run(BUD, all, { products: linked }), 'wheel').picked).toBeNull();
+  });
+  it('균형: 미달 0, 가성비가 보인 상품(링크·사진)을 빼고 중간값 0.5~1.5배 안의 첫 행이 대표', () => {
+    const hs = [100, 200, 300, 400, 5000, 1000, 900].map((n, i) => won(`햄스터 나무 은신처 ${i}호`, n, {}, 'hideout')); // 중간값 400
+    const twin = won('햄스터 나무 은신처 쌍둥이', 410, { imageUrl: 'https://ae-pic-a1.aliexpress-media.com/t.jpg' }, 'hideout');
+    const bud = run(BUD, [...hs, small]);
+    expect(titles(bud, 'hideout')).toEqual(hs.slice(0, 4).map((x) => x.title));
+    const shown = new Map(shownFeedKeys(bud));
+    // 남은 5000·1000·900 은 모두 밴드(200~600) 밖 → 중간값에 가장 가까운 900
+    const bal = run(BAL, [...hs, small], { shownElsewhere: shown });
+    expect(titles(bal, 'hideout')).toEqual([hs[6]!.title, hs[4]!.title, hs[5]!.title]);
+    expect(titles(bal)).toEqual([]);
+    const mid = won('햄스터 나무 은신처 중간', 450, {}, 'hideout');
+    expect(titles(run(BAL, [...hs, mid], { shownElsewhere: shown }), 'hideout')[0]).toBe(mid.title);
+    const keyed = new Map([['hideout', new Set([twin.imageUrl!])]]);
+    expect(titles(run(BAL, [twin, mid], { shownElsewhere: keyed }), 'hideout')).toEqual([mid.title]);
+  });
+  it('균형: 남는 행이 없으면 겹쳐도 채운다', () => {
+    const only = won('햄스터 나무 은신처', 100, {}, 'hideout');
+    expect(titles(run(BAL, [only], { shownElsewhere: shownFeedKeys(run(BUD, [only])) }), 'hideout')).toEqual([only.title]);
   });
 });
 

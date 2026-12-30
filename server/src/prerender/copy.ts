@@ -650,6 +650,8 @@ export const COPY = deepFreeze({
    *   화면 제목은 시드 구성안 이름(bundle.name). 가격은 운영자 입력 offers.priceKrw·확인일만(K9, 피드 행 가격 0), 결제는 각 판매처(불변식 ④).
    */
   set: {
+    /** 가성비(BUDGET) 세트 설명(Kenny 12/30) — 크기 미달 상품도 담기므로 서명된 시드 문구(「기준은 지키고」) 대신 쓴다. */
+    budgetPurpose: sent('꼭 필요한 것만 모아 가격이 낮은 상품부터 보여드려요.'),
     itemsFilled: '상품 담긴 품목 {n}/{total}',
     total: '합계 {amount}',
     totalCount: '가격 확인된 {n}/{total}개 합계',

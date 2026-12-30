@@ -55,13 +55,14 @@ function productOf(row: Element, scope: Element): SetProductView | null {
   const unknown = source === 'FEED' && scope.querySelector('.ws-feed-unknown') !== null;
   // 「△ 규격 확인 필요」(규칙 0 품목) — 「규격 미확인」도 같은 배지 클래스라 안내 줄로 먼저 가른다.
   const check = source === 'FEED' && !unknown && scope.querySelector('.ws-feed-badge--check') !== null;
+  const small = source === 'FEED' && scope.querySelector('.ws-catalog-small') !== null;
   return {
     source,
     productId: null,
     provider: null,
     title: scope.querySelector('.ws-set-title')?.textContent ?? '',
-    badge: unknown ? 'LISTED_UNKNOWN' : check ? 'CHECK_NEEDED' : source === 'FEED' ? 'LISTED_PASS' : 'MEETS_MIN',
-    verdict: unknown || check ? null : 'OK',
+    badge: small ? 'TOO_SMALL' : unknown ? 'LISTED_UNKNOWN' : check ? 'CHECK_NEEDED' : source === 'FEED' ? 'LISTED_PASS' : 'MEETS_MIN',
+    verdict: small || unknown || check ? null : 'OK',
     specValues: {},
     imageUrl: null,
     link: go && isShop(shop) ? { shop, url: go.getAttribute('href') ?? '', affiliate: (go.getAttribute('rel') ?? '').split(/\s+/).includes('sponsored') } : null,

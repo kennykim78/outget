@@ -353,7 +353,7 @@ describe('피드 켠 세트 변형(Kenny 12/30 D1·D2)', () => {
   const cat = createCatalog(seed);
   const at = seed.animalTypes.find((x) => x.id === DW)!;
   let seq = 0;
-  const row = (item: string, title: string): FeedRowIn => ({
+  const row = (item: string, title: string, amount = 12900): FeedRowIn => ({
     provider: 'ALIEXPRESS',
     animalTypeId: DW,
     supplyItemId: item,
@@ -362,12 +362,12 @@ describe('피드 켠 세트 변형(Kenny 12/30 D1·D2)', () => {
     title,
     url: `https://s.click.aliexpress.com/e/_Set${seq}x`,
     imageUrl: 'https://ae-pic-a1.aliexpress-media.com/image1/x.jpg',
-    price: { amount: 12900, currency: 'KRW' },
+    price: { amount, currency: 'KRW' },
     fetchedAt: GEN,
   });
   const rows = [
     row('wheel', '햄스터 쳇바퀴 26cm 통면 스탠드'),
-    row('wheel', '햄스터 쳇바퀴 10cm 통면'),
+    row('wheel', '햄스터 쳇바퀴 10cm 통면', 5000),
     ...[1, 2, 3, 4, 5].map((n) => row('hideout', `햄스터 나무 은신처 ${n}호`)),
     row('food', '햄스터 사료 1kg'),
   ];
@@ -418,5 +418,18 @@ describe('피드 켠 세트 변형(Kenny 12/30 D1·D2)', () => {
   });
   it('화면 문구 금지어 0', () => {
     expect(lintText(visible(mainOf(detail)))).toEqual([]);
+  });
+  it('가성비 세트: 상세·구매 목록 모두 크기 미달 행에 「이 동물엔 작아요」, 설명은 새 문장, 사료 행 0', () => {
+    const bud = 'hamster/dwarf/setup/sb-dwarf-budget';
+    for (const f of [`${bud}/index.feed.html`, `${bud}/buy/index.feed.html`]) {
+      const w = li(b.files.get(f) ?? '', 'wheel');
+      expect(w, f).toContain('ws-catalog-small');
+      expect(w, f).toContain(COPY.feed.tooSmall);
+    }
+    const page = mainOf(b.files.get(`${bud}/index.feed.html`) ?? '');
+    expect(page).toContain(COPY.set.budgetPurpose);
+    expect(page).not.toContain('기준은 지키고');
+    expect(page).not.toContain('햄스터 사료 1kg');
+    expect(lintText(visible(page))).toEqual([]);
   });
 });
