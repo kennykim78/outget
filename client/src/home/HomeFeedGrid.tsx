@@ -11,14 +11,17 @@ export const HOME_GRID_NOTE_ID = 'ws-aff-feed-grid';
 /** 「전체」에서 품목마다 한 번에 가져오는 행 수. */
 export const GRID_MIX = 2;
 
+/** 격자가 읽는 요구사항 필드만 — 홈 A 는 품목 이름만 갖고 있다(대체 사진 없음). */
+export type GridRequirement = Pick<PublicRequirement, 'animalTypeId' | 'supplyItemId' | 'photo'> & { item: Pick<PublicRequirement['item'], 'name'> };
+
 export interface GridGroup {
-  requirement: PublicRequirement;
+  requirement: GridRequirement;
   rows: PublicFeedCatalogRow[];
   priceCheckedOn?: string;
 }
 
 /** 읽은 파일 → 품목별 묶음. 미달 행 제거, 남는 행이 없는 품목은 칩·격자에서 뺀다. 순서 = 입력(품목) 순서. */
-export function gridGroups(catalogs: readonly PublicFeedCatalog[], reqs: readonly PublicRequirement[]): GridGroup[] {
+export function gridGroups(catalogs: readonly PublicFeedCatalog[], reqs: readonly GridRequirement[]): GridGroup[] {
   return catalogs.flatMap((c) => {
     const requirement = reqs.find((r) => r.supplyItemId === c.supplyItemId);
     const rows = c.rows.filter((r) => r.fit !== 'BELOW');
@@ -27,7 +30,7 @@ export function gridGroups(catalogs: readonly PublicFeedCatalog[], reqs: readonl
 }
 
 /** 품목 id → 홈에서 뺀 미달 행 수(0 인 품목은 없음). 노출 요구사항 밖 파일은 세지 않는다. */
-export function gridBelow(catalogs: readonly PublicFeedCatalog[], reqs: readonly PublicRequirement[]): ReadonlyMap<string, number> {
+export function gridBelow(catalogs: readonly PublicFeedCatalog[], reqs: readonly GridRequirement[]): ReadonlyMap<string, number> {
   return new Map(
     catalogs.flatMap((c) => {
       const n = c.rows.filter((r) => r.fit === 'BELOW').length;

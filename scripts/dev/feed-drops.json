@@ -1,5 +1,5 @@
 {
-  "note": "Rows removed by eye check (12/23, 12/24, 12/25, 12/28): animal|item|photo file name. Add a line for every row removed later.",
+  "note": "Rows removed by eye check (12/23, 12/24, 12/25, 12/28, 12/30): animal|item|photo file name. Add a line for every row removed later.",
   "drops": [
     "budgie|bird-cage|S062b104e369b483a9f5524aec7a36ed2z.jpg",
     "gerbil-mongolian|bedding|S14b9cedab8e14da79776d5e93536690bs.jpg",
@@ -169,6 +169,25 @@
     "lovebird-peach|cage-cover|Sc85a8482e5984643b77ffdeb2af321a8r.jpg",
     "lovebird-peach|water|S474f13f1935849c5b919c2c793ba46deF.jpg",
     "lovebird-peach|water|S7a9d23fbfbfc4563b8bbba6f888ef626K.jpg",
-    "sun-conure|foraging-toy|S495bef072a494f2b88c3093355dacf89Z.jpg"
+    "sun-conure|foraging-toy|S495bef072a494f2b88c3093355dacf89Z.jpg",
+    "hamster-golden|chew|Sb5626217bd6e4ee5b55e9618d63850e2T.jpg",
+    "hamster-dwarf|chew|Sb5626217bd6e4ee5b55e9618d63850e2T.jpg",
+    "gerbil-mongolian|chew|Sb5626217bd6e4ee5b55e9618d63850e2T.jpg",
+    "gerbil-mongolian|wheel|S57373e66aa8a425d876b07458edd038d3.jpg",
+    "hamster-golden|water|Sce8c1fbee7bf4cfd8a04b156b971964dq.jpg",
+    "hamster-dwarf|water|Sce8c1fbee7bf4cfd8a04b156b971964dq.jpg",
+    "gerbil-mongolian|water|Sce8c1fbee7bf4cfd8a04b156b971964dq.jpg",
+    "gerbil-mongolian|hideout|Se86a754dfbef4b70af7a1dbb220165c4A.jpg",
+    "gerbil-mongolian|hideout|S8dd32e745c19482b835f4b99a61e97b4g.jpg",
+    "hamster-dwarf|cage|Sb0eec1203f664998a503253bd20db7fei.jpg",
+    "hamster-dwarf|hideout|S03ff143eb1c7441681a8b566d6852424k.jpg",
+    "hamster-dwarf|carrier|Sa91da65929b248d98289bf76d001907f9.png",
+    "gerbil-mongolian|carrier|Sa91da65929b248d98289bf76d001907f9.png",
+    "hamster-dwarf|tubes|S4e3dc25fc02644519c07fd4db67f2381o.jpg",
+    "gerbil-mongolian|carrier|Sfd6a9013a2f7469abea1c190cce68122Q.jpg",
+    "guinea-pig|cage|Sfdfd3cf4b30a4b3ea487ad344d463fd7a.jpg",
+    "guinea-pig|hideout|Sbc6fcbdc5d7d4b76b7dc758cec750325o.jpg",
+    "guinea-pig|carrier|Se50b1043db6d4ce4b9777d2f5bca77045.jpg",
+    "guinea-pig|tubes|S7967160888754e54b10eec1791ded1bbU.png"
   ]
 }

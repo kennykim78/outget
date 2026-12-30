@@ -153,6 +153,17 @@ export function feedCatalogPathFor(page: WsPageData, type: PublicAnimalType | nu
   return isSameOriginPath(p) ? p : null;
 }
 
+/** 홈 A 상품 구역 — 고른 동물의 「전체 상품」 파일(data.feed.home 에 있는 품목만). 없으면 빈 목록(fetch 0). */
+export function homeCatalogTargets(page: WsPageData, type: PublicAnimalType | null): { itemId: string; path: string }[] {
+  const feed = page.data.feed;
+  if (!feed || !type) return [];
+  const ids = feed.home?.types.find((t) => t.typeId === type.id)?.all ?? [];
+  return ids.flatMap((itemId) => {
+    const path = feedJsonPath(type.slug, `${itemId}.all`, feed.stage);
+    return isSameOriginPath(path) ? [{ itemId, path }] : [];
+  });
+}
+
 /** 푸터 고지의 피드 몫(공급자별): 홈 레일 카드, 또는 열린 L4 품목의 행 공급자(data.feed.ali·aliOnly). */
 function feedFooterFor(page: WsPageData, open: { kind: string; props: Readonly<Record<string, unknown>> } | null, provider: FeedProvider): boolean {
   const feed = page.data.feed;

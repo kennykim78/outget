@@ -82,15 +82,21 @@ describe('N9 기본 파일 불변', () => {
   it('off 빌드 파일은 모두 바이트 동일, 변형은 새 경로만', () => {
     for (const [k, v] of off.files) expect(on.files.get(k), k).toBe(v);
     const added = [...on.files.keys()].filter((k) => !off.files.has(k));
-    for (const k of added) expect(k, k).toMatch(/(^|\/)feed\/[^/]+\.json$|^feed-manifest\.json$|\/index\.feed(-noprice)?\.html$/);
+    for (const k of added) expect(k, k).toMatch(/(^|\/)feed\/[^/]+\.json$|^feed-manifest\.json$|(^|\/)index\.feed(-noprice)?\.html$/);
   });
 
-  it('변형 대상: 블록 있는 타입의 TYPE 라우트 + 문서 요구사항 중 블록 있는 SIT만(SETUP·TIPS·홈 0)', () => {
+  it('변형 대상: 블록 있는 타입의 TYPE 라우트 + 문서 요구사항 중 블록 있는 SIT + 홈 A(SETUP·TIPS 0)', () => {
     for (const p of on.feedPages) {
-      expect(['TYPE', 'SUPPLY_ITEM_TYPE']).toContain(p.route.kind);
+      expect(['TYPE', 'SUPPLY_ITEM_TYPE', 'HOME', 'SAVE', 'PICK']).toContain(p.route.kind);
       expect(p.file).toBe(p.route.file.replace(/index\.html$/, p.stage === 'full' ? 'index.feed.html' : 'index.feed-noprice.html'));
     }
-    expect(on.feedPages.some((p) => p.file === 'index.feed.html')).toBe(false);
+    // 홈 A: 동물 탭 정보와 껍데기만 — 카드·제휴 링크·고지 0(목록은 클라가 고른 동물 것만 읽는다).
+    for (const file of ['index.feed.html', 'save/index.feed.html', 'pick/index.feed.html']) {
+      const p = on.feedPages.find((x) => x.file === file);
+      expect(p?.data.data.feed, file).toMatchObject({ items: [], all: [], rail: [], home: { types: [{ typeId: G }] } });
+      expect(count(p?.html ?? '', 'data-ws-section="products"'), file).toBe(1);
+      expect(count(p?.html ?? '', 'data-ws-aff='), file).toBe(0);
+    }
     // 387: food 자체는 제외지만 이 문서에서 열 수 있는 wheel 블록이 있어 변형은 존재한다.
     const food = on.feedPages.find((p) => p.file === 'supplies/food/hamster-golden/index.feed.html');
     expect(food?.data.data.feed?.items).toEqual(['wheel']);
@@ -299,6 +305,13 @@ describe('380 S3 블록 제목 — 인기순 확인 sort 허용 목록', () => {
 });
 
 describe('N9 홈 B 레일', () => {
+  it('피드 변형: 상품 격자 자리(읽는 중 줄)를 지금 필요한 것 앞에 둔다. 기본 파일에는 없다', () => {
+    const html = on.files.get('hamster/golden/index.feed.html') as string;
+    expect(count(html, 'ws-home-products-wait')).toBe(1);
+    expect(html.indexOf('ws-home-products-wait')).toBeLessThan(html.indexOf('data-ws-section="now"'));
+    expect(on.files.get('hamster/golden/index.html') as string).not.toContain('ws-home-products-wait');
+  });
+
   // 실시드엔 노출 운영자 상품이 없다(cp-001 DRAFT) — 순서 검사는 승격 픽스처(cp-001 VERIFIED)로.
   const withOps = buildSite(promoted(), { ...opts(GEN_MS + H), ...baseOptions(FIXTURE_AS_OF), productFeed: opts(GEN_MS + H).productFeed });
 

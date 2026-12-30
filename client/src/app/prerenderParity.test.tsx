@@ -902,6 +902,31 @@ describe('362 N10 피드 변형 — 프리렌더 ↔ 하이드레이션', () => 
     }
   });
 
+  it('홈 A(HOME 변형 full·noprice): 상품 구역 껍데기가 하이드레이션 전후 같다', () => {
+    for (const [s, file] of [
+      [full, 'index.feed.html'],
+      [late, 'index.feed-noprice.html'],
+    ] as const) {
+      vi.stubGlobal('fetch', () => new Promise(() => undefined));
+      const p = variant(s, file);
+      loadStatic(p);
+      const before = skel(mainEl());
+      const text = norm(mainEl().querySelector('[data-ws-section="products"]')?.textContent ?? '');
+      expect(text, file).toContain(norm(COPY.homeA.productsTitle));
+      hydrate(p);
+      const d: string[] = [];
+      diff(before, skel(mainEl()), 'main', d);
+      expect(unexplained('HOME', d)).toEqual([]);
+      expect(norm(mainEl().querySelector('[data-ws-section="products"]')?.textContent ?? '')).toBe(text);
+      act(() => root?.unmount());
+      root = null;
+      document.body.innerHTML = '';
+      resetFeedCacheForTest(); // 끝나지 않는 읽기를 다음 시험에 넘기지 않는다
+      vi.unstubAllGlobals();
+      mockMedia();
+    }
+  });
+
   it('L4 딥링크(/supplies/wheel 변형): 피드 블록 골격 프리렌더 = 하이드레이션 후, noprice 는 전후 가격·확인일 0', async () => {
     for (const [s, file] of [
       [full, 'hamster/golden/supplies/wheel/index.feed.html'],

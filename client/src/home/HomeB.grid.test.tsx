@@ -61,6 +61,17 @@ describe('동물 홈 상품 격자', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('읽는 동안·못 읽었을 때: 이름 바로 아래에 한 화면 안내 줄(아래 섹션이 밀리지 않게), now 는 접지 않는다', async () => {
+    vi.spyOn(feedDeps, 'fetch').mockImplementation(async () => new Response('', { status: 500 }));
+    home(feed(['cage', 'wheel']));
+    const wait = () => document.querySelector('section.ws-context')?.nextElementSibling;
+    expect(wait()).toHaveClass('ws-home-products-wait');
+    expect(wait()).toHaveTextContent(COPY.feed.loadingTitle);
+    await waitFor(() => expect(wait()).toHaveTextContent(COPY.feed.errorTitle));
+    expect(wait()).toHaveClass('ws-home-products-wait');
+    expect(nowFold()).toBeNull();
+  });
+
   it('이름 바로 아래 · 칩 · 품목마다 2개씩 섞기 · 미달 0 · 더 보기 · 칩 거르기', async () => {
     home(feed(['cage', 'wheel']));
     await waitFor(() => expect(grid()).not.toBeNull());
