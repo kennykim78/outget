@@ -26,6 +26,8 @@ COPY server/src ./server/src
 # N-1: 지도 Client ID 는 vite 가 빌드 시점에 import.meta.env 로 굽는다(useNaverMapLoader) — ENV 로 vite 에 전달.
 ARG VITE_NAVER_MAP_CLIENT_ID=
 ENV VITE_NAVER_MAP_CLIENT_ID=${VITE_NAVER_MAP_CLIENT_ID}
+# GA4(기본 빈 값 = 꺼짐). 같은 값을 프리렌더(처리방침)·런타임(CSP)에도 넘긴다. 시크릿 아님.
+ARG WS_GA_ID=
 RUN npm run build --workspace client
 
 # ── 2) server 빌드 (prisma generate + tsc → dist) ────────────────────────────
@@ -61,6 +63,7 @@ ARG VITE_NAVER_MAP_CLIENT_ID=
 # 상품 피드 빌드 게이트(기본 빈 값 = 꺼짐). 켜기는 Kenny 승인 뒤 — 런타임 server.env 의 WS_PRODUCT_FEED=public 도 따로 필요하다.
 ARG WS_PRODUCT_FEED=
 ARG WS_AFFILIATE_ORIGINS=
+ARG WS_GA_ID=
 RUN NODE_ENV=production node scripts/prerender.mjs \
  && node scripts/precompress.mjs \
  && node scripts/compliance-scan.mjs --require-output
@@ -101,6 +104,8 @@ COPY --from=server-build /app/server/seed ./server/seed
 # 빌드에 쓴 SITE_ORIGIN 을 런타임에도 남긴다 — env 검사가 PUBLIC_ORIGIN 불일치를 경고(config/env.ts). 시크릿 아님.
 ARG SITE_ORIGIN
 ENV SITE_ORIGIN=${SITE_ORIGIN}
+ARG WS_GA_ID=
+ENV WS_GA_ID=${WS_GA_ID}
 
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 # 백업 정리(개수 WS_BACKUP_KEEP + 나이 WS_BACKUP_MAX_AGE_DAYS) — 엔트리포인트가 sh 로 호출한다.

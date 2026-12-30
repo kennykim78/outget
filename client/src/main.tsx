@@ -24,7 +24,10 @@ import './styles/vet.css';
 import './styles/set.css';
 import { boot } from './app/boot';
 import { cacheFirstPage } from './app/cacheFirstPage';
+import { initGa } from './app/ga';
 
 boot(document, window.location);
+// After boot, which first removes the magic-link token from the URL.
+if (__WS_GA_ID__) initGa(__WS_GA_ID__, window);
 // Offline reload of the landing page; a failure only means it is not cached.
 cacheFirstPage(window).catch(() => {});

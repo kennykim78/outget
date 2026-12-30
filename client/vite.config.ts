@@ -35,8 +35,11 @@ function fromHere(rel: string): string {
   return decodeURIComponent(new URL(rel, import.meta.url).pathname).replace(/^\/(?=[A-Za-z]:)/, '');
 }
 
+declare const process: { env: Record<string, string | undefined> };
+
 // 모바일우선 PWA. 외부 사이트 수집(크롤링) 코드 없음 — 프록시는 자사 API(/api)만.
 export default defineConfig({
+  define: { __WS_GA_ID__: JSON.stringify((process.env.WS_GA_ID ?? '').trim()) },
   // 클라이언트 회귀 테스트. 테스트는 로컬(외부 출처 0, 불변식 ①).
   test: {
     environment: 'jsdom',
