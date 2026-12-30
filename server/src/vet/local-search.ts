@@ -17,7 +17,7 @@ const TIMEOUT_MS = 3000;
 
 export type VetSearchKind = 'hospital' | 'shop';
 /** 검색어 접미(지역 뒤) — 클라 딥링크 검색어와 같은 뜻. */
-const KIND_SUFFIX: Record<VetSearchKind, string> = { hospital: '특수동물병원', shop: '소동물 용품점' };
+const KIND_SUFFIX: Record<VetSearchKind, string> = { hospital: '특수동물병원', shop: '펫샵' };
 
 export interface VetSearchItem {
   name: string;
