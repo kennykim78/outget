@@ -628,7 +628,7 @@ export const COPY = deepFreeze({
      *   시·군·구 텍스트 → 네이버 지도 검색 딥링크(engine naverMapSearchUrl). 위치 권한·입력 저장 0(불변식 ⑧), 의료 판단 0(⑤).
      */
     searchTitle: '주변 병원·소동물 샵 찾기',
-    searchLead: sent('사는 곳의 시·군·구를 적으면 네이버 지도에서 바로 찾아볼 수 있어요.'),
+    searchLead: sent('사는 곳의 시·군·구를 적으면 가까운 곳을 바로 찾아볼 수 있어요.'),
     regionLabel: '시·군·구',
     regionPlaceholder: '예: 서울 마포구',
     searchPrivacy: sent('적은 지역은 저장하지 않아요. 현재 위치도 쓰지 않아요.'),
@@ -637,7 +637,7 @@ export const COPY = deepFreeze({
     shopLink: '소동물 용품점 찾기',
     /** 네이버 지도 검색어(지역 뒤에 붙는다). 「분양·펫샵」 금지(D-S12, 불변식 ②). */
     vetQuery: '특수동물병원',
-    shopQuery: '소동물 용품점',
+    shopQuery: '펫샵',
     /** K6 지역검색 프록시 결과(클라 전용 — 프리렌더 미사용). 사실 필드 라벨만, 판단 문구 0. */
     resultsVetTitle: '네이버 지역검색 결과 · 병원',
     resultsShopTitle: '네이버 지역검색 결과 · 용품점',

@@ -109,7 +109,7 @@ describe('/vet(S15 — client VetPage 와 같은 「주변 병원·소동물 샵
     const page = html(list, '/vet/서울-마포구');
     expect(page).toContain('<input id="ws-vet-region" type="text" name="region" value="서울 마포구"');
     expect(page).toContain(`href="${naverMapSearchUrl('서울 마포구 특수동물병원')}"`);
-    expect(page).toContain(`href="${naverMapSearchUrl('서울 마포구 소동물 용품점')}"`);
+    expect(page).toContain(`href="${naverMapSearchUrl('서울 마포구 펫샵')}"`);
     expect(page).toContain(`<h1>${COPY.vet.searchTitle}</h1>`);
     expect(page).toContain('<title>서울 마포구 · 주변 병원·소동물 샵 찾기');
     for (const x of ['ws-vets', 'ws-vet-filters', 'ws-region-chips', 'ws-vet-row', 'ws-filter-chip', 'tel:']) expect(page).not.toContain(x);
