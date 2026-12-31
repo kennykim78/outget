@@ -19,6 +19,7 @@ export const VET_SEARCH_COPY = {
   resultsVetTitle: COPY.vet.resultsVetTitle,
   resultsShopTitle: COPY.vet.resultsShopTitle,
   resultsNote: COPY.vet.resultsNote,
+  resultsNone: COPY.vet.resultsNone,
   resultMapLink: COPY.vet.resultMapLink,
   resultSiteLink: COPY.vet.resultSiteLink,
 } as const;

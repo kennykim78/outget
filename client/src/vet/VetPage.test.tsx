@@ -209,6 +209,16 @@ describe('K6 지역검색 프록시 결과', () => {
   const enter = () => fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
   const opened = () => vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
+  it('병원·용품점 모두 0건이면 「결과가 없어요」를 status 로 알리고 지도 링크가 남는다', async () => {
+    vetSearchDeps.fetch = reply({ enabled: true, results: [] });
+    render(<VetPage page={vetPage()} capturedMain={null} />);
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '없는 동네' } });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(VET_SEARCH_COPY.resultsNone));
+    expect(screen.queryByText(VET_SEARCH_COPY.resultsNote)).toBeNull();
+    expect(links()).toHaveLength(2);
+  });
+
   it('결과가 보이면 네이버 지도 링크는 결과 아래 보조 버튼, Enter 는 지도를 열지 않는다', async () => {
     vetSearchDeps.fetch = reply({ enabled: true, results: [item] });
     const click = opened();
