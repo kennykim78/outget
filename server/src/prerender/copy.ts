@@ -642,6 +642,7 @@ export const COPY = deepFreeze({
     resultsVetTitle: '네이버 지역검색 결과 · 병원',
     resultsShopTitle: '네이버 지역검색 결과 · 용품점',
     resultsNote: '검색 결과일 뿐이에요. 방문 전 병원에 문의해 주세요.',
+    resultsNone: sent('검색 결과가 없어요. 아래 네이버 지도에서 찾아 주세요'),
     resultMapLink: '네이버 지도',
     resultSiteLink: '홈페이지',
   },

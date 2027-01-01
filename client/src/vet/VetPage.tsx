@@ -112,6 +112,8 @@ export default function VetPage({ page }: VetPageProps) {
   const visitNote = copyAt('vet.visitNote');
   // 화면에 결과가 있으면 지도 검색 링크는 그 아래 보조 버튼이 된다(Kenny 12/30: 결과를 화면 안에서).
   const listed = found !== null && found.hospital.length + found.shop.length > 0;
+  // 입력한 뒤에만 status 를 둔다(첫 화면은 프리렌더와 같게). 결과보다 먼저 있어야 읽어 준다.
+  const [typed, setTyped] = useState(false);
   const openMap = () => linksRef.current?.querySelector('a')?.click();
   const onEnter = () => {
     const go = search.current;
@@ -147,7 +149,10 @@ export default function VetPage({ page }: VetPageProps) {
             placeholder={C.regionPlaceholder}
             autoComplete="off"
             maxLength={40}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setTyped(true);
+            }}
             onKeyDown={(e) => {
               // Enter = 화면 안 검색(꺼져 있으면 첫 번째 지도 검색 링크). 한글 조합 확정용 Enter 는 건너뛴다.
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) onEnter();
@@ -157,7 +162,12 @@ export default function VetPage({ page }: VetPageProps) {
         <noscript>
           <p className="ws-vet-hint">{C.noScript}</p>
         </noscript>
-        {found ? (
+        {typed ? (
+          <p className="ws-vet-hint" role="status">
+            {found && !listed ? C.resultsNone : ''}
+          </p>
+        ) : null}
+        {found && listed ? (
           <div className="ws-vet-results" data-ws-vet-results="">
             {([[C.resultsVetTitle, found.hospital], [C.resultsShopTitle, found.shop]] as const).map(([title, list]) =>
               list.length === 0 ? null : (
