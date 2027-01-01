@@ -62,12 +62,14 @@ export function judge({ trial, base, drops, hidden, unshown }) {
   if (rows.length === 0 || rows.length < last * MIN_TOTAL_RATIO) problems.push(`total ${rows.length} rows is under 70% of ${last}`);
   const noPrice = rows.filter((r) => !r.price).length;
   if (noPrice > 0) problems.push(`${noPrice} rows without a price`);
-  return { publish, added: rows.filter((r) => !known.has(rowId(r))), problems };
+  const added = rows.filter((r) => !known.has(rowId(r)));
+  // Same item and photo was once dropped for another animal: flagged for the later look, still published.
+  return { publish, added: added.map((r) => (diff.suspect.has(rowKey(r)) ? { ...r, suspect: true } : r)), problems };
 }
 
 export const addedReport = (added) =>
   `${JSON.stringify(
-    added.map((r) => ({ key: rowKey(r), title: r.title, imageUrl: r.imageUrl, price: r.price?.amount ?? null })),
+    added.map((r) => ({ key: rowKey(r), title: r.title, imageUrl: r.imageUrl, price: r.price?.amount ?? null, ...(r.suspect && { suspect: true }) })),
     null,
     2,
   )}\n`;

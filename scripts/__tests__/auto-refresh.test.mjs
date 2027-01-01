@@ -23,6 +23,13 @@ test('new rows are published and listed; hidden and dropped rows are not', () =>
   assert.deepEqual(res.problems, []);
 });
 
+test('a row whose item and photo were dropped for another animal is flagged, not held', () => {
+  const res = judge({ trial: { rows: [row('x.jpg')] }, base: { rows: [] }, drops: ['b|cage|x.jpg'], hidden: () => false, unshown: () => false });
+  assert.equal(res.publish.rows.length, 1);
+  assert.equal(res.publish.rows[0].suspect, undefined);
+  assert.equal(res.added[0].suspect, true);
+});
+
 test('gates: emptied slot, slot down over half, total under 70%, missing price', () => {
   const two = [...rows(8), row('x.jpg', { supplyItemId: 'wheel' })];
   assert.match(gate(rows(8), two).problems.join(), /a\|wheel: 1 rows before, 0 now/);
