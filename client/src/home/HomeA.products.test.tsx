@@ -87,7 +87,8 @@ describe('홈 A 상품 구역', () => {
     expect(titles()[0]).toBe('gcage');
     expect(Array.from(sec().querySelectorAll('.ws-feed-chip'), (x) => x.textContent)).toEqual([COPY.feed.chipAll, '케이지', '쳇바퀴']);
     expect(sec().querySelectorAll('[data-ws-aff="note-feed"]')).toHaveLength(1);
-    expect(footerNote()).toBe(1);
+    // the footer note is set one effect after the cards
+    await waitFor(() => expect(footerNote()).toBe(1));
     fireEvent.click(sec().querySelector('.ws-catalog-more') as Element);
     expect(titles()).toHaveLength(10);
     expect(titles()).not.toContain('gsmall');
