@@ -46,7 +46,7 @@ const FIELD = Object.freeze({
   ALIEXPRESS: Object.freeze({ title: 'product_title', url: 'promotion_link', image: 'product_main_image_url', price: 'target_sale_price', currency: 'target_sale_price_currency' }),
 });
 
-export const FEED_ROW_CAP = 10;
+export const FEED_ROW_CAP = 20;
 
 /** 자격 확인 — 값은 돌려주되 출력하지 않는다. 없으면 이름만. */
 export function providerCreds(provider, env) {

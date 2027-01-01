@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Unattended product feed refresh (docs/ops/feed-refresh.md, deploy.md). Run it in a clone that nobody else works in.
-//   Acts only when the feed on origin/main is 44 h old or more. Publishes only rows listed in feed-approved.json
-//   (same key AND same title); new rows are held for an eye check. Any doubt stops the run: no retry, no rollback.
+//   Acts only when the feed on origin/main is 44 h old or more. Publishes every row the title rule keeps (Kenny 1/2); new rows are
+//   listed in new-<date>.json for a later look, and a bad one goes into feed-drops.json. Any doubt stops the run: no retry, no rollback.
 //   Two failed runs in a row pause it until --reset.
 //   Usage: node scripts/dev/auto-refresh.mjs [--dry-run [--trial FILE]] [--reset] [--env-file FILE]
 //   --dry-run: no API call, no git/gh/deploy command; judges an existing trial file against the local feed.
@@ -17,7 +17,7 @@ import { diffFeed, rowKey } from './feed-diff.mjs';
 const HERE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const FEED_PATH = 'server/product-feed/aliexpress.json';
 // not served by the site, so an undeployed change to it ships nothing new
-const NOT_SERVED = 'scripts/dev/feed-approved.json';
+const NOT_SERVED = 'scripts/dev/feed-drops.json';
 export const MIN_AGE_HOURS = 44;
 export const MIN_TOTAL_RATIO = 0.7;
 export const MAX_FAILURES = 2;
@@ -32,7 +32,7 @@ export const FEED_ENV = Object.freeze({
 
 class Stop extends Error {}
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
-const approvalId = (key, title) => `${key}\n${title}`;
+const rowId = (r) => `${rowKey(r)}\n${r.title}`;
 
 const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
 
@@ -51,25 +51,23 @@ export const mask = (text) =>
     .replace(/\b(?:gh[pousr]_|github_pat_)\w+/g, '<secret>')
     .replace(/[A-Za-z0-9_+=]{32,}/g, (m) => (/^[0-9a-f]{40}$/.test(m) ? m : '<secret>'));
 
-/** Splits a trial file into the rows to publish and the new rows to hold, and lists every reason not to publish. */
-export function judge({ trial, base, drops, approved, hidden, unshown }) {
-  const ok = new Set(approved.map((a) => approvalId(a.key, a.title)));
+/** Picks the rows to publish from a trial file, lists the new ones and every reason not to publish. */
+export function judge({ trial, base, drops, hidden, unshown }) {
   const diff = diffFeed(trial, base, drops, hidden, unshown);
-  const isApproved = (r) => ok.has(approvalId(rowKey(r), r.title));
-  const rows = diff.clean.rows.filter(isApproved);
-  const notApproved = diff.clean.rows.filter((r) => !isApproved(r));
+  const rows = diff.clean.rows.filter((r) => !hidden(r));
+  const known = new Set((base.rows ?? []).map(rowId));
   const publish = { ...diff.clean, rows };
   const problems = diffFeed(publish, base, [], hidden, unshown).lost.map((l) => `slot ${l.slot}: ${l.before} rows before, ${l.after} now`);
   const last = (base.rows ?? []).length;
   if (rows.length === 0 || rows.length < last * MIN_TOTAL_RATIO) problems.push(`total ${rows.length} rows is under 70% of ${last}`);
   const noPrice = rows.filter((r) => !r.price).length;
   if (noPrice > 0) problems.push(`${noPrice} rows without a price`);
-  return { publish, held: notApproved.filter((r) => !hidden(r)), heldHidden: notApproved.filter(hidden).length, problems };
+  return { publish, added: rows.filter((r) => !known.has(rowId(r))), problems };
 }
 
-export const heldReport = (held) =>
+export const addedReport = (added) =>
   `${JSON.stringify(
-    held.map((r) => ({ key: rowKey(r), title: r.title, imageUrl: r.imageUrl, price: r.price?.amount ?? null })),
+    added.map((r) => ({ key: rowKey(r), title: r.title, imageUrl: r.imageUrl, price: r.price?.amount ?? null })),
     null,
     2,
   )}\n`;
@@ -109,7 +107,6 @@ async function judgeAt(root, trial, base, loadHidden) {
     trial,
     base,
     drops: readJson(join(root, 'scripts', 'dev', 'feed-drops.json')).drops,
-    approved: readJson(join(root, 'scripts', 'dev', 'feed-approved.json')).rows,
     hidden: await loadHidden(root),
     unshown: (r) => generalInfo.has(r.animalTypeId),
   });
@@ -207,10 +204,10 @@ async function refresh(ctx) {
 
   const feedFile = join(root, FEED_PATH);
   const res = await judgeAt(root, readJson(trialFile), readJson(feedFile), loadHidden);
-  if (res.held.length > 0) {
-    const f = join(dir, `held-${day}.json`);
-    writeFileSync(f, heldReport(res.held));
-    log(`held for eye check: ${res.held.length} rows -> ${f}`);
+  if (res.added.length > 0) {
+    const f = join(dir, `new-${day}.json`);
+    writeFileSync(f, addedReport(res.added));
+    log(`new rows: ${res.added.length} -> ${f}`);
   }
   if (res.problems.length > 0) throw new Stop(res.problems.join('; '));
   writeFileSync(feedFile, `${JSON.stringify(res.publish, null, 2)}\n`);
@@ -232,7 +229,7 @@ async function refresh(ctx) {
   const head = git('rev-parse', 'HEAD');
   if (!onlyFeed(git('diff', '--name-only', base, head))) throw new Stop('diff beyond the feed JSON');
   git('push', '--quiet', 'origin', branch);
-  const body = `Automatic refresh: ${res.publish.rows.length} approved rows, ${res.held.length} new rows held for eye check.`;
+  const body = `Automatic refresh: ${res.publish.rows.length} rows, ${res.added.length} of them new.`;
   const pr = must('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', title, '--body', body]).stdout.trim();
   log(`PR #${/\/pull\/(\d+)/.exec(pr)?.[1] ?? '?'} opened`);
   await waitRun('PR CI', ci(head, 'pull_request'), 60);
@@ -293,8 +290,8 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       return 0;
     }
     const res = await judgeAt(root, readJson(trialFile), base, loadHidden);
-    out(`dry run: publish ${res.publish.rows.length}, held ${res.held.length} (+${res.heldHidden} hidden by the title rule)`);
-    for (const r of res.held) out(`  held ${rowKey(r)}  ${r.title}`);
+    out(`dry run: publish ${res.publish.rows.length}, new ${res.added.length}`);
+    for (const r of res.added) out(`  new ${rowKey(r)}  ${r.title}`);
     for (const p of res.problems) out(`  STOP ${p}`);
     return res.problems.length > 0 ? 1 : 0;
   }
