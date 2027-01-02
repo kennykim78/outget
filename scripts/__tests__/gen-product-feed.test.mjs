@@ -88,21 +88,21 @@ test('응답의 수수료·판매량·평점·상품 id·판매처는 출력 0, 
   assert.doesNotMatch([...out.log, ...out.errors].join('\n'), /zzFAKE/);
 });
 
-test('비KRW → price null, 금지어 제목 행 0, http 링크 행 0, 10행 상한', async () => {
+test('비KRW → price null, 금지어 제목 행 0, http 링크 행 0, 20행 상한', async () => {
   const items = [
     aliItem(1, { target_sale_price_currency: 'USD', target_sale_price: '9.99' }),
     aliItem(2, { product_title: '인기 햄스터 쳇바퀴 특가' }),
     aliItem(3, { product_title: '최저가 쳇바퀴' }),
     aliItem(4, { promotion_link: 'http://s.click.aliexpress.com/e/_x' }),
-    ...Array.from({ length: 12 }, (_, i) => aliItem(10 + i)),
+    ...Array.from({ length: 22 }, (_, i) => aliItem(10 + i)),
   ];
   const out = await generateFeeds({ targets: TARGETS.slice(0, 1), env: FAKE_ENV, transport: mockTransport(() => items, []), providers: ['ALIEXPRESS'], nowMs: 0, banned: BANNED, existingTerms: { ALIEXPRESS: TERMS }, rules: RULES });
   const rows = out.files[0].rows;
   assert.equal(rows[0].price, null);
   assert.ok(rows.every((r) => !/인기|특가|최저가/.test(r.title)));
   assert.ok(rows.every((r) => r.url.startsWith('https://')));
-  assert.equal(rows.length, 10);
-  assert.deepEqual(rows.map((r) => r.rank), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(rows.length, 20);
+  assert.deepEqual(rows.map((r) => r.rank), Array.from({ length: 20 }, (_, i) => i + 1));
 });
 
 test('링크 형식: /s/<코드> 허용, 위장 호스트·쿼리·한 마디·3자 코드는 행 제외', async () => {

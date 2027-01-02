@@ -134,3 +134,29 @@ describe('isOffItemTitle — 플라잉 소서 목록에 일반 쳇바퀴 0', () 
     '해당: %s', (title) => expect(isOffItemTitle('saucer', title, 'hamster-golden')).toBe(false));
   it('쳇바퀴 목록에는 그대로 남는다', () => expect(isOffItemTitle('wheel', '30cm 나무 재질의 햄스터용 런닝 휠', 'hamster-golden')).toBe(false));
 });
+
+describe('titles held at the 1/1 eye check', () => {
+  it.each([
+    ['chew', 'hamster-golden', '앵무새 씹는 장난감, 새 부리 연마석, 작은 애완동물(앵무새, 햄스터 등)에게 적합'],
+    ['chew', 'hamster-dwarf', '새로운 햄스터 투명한 러닝 휠 장난감 햄스터 조용한 달리기 운동 장난감'],
+    ['chew', 'guinea-pig', '60/100cm 앵무새용 등반 로프, 기니피그/햄스터용 그네, 씹는 로프'],
+    ['sand-bath', 'gerbil-mongolian', '플라스틱 쓰레기 삽, 작은 햄스터, 변기 모래 쓰레기 삽'],
+    ['carrier', 'hamster-golden', '휴대용 작은 애완 동물 케이지 텐트 햄스터 토끼 접이식 마당 울타리'],
+    ['hideout', 'hamster-dwarf', '페럿, 쥐, 휴대용 반려동물용 침낭, 햄스터용 케이지'],
+    ['hideout', 'gerbil-mongolian', '대형 골든 리트리버 사육 상자 애완용품 햄스터 하우스'],
+    ['tubes', 'hamster-golden', '아크릴 햄스터 빌라 투명 고급형 외부 터널 포함'],
+    ['water', 'guinea-pig', '햄스터 기니피그를 위한 아크릴 자석식 물병 홀더 디스펜서 스탠드'],
+    ['tubes', 'gerbil-mongolian', '토끼 터널 튜브 3방향 접이식 견고한 입구 지름 16cm'],
+    ['cage', 'hamster-golden', '햄스터 케이지-아크릴 펫 하우스(드워프 해머스터용), 투명 케이지'],
+    ['hideout', 'hamster-dwarf', '아크릴 펫 햄스터 케이지 투명 빌라형 박스 (골든 리트리버 햄스터용)'],
+  ])('%s / %s is off', (item, animal, title) => {
+    expect(isOffItemTitle(item, title, animal)).toBe(true);
+  });
+  it.each([
+    ['chew', 'hamster-golden', '애완동물 햄스터 장난감 천연 사과나무 가지 이빨 갈기 토끼 친칠라 소동물 용품'],
+    ['tubes', 'guinea-pig', '소형 반려동물용 터널 침대, 기니피그·햄스터·토끼용 은신처'],
+    ['cage', 'hamster-dwarf', '햄스터 케이지, 아크릴 재질, 대형, 골든 베어, 고슴도치, 60cm'],
+  ])('%s / %s stays', (item, animal, title) => {
+    expect(isOffItemTitle(item, title, animal)).toBe(false);
+  });
+});

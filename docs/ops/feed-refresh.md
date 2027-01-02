@@ -51,9 +51,9 @@ Remove `WS_PRODUCT_FEED` from the server `server.env` and restart. The feed page
 Runs the steps above unattended, in a clone nobody else works in. Not scheduled by this repository; registering a schedule needs Kenny's approval. `server/.env` stays where it is, or pass `--env-file FILE`.
 
 - Acts only when the feed on `origin/main` is 44 hours old or more.
-- Publishes only rows listed in `scripts/dev/feed-approved.json` (same key and same title). New rows are written to `_workspace/auto-refresh/held-<date>.json`; after an eye check, add their `key` and `title` to the list. Do the same after a manual refresh, or the next automatic run drops the new rows.
+- Publishes every row the title rule keeps and `feed-drops.json` does not remove (Kenny 1/2: no eye check before publishing). New rows are listed in `_workspace/auto-refresh/new-<date>.json`; look at them afterwards and add a bad one to `feed-drops.json` (it leaves the site at the next refresh).
 - Stops without deploying on: a failed command or skipped API call, an animal/item slot emptied or down over half, total under 70% of the current file, a row without price, scan FAIL or 0 feed pages, a change beyond the feed JSON, CI not green, `main` moved, or a dirty tree. A failed live check is reported only (no retry, no rollback).
-- Also stops unless the deploy run that finished last is a successful deploy, and everything since that commit is the feed JSON. Any other change on `main`, except `scripts/dev/feed-approved.json`, needs a manual deploy first. It dispatches `deploy.yml` with `expected_sha`, which fails if `main` moved. Unreadable feed timestamps stop the run. Child output is not logged.
+- Also stops unless the deploy run that finished last is a successful deploy, and everything since that commit is the feed JSON. Any other change on `main`, except `scripts/dev/feed-drops.json`, needs a manual deploy first. It dispatches `deploy.yml` with `expected_sha`, which fails if `main` moved. Unreadable feed timestamps stop the run. Child output is not logged.
 - Two failed runs in a row pause it until `--reset`. A stop after the merge leaves `main` fresh but the site old: deploy by hand.
 - `--dry-run [--trial FILE]` runs no command and calls no API; it judges an existing trial file.
 - Log, state and lock: `_workspace/auto-refresh/`.

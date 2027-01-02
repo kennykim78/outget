@@ -256,7 +256,7 @@ async function runLive(args, io, deps) {
   const transport = createAliexpressTransport({ fetch: deps.fetch, now: deps.now });
   const rules = { [provider]: { linkRe: srv.providers.FEED_LINK_RE[provider], imageHosts: [...srv.providers.FEED_IMAGE_HOSTS[provider]] } };
   io.stdout(`gen-product-feed: --live ${provider} 대상 조합 ${targets.length} (기준일 ${asOf})`);
-  // 화면이 어차피 숨길 다른 품목 행은 여기서 빼고 다음 결과로 10칸을 채운다(12/25: 목욕 모래 10건 중 8건이 모래통).
+  // 화면이 어차피 숨길 다른 품목 행은 여기서 빼고 다음 결과로 20칸을 채운다(12/25: 목욕 모래 10건 중 8건이 모래통).
   const titleDrop = (title, t) => feedTitleHasPriceOrDate(title) || (srv.isOffItemTitle?.(t.supplyItemId, title, t.animalTypeId) ?? false);
   const res = await generateFeeds({ targets, env, transport, providers: [provider], nowMs: (deps.now ?? Date.now)(), banned, existingTerms: { [provider]: terms }, rules, titleDrop, searchLimit: LIVE_SEARCH_LIMIT, queryFor: feedQueryEn });
   for (const l of res.log) io.stdout(`gen-product-feed: ${l}`);

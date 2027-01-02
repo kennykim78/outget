@@ -12,15 +12,22 @@ const OLD = '2026-12-28T10:00:00+09:00';
 const NEW = '2026-12-30T11:59:00+09:00';
 const row = (img, over = {}) => ({ animalTypeId: 'a', supplyItemId: 'cage', title: `t ${img}`, imageUrl: `https://h/kf/${img}`, price: { amount: 1, currency: 'KRW' }, fetchedAt: OLD, ...over });
 const rows = (n) => Array.from({ length: n }, (_, i) => row(`${i}.jpg`));
-const approve = (list) => list.map((r) => ({ key: rowKey(r), title: r.title }));
-const gate = (trial, base, over = {}) => judge({ trial: { rows: trial }, base: { rows: base }, drops: [], approved: approve(base), hidden: () => false, unshown: () => false, ...over });
+const gate = (trial, base, over = {}) => judge({ trial: { rows: trial }, base: { rows: base }, drops: [], hidden: () => false, unshown: () => false, ...over });
 
-test('only rows with an approved key and the exact title are published; the rest are held', () => {
+test('new rows are published and listed; hidden and dropped rows are not', () => {
   const base = rows(10);
-  const res = gate([...base.slice(0, 9), row('9.jpg', { title: 'changed' }), row('new.jpg')], base);
-  assert.equal(res.publish.rows.length, 9);
-  assert.deepEqual(res.held.map((r) => r.title), ['changed', 't new.jpg']);
+  const trial = [...base.slice(0, 9), row('9.jpg', { title: 'changed' }), row('new.jpg'), row('bad.jpg'), row('drop.jpg')];
+  const res = gate(trial, base, { hidden: (r) => r.imageUrl.endsWith('bad.jpg'), drops: [rowKey(row('drop.jpg'))] });
+  assert.equal(res.publish.rows.length, 11);
+  assert.deepEqual(res.added.map((r) => r.title), ['changed', 't new.jpg']);
   assert.deepEqual(res.problems, []);
+});
+
+test('a row whose item and photo were dropped for another animal is flagged, not held', () => {
+  const res = judge({ trial: { rows: [row('x.jpg')] }, base: { rows: [] }, drops: ['b|cage|x.jpg'], hidden: () => false, unshown: () => false });
+  assert.equal(res.publish.rows.length, 1);
+  assert.equal(res.publish.rows[0].suspect, undefined);
+  assert.equal(res.added[0].suspect, true);
 });
 
 test('gates: emptied slot, slot down over half, total under 70%, missing price', () => {
@@ -51,7 +58,6 @@ function world(over = {}) {
   put(FEED_PATH, feed);
   put('server/seed/animal-types.json', []);
   put('scripts/dev/feed-drops.json', { drops: [] });
-  put('scripts/dev/feed-approved.json', { rows: approve(base) });
   const calls = [];
   const logs = [];
   let merged = false;
@@ -207,17 +213,11 @@ test('child output is not logged, and secrets and URLs are masked', async () => 
   assert.doesNotMatch(masked, /u:pw|hunter2|abcd1234|ghp_abc/);
 });
 
-test('the seeded approved list is well formed', () => {
-  const { rows: list } = JSON.parse(readFileSync(new URL('../dev/feed-approved.json', import.meta.url), 'utf8'));
-  assert.ok(list.length > 0);
-  assert.ok(list.every((r) => r.key.split('|').length === 3 && typeof r.title === 'string' && r.title !== ''));
-});
-
-test('an undeployed approved-list change does not stop the run; another file beside it does', async () => {
+test('an undeployed drop-list change does not stop the run; another file beside it does', async () => {
   const live = (stdout) => world({ run: (l) => l.startsWith('git diff --no-renames --name-only live') && { stdout } });
-  const ok = live(`scripts/dev/feed-approved.json\n${FEED_PATH}\n`);
+  const ok = live(`scripts/dev/feed-drops.json\n${FEED_PATH}\n`);
   assert.equal(await main([], ok.deps), 0, ok.logs.join('\n'));
-  const no = live('scripts/dev/feed-approved.json\nscripts/dev/feed-drops.json\n');
+  const no = live('scripts/dev/feed-drops.json\nscripts/dev/auto-refresh.mjs\n');
   assert.equal(await main([], no.deps), 1);
   assert.equal(no.has('gen-product-feed'), false);
 });

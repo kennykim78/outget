@@ -31,7 +31,17 @@ const ANIMAL_DENY: ReadonlyArray<readonly [animal: string, item: string, deny: R
   ['guinea-pig', 'hideout', /해먹|용\s?케이지/],
   ['guinea-pig', 'playpen', /해먹|매트/],
   ['guinea-pig', 'tubes', /햄스터\s?케이지용/],
+  // 1/2 새 행을 사람 확인 없이 싣게 되면서, 1/1 눈 확인에서 걸러진 유형을 규칙으로 옮겼다.
+  ['*', 'chew', /러닝\s?휠|운동\s?휠|부리|그네|로프/],
+  ['*', 'sand-bath', /삽|스쿱(?!\s?포함)/],
+  ['*', 'carrier', /텐트|울타리|놀이터/],
+  ['*', 'hideout', /침낭|사육\s?상자/],
+  ['*', 'tubes', /빌라/],
+  ['*', 'water', /물병\s?홀더/],
 ];
+/** 토끼 말고는 맞는 동물 낱말이 없는 제목. */
+const RABBIT = /토끼/;
+const OUR_ANIMAL = /햄스터|해머스터|골햄|기니|저빌|친칠라|다람쥐|쥐|설치류|소동물|소형|작은\s?(애완\s?|반려\s?)?동물/;
 /** 개·고양이용 상품: 소동물 낱말 없이 개·고양이를 말하는 제목. */
 const PET_ONLY = /고양이|강아지|반려견|반려묘/;
 const SMALL_PET = /햄스터|골햄|기니|저빌|친칠라|데구|토끼|고슴도치|소동물|소형\s?동물|앵무|새\s/;
@@ -44,5 +54,9 @@ export function isOffItemTitle(supplyItemId: string, title: string, animalTypeId
   if (animalTypeId === 'guinea-pig' && (supplyItemId === 'cage' || supplyItemId === 'carrier') && /햄스터|다람쥐/.test(t) && !/기니/.test(t)) return true;
   if (PET_ONLY.test(t) && !SMALL_PET.test(t)) return true;
   if (ANIMAL_DENY.some(([a, i, d]) => i === supplyItemId && (a === '*' || a === animalTypeId) && d.test(t))) return true;
+  if (RABBIT.test(t) && !OUR_ANIMAL.test(t)) return true;
+  // 다른 크기의 햄스터 전용이라고 적힌 상품.
+  if (animalTypeId === 'hamster-golden' && /드워프.{0,6}(햄스터|해머스터)용/.test(t) && !/골든/.test(t)) return true;
+  if (supplyItemId === 'hideout' && (animalTypeId === 'hamster-dwarf' || animalTypeId === 'gerbil-mongolian') && /골든.{0,12}햄스터용/.test(t) && !/드워프/.test(t)) return true;
   return !w.need.test(t) || (w.deny?.test(t) ?? false);
 }

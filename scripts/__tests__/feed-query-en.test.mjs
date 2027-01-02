@@ -90,5 +90,5 @@ test('generateFeeds titleDrop: 품목을 함께 받고, 뺀 행의 자리는 다
     queryFor: feedQueryEn,
   });
   assert.deepEqual(limits, [30]);
-  assert.deepEqual(out.files[0].rows.map((r) => [r.rank, r.title]), Array.from({ length: 10 }, (_, n) => [n + 1, 'sand']));
+  assert.deepEqual(out.files[0].rows.map((r) => [r.rank, r.title]), Array.from({ length: 12 }, (_, n) => [n + 1, 'sand']));
 });

@@ -9,7 +9,7 @@ export type FeedProvider = (typeof FEED_PROVIDERS)[number];
 export const FEED_PROVIDER_ORDER: readonly FeedProvider[] = Object.freeze(['COUPANG', 'ALIEXPRESS'] as const);
 
 /** 생성 상한: 공급자 × (타입·품목)당 행 수. */
-export const FEED_ROW_CAP = 10;
+export const FEED_ROW_CAP = 20;
 /** 파일 상한(로더): 공급자 × (타입·품목)당 행 수 — 「전체 상품」 목록용(불변식 3 개정 12/14). 위 값은 --live 검색 limit, 화면 상한은 아래 값. */
 export const FEED_FILE_ROW_CAP = 200;
 /** 화면 상한: L4 행 수(홈 레일은 품목당 1장). */
